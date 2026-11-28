@@ -168,12 +168,11 @@ export function GymPaymentsPage() {
     setLoading(true)
     try {
       const selectedList = Array.from(selected.values())
+      // Report packageId is the entry-tier badge, not history.package_id (member sub).
+      // Backend clears all entrance history for the gym; packageId is ignored.
+      const gymIds = [...new Set(selectedList.map((item) => item.gymId).filter(Boolean))]
       await Promise.all(
-        selectedList.map((item) => {
-          const gymId = item.gymId
-          const packageId = item.packageId || 0
-          return apiDelete(`/admin/gyms/${gymId}/packages/${packageId}/history`)
-        })
+        gymIds.map((gymId) => apiDelete(`/admin/gyms/${gymId}/packages/0/history`))
       )
       setSelected(new Map())
       setRefreshKey((prev) => prev + 1)
