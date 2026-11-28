@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { X, Eye, EyeOff, Loader2, Plus, UserCheck, ShieldCheck, Edit, Trash } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore, LocalAdmin } from "@/lib/store/gym-store";
-import { useValidateGymStep7, useCreateGymComplete } from "@/lib/query/gym-query";
+import { useValidateGymStep7, useCreateGymCompleteV3 } from "@/lib/query/gym-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { SuccessAnimationModal } from "../../ui/success-animation-modal";
@@ -31,7 +31,7 @@ export function StepAdmins({ onComplete }: { onComplete?: () => void }) {
   const [showPwd, setShowPwd] = useState(false);
 
   const validateStep7 = useValidateGymStep7();
-  const createComplete = useCreateGymComplete();
+  const createComplete = useCreateGymCompleteV3();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

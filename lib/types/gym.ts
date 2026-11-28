@@ -232,6 +232,22 @@ export interface CategoryDetail {
   description: string;
 }
 
+/** Content languages supported by the V3 gym wizard (UI locale is separate). */
+export type ContentLocale = "AZ" | "EN" | "RU"
+
+/** V3 category free text: AZ stays on the entity, EN/RU are stored as translations. */
+export interface CategoryDetailV3 extends CategoryDetail {
+  descriptionEn?: string;
+  descriptionRu?: string;
+}
+
+/** Free-written service name: `name` is the AZ value on the service row. */
+export interface LocalizedServiceNameRequest {
+  name: string;
+  nameEn?: string;
+  nameRu?: string;
+}
+
 export interface GymStep1DataV2 {
   mainCategoryDetails: CategoryDetail[]
   subCategoryDetails: CategoryDetail[]
@@ -302,6 +318,23 @@ export interface GymCreateStep6SubscriptionRequestV2 {
 
 export interface GymCreateStep6RequestV2 {
   subscriptions: GymCreateStep6SubscriptionRequestV2[]
+  serviceIcons?: File[]
+}
+
+// V3 Interfaces — V2 shape plus optional localized free text only.
+export interface GymStep1PayloadV3 extends Omit<GymStep1PayloadV2, "mainCategoryDetails" | "subCategoryDetails"> {
+  mainCategoryDetails: CategoryDetailV3[]
+  subCategoryDetails: CategoryDetailV3[]
+  descriptionEn?: string
+  descriptionRu?: string
+}
+
+export interface GymCreateStep6SubscriptionRequestV3 extends Omit<GymCreateStep6SubscriptionRequestV2, "customServices"> {
+  customServices?: LocalizedServiceNameRequest[]
+}
+
+export interface GymCreateStep6RequestV3 {
+  subscriptions: GymCreateStep6SubscriptionRequestV3[]
   serviceIcons?: File[]
 }
 
