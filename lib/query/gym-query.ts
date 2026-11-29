@@ -3,11 +3,13 @@ import { apiGet, apiPost, apiDelete, apiPut, apiPatch } from "@/lib/api/client"
 import { useI18nStore } from '@/lib/i18n' 
 import { 
   CategoriesResponse, 
-  GymStep1PayloadV2, 
+  GymStep1PayloadV2,
+  GymStep1PayloadV3,
   GymStep1Response,
   SupportedServiceResponse,
   SupportedServiceRequest,
   GymCreateStep6RequestV2,
+  GymCreateStep6RequestV3,
   GymCreateStep7Request,
   GymInfoAdminResponseV2,
   GymInfoUpdateRequestV2,
@@ -19,6 +21,7 @@ import {
   GymAnalyticsResponse
 } from '../types/gym'
 import { useGymStore } from '../store/gym-store'
+import { appendGymFiles, buildCreateCompleteJson, type CreateCompleteInput } from '@/lib/gyms/multilingual'
 
 
 // 1. Kateqoriyaları çəkmək üçün
@@ -54,11 +57,31 @@ export function useCreateGymStep1() {
   })
 }
 
+// 2. V3: same step-1 flow, plus optional AZ/EN/RU free text.
+export function useCreateGymStep1V3() {
+  const setGymId = useGymStore((state) => state.setGymId);
+
+  return useMutation({
+    mutationFn: (payload: GymStep1PayloadV3) =>
+      apiPost<GymStep1Response>('/api/v3/admin/gyms/step1', payload),
+    onSuccess: (data) => {
+      if (data?.gymId) setGymId(Number(data.gymId));
+    },
+  });
+}
+
 // 2.1 Validation Hooks
 export function useValidateGymStep1() {
   return useMutation({
     mutationFn: (payload: GymStep1PayloadV2) =>
       apiPost('/api/v2/admin/gyms/validate/step1', payload),
+  });
+}
+
+export function useValidateGymStep1V3() {
+  return useMutation({
+    mutationFn: (payload: GymStep1PayloadV3) =>
+      apiPost('/api/v3/admin/gyms/validate/step1', payload),
   });
 }
 
@@ -101,6 +124,17 @@ export function useValidateGymStep6() {
         });
       }
       return apiPost('/api/v2/admin/gyms/validate/step6', formData);
+    }
+  });
+}
+
+export function useValidateGymStep6V3() {
+  return useMutation({
+    mutationFn: ({ payload, serviceIcons }: { payload: GymCreateStep6RequestV3, serviceIcons?: File[] }) => {
+      const formData = new FormData();
+      formData.append("data", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      (serviceIcons ?? []).forEach(file => formData.append("serviceIcons", file));
+      return apiPost('/api/v3/admin/gyms/validate/step6', formData);
     }
   });
 }
@@ -221,12 +255,37 @@ export function useCreateGymStep6() {
   });
 }
 
+export function useCreateGymStep6V3() {
+  return useMutation({
+    mutationFn: ({ id, payload, serviceIcons }: { id: number, payload: GymCreateStep6RequestV3, serviceIcons?: File[] }) => {
+      const formData = new FormData();
+      formData.append("data", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      (serviceIcons ?? []).forEach(file => formData.append("serviceIcons", file));
+      return apiPost(`/api/v3/admin/gyms/${id}/step6`, formData);
+    }
+  });
+}
+
 // 6.1 Abunəlikləri yeniləyin (DRAFT statusunda olmayan zallar üçün)
 export function useUpdateGymSubscriptions() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: number, payload: GymCreateStep6RequestV2 }) =>
       apiPut(`/api/v2/admin/gyms/${id}/subscriptions`, payload),
+    onSuccess: async (_, variables) => {
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['gym-subscriptions-admin', variables.id] }),
+        queryClient.refetchQueries({ queryKey: ['gym-details', variables.id] }),
+      ]);
+    },
+  });
+}
+
+export function useUpdateGymSubscriptionsV3() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number, payload: GymCreateStep6RequestV3 }) =>
+      apiPut(`/api/v3/admin/gyms/${id}/subscriptions`, payload),
     onSuccess: async (_, variables) => {
       await Promise.all([
         queryClient.refetchQueries({ queryKey: ['gym-subscriptions-admin', variables.id] }),
@@ -244,102 +303,33 @@ export function useCreateGymStep7() {
   });
 }
 
-// 7.1 Complete Gym Creation (Single Request - All Steps)
-export function useCreateGymComplete() {
+// 7.1 Complete Gym Creation (Single Request - All Steps).
+// V2 and V3 share the exact same multipart construction; only the JSON `data` part and URL differ.
+function useCreateGymCompleteVersion(version: 'v2' | 'v3', localized: boolean) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: {
-      step1: GymStep1PayloadV2;
-      step2: any; // LocalTrainer[]
-      step3: any; // Step3Data
-      step4: any; // Step4Data
-      step5: any; // Step5Photos
-      step6: GymCreateStep6RequestV2;
-      step7: GymCreateStep7Request;
-    }) => {
+    mutationFn: async (data: CreateCompleteInput) => {
       const formData = new FormData();
-
-      // Build combined JSON payload
-      const jsonPayload = {
-        // Step 1
-        mainCategoryDetails: data.step1.mainCategoryDetails,
-        subCategoryDetails: data.step1.subCategoryDetails,
-        hasSubcategories: data.step1.hasSubcategories,
-        name: data.step1.name,
-        phone: data.step1.phone,
-        description: data.step1.description,
-        email: data.step1.email,
-        lessonTypeIds: data.step1.lessonTypeIds,
-        // Step 2 - trainer metadata only (photos are separate)
-        trainers: data.step2.map((t: any) => ({
-          name: t.name,
-          surname: t.surname,
-          professionId: t.professionId,
-          email: t.email,
-          phone: t.phone,
-          lessonTypeIds: t.lessonTypeIds?.join(",") || ""
-        })),
-        // Step 3
-        generalWorkHours: data.step3.generalWorkHours,
-        workHoursWoman: data.step3.workHoursWoman,
-        workHoursMan: data.step3.workHoursMan,
-        restDays: data.step3.restDays,
-        // Step 4
-        latitude: data.step4.lat,
-        longitude: data.step4.lng,
-        city: data.step4.city || undefined,
-        rayon: data.step4.rayon || undefined,
-        addressText: data.step4.address || undefined,
-        // Step 5 - room names and category IDs (files are separate).
-        // Photos live only in memory (File can't persist in localStorage) — guard null step5.
-        roomNames: (data.step5?.rooms ?? []).map((r: any) => r.name),
-        roomCategoryIds: (data.step5?.rooms ?? []).map((r: any) => r.categoryId),
-        // Step 6
-        subscriptions: data.step6.subscriptions,
-        // Step 7
-        admins: data.step7.admins
-      };
-
+      const jsonPayload = buildCreateCompleteJson(data, { localized });
       formData.append("data", new Blob([JSON.stringify(jsonPayload)], { type: "application/json" }));
+      appendGymFiles(formData, data);
 
-      // Append cover photo
-      if (data.step5?.cover) {
-        formData.append("coverPhoto", data.step5.cover);
-      }
-
-      // Append category covers
-      if (data.step5?.categoryCovers) {
-        data.step5.categoryCovers.forEach((cc: any) => {
-          formData.append("categoryCovers", cc.file);
-          formData.append("categoryCoverCategoryIds", String(cc.categoryId));
-        });
-      }
-
-      // Append trainer photos (in order matching trainers array)
-      data.step2.forEach((t: any) => {
-        if (t.photo) formData.append("trainerPhotos", t.photo);
-      });
-
-      // Append room photos (in order matching roomNames array)
-      ;(data.step5?.rooms ?? []).forEach((r: any) => {
-        formData.append("roomPhotos", r.file);
-      });
-
-      // Append service icons
-      if (data.step6.serviceIcons) {
-        data.step6.serviceIcons.forEach((file: File) => {
-          formData.append("serviceIcons", file);
-        });
-      }
-
-      const res = await apiPost<GymStep1Response>('/api/v2/admin/gyms/create-complete', formData);
+      const res = await apiPost<GymStep1Response>(`/api/${version}/admin/gyms/create-complete`, formData);
       return res.gymId;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gyms'] });
     }
   });
+}
+
+export function useCreateGymComplete() {
+  return useCreateGymCompleteVersion('v2', false);
+}
+
+export function useCreateGymCompleteV3() {
+  return useCreateGymCompleteVersion('v3', true);
 }
 
 // 8. Analitik məlumatları çəkmək üçün
