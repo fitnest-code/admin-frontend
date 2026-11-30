@@ -20,6 +20,11 @@ export type AdminPricingCampaignRequest = {
   endsAt: string
   maxPercent: number
   discounts: PricingDiscount[]
+  name: PricingCampaignLocalized
+  bannerTitle: PricingCampaignLocalized
+  bannerImageUrl: string
+  bannerImageUrlDark: string
+  storyImageUrl: string
   pushTitle: PricingCampaignLocalized
   pushBody: PricingCampaignLocalized
   pushLast12hTitle: PricingCampaignLocalized
@@ -34,8 +39,24 @@ export type AdminPricingCampaignResponse = AdminPricingCampaignRequest & {
   updatedAt: string
 }
 
+export type AdminPricingCampaignLandingLocale = {
+  locale: string
+  title: string
+  headline: string
+  subtitle: string
+  optionLabelTemplate: string
+  ctaTitle: string
+  terms: string[]
+}
+
+export type AdminPricingCampaignLandingResponse = {
+  campaignId: string
+  locales: AdminPricingCampaignLandingLocale[]
+}
+
 const listKey = ['pricing-campaigns'] as const
 const detailKey = (id: string) => ['pricing-campaigns', id] as const
+const landingKey = (id: string) => ['pricing-campaigns', id, 'landing'] as const
 
 export function usePricingCampaigns() {
   return useQuery({
@@ -49,6 +70,14 @@ export function usePricingCampaign(id: string | null | undefined) {
     queryKey: detailKey(id ?? ''),
     queryFn: () => apiGet<AdminPricingCampaignResponse>(`${BASE}/${id}`),
     enabled: Boolean(id),
+  })
+}
+
+export function usePricingCampaignLanding(id: string | null | undefined) {
+  return useQuery({
+    queryKey: landingKey(id ?? ''),
+    queryFn: () => apiGet<AdminPricingCampaignLandingResponse>(`${BASE}/${id}/landing`),
+    enabled: Boolean(id) && id !== 'new',
   })
 }
 
@@ -93,6 +122,19 @@ export function usePricingCampaignMutations() {
     },
   })
 
+  const landingMutation = useMutation({
+    mutationFn: ({
+      id,
+      locales,
+    }: {
+      id: string
+      locales: AdminPricingCampaignLandingLocale[]
+    }) => apiPut<AdminPricingCampaignLandingResponse>(`${BASE}/${id}/landing`, locales),
+    onSuccess: (data) => {
+      queryClient.setQueryData(landingKey(data.campaignId), data)
+    },
+  })
+
   return {
     createCampaign: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
@@ -102,5 +144,7 @@ export function usePricingCampaignMutations() {
     isActivating: activateMutation.isPending,
     disableCampaign: disableMutation.mutateAsync,
     isDisabling: disableMutation.isPending,
+    saveLanding: landingMutation.mutateAsync,
+    isSavingLanding: landingMutation.isPending,
   }
 }
