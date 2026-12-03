@@ -53,12 +53,15 @@ function PriceModal({
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [dirty, setDirty] = useState(false);
 
-  const included = useMemo(() => new Set(includedPackageIds), [includedPackageIds]);
+  const included = useMemo(
+    () => new Set(includedPackageIds.map((id) => Number(id))),
+    [includedPackageIds],
+  );
   const packageList = useMemo(
     () =>
       [...(packages.data ?? [])]
-        .filter((pkg) => included.has(pkg.id))
-        .sort((a, b) => a.id - b.id),
+        .filter((pkg) => included.has(Number(pkg.id)))
+        .sort((a, b) => Number(a.id) - Number(b.id)),
     [packages.data, included],
   );
 
@@ -66,8 +69,9 @@ function PriceModal({
     if (!open) return;
     const next: Record<number, string> = {};
     for (const pkg of packageList) {
-      const row = (prices.data ?? []).find((p) => p.packageId === pkg.id);
-      next[pkg.id] = money(row?.singlePrice);
+      const pkgId = Number(pkg.id);
+      const row = (prices.data ?? []).find((p) => Number(p.packageId) === pkgId);
+      next[pkgId] = money(row?.singlePrice);
     }
     setDraft(next);
     setDirty(false);
@@ -76,14 +80,15 @@ function PriceModal({
   const onSaveAll = async () => {
     try {
       for (const pkg of packageList) {
-        const raw = draft[pkg.id] ?? "";
+        const pkgId = Number(pkg.id);
+        const raw = draft[pkgId] ?? "";
         const singlePrice = parseMoney(raw);
         if ((raw.trim() && singlePrice == null) || (singlePrice != null && singlePrice < 0)) {
           toast.error(copy.saveFailed);
           return;
         }
         await save.mutateAsync({
-          packageId: pkg.id,
+          packageId: pkgId,
           singlePrice,
           unlimitedPrice: null,
           effectiveFrom: monthStartIso(),
@@ -122,9 +127,10 @@ function PriceModal({
                 <span className={styles.fieldLabel}>{copy.entry}</span>
               </div>
               {packageList.map((pkg) => {
-                const value = draft[pkg.id] ?? "";
+                const pkgId = Number(pkg.id);
+                const value = draft[pkgId] ?? "";
                 return (
-                  <div key={pkg.id} className={styles.fieldRowSingle}>
+                  <div key={pkgId} className={styles.fieldRowSingle}>
                     <div className={styles.pkgName}>{pkg.name}</div>
                     <label className={styles.price}>
                       <input
@@ -135,7 +141,7 @@ function PriceModal({
                         onChange={(e) => {
                           setDraft((prev) => ({
                             ...prev,
-                            [pkg.id]: e.target.value,
+                            [pkgId]: e.target.value,
                           }));
                           setDirty(true);
                         }}

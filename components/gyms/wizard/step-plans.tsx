@@ -4,12 +4,26 @@ import { useState, useMemo, useEffect } from "react";
 import { Plus, Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
-import { useSupportedServices, useValidateGymStep6, useCreateSupportedService, useDeleteSupportedService, useCategories } from "@/lib/query/gym-query";
+import { useSupportedServices, useValidateGymStep6V3, useCreateSupportedService, useDeleteSupportedService, useCategories } from "@/lib/query/gym-query";
 import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
-import { GymCreateStep6RequestV2 } from "@/lib/types/gym";
+import {
+  ContentLocale,
+  GymCreateStep6RequestV3,
+  LocalizedServiceNameRequest,
+} from "@/lib/types/gym";
+import {
+  cleanText,
+  localeKey,
+  localizedName,
+  normalizeCustomServices,
+  toLocalizedTextMap,
+  type CustomServiceTranslation,
+  type CustomServiceTranslationMap,
+} from "@/lib/gyms/multilingual";
 import { toast } from "sonner";
 import Image from "next/image";
 import { ErrorToastModal } from "../../categories/modals/error-toast-modal";
+import { LocalizedTextTabs } from "./localized-text-tabs";
 import styles from "./step-plans.module.css";
 
 const gradientsMap: Record<string, string> = {
@@ -49,6 +63,9 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
   const [isCreatingService, setIsCreatingService] = useState(false);
   const [hasSynced, setHasSynced] = useState(false);
   const [customServicesList, setCustomServicesList] = useState<string[]>([]);
+  // Keyed by lowercase AZ name so V2 `string[]` drafts and V3 objects hydrate identically.
+  const [customServiceTranslations, setCustomServiceTranslations] = useState<CustomServiceTranslationMap>({});
+  const [pendingServiceTranslations, setPendingServiceTranslations] = useState<CustomServiceTranslation>({});
   const [pendingIcon, setPendingIcon] = useState<File | null>(null);
   const [customIcons, setCustomIcons] = useState<Record<string, File>>({});
   const { data: allServices } = useSupportedServices(gymId ? Number(gymId) : undefined);
@@ -84,6 +101,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
       const svcs: Record<string, string[]> = {};
       
       const localCustoms = new Set<string>();
+      const translations: CustomServiceTranslationMap = {};
 
       step6Data.subscriptions.forEach(s => {
         const found = allPackageNames.find(p => p.id === s.packageId);
@@ -99,8 +117,14 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
             names.push(...resolvedNames);
           }
           if (s.customServices) {
-            names.push(...s.customServices);
-            s.customServices.forEach((cs: string) => localCustoms.add(cs));
+            const normalized = normalizeCustomServices(s.customServices);
+            names.push(...normalized.map(cs => cs.name));
+            normalized.forEach(cs => {
+              localCustoms.add(cs.name);
+              if (cs.nameEn || cs.nameRu) {
+                translations[localeKey(cs.name)] = { nameEn: cs.nameEn, nameRu: cs.nameRu };
+              }
+            });
           }
           svcs[key] = names;
         }
@@ -123,6 +147,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
       if (localCustoms.size > 0) {
         setCustomServicesList(Array.from(localCustoms));
       }
+      setCustomServiceTranslations(translations);
       setHasSynced(true);
     } else {
       if (selectedCategoryIds.length > 0) {
@@ -140,7 +165,20 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
   
   const [pendingService, setPendingService] = useState<string | null>(null);
   const createServiceMutation = useCreateSupportedService();
-  const validateStep6 = useValidateGymStep6();
+  const validateStep6 = useValidateGymStep6V3();
+
+  const updatePendingServiceText = (locale: ContentLocale, value: string) => {
+    if (locale === "AZ") setPendingService(value);
+    else if (locale === "EN") setPendingServiceTranslations(prev => ({ ...prev, nameEn: value }));
+    else setPendingServiceTranslations(prev => ({ ...prev, nameRu: value }));
+  };
+
+  const clearPendingService = () => {
+    setPendingService(null);
+    setPendingServiceTranslations({});
+    setPendingIcon(null);
+    setIsCreatingService(false);
+  };
 
   const togglePackage = (pkg: string) => {
     if (activeCategoryId === null) return;
@@ -156,6 +194,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
   const handleConfirmService = async () => {
     if (!pendingService || !pendingService.trim()) {
       setPendingService(null);
+      setPendingServiceTranslations({});
       return;
     }
 
@@ -169,6 +208,14 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
         return;
       }
       
+      const translation: CustomServiceTranslation = {
+        nameEn: cleanText(pendingServiceTranslations.nameEn),
+        nameRu: cleanText(pendingServiceTranslations.nameRu),
+      };
+      if (translation.nameEn || translation.nameRu) {
+        setCustomServiceTranslations(prev => ({ ...prev, [localeKey(trimmedName)]: translation }));
+      }
+
       setCustomServicesList(prev => [...prev, trimmedName]);
       if (pendingIcon) {
         setCustomIcons(prev => ({ ...prev, [trimmedName]: pendingIcon }));
@@ -183,9 +230,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
           return prev;
         });
       }
-      setPendingService(null);
-      setPendingIcon(null);
-      setIsCreatingService(false);
+      clearPendingService();
     } else {
       try {
         const res = await createServiceMutation.mutateAsync({
@@ -208,9 +253,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
           });
         }
 
-        setPendingService(null);
-        setPendingIcon(null);
-        setIsCreatingService(false);
+        clearPendingService();
       } catch (err: any) {
         setErrorMessage(err?.message || "Xidmət yaradıla bilmədi");
         setShowErrorModal(true);
@@ -237,6 +280,11 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
     e.stopPropagation();
     if (id < 0) {
       setCustomServicesList(prev => prev.filter(name => name !== svcName));
+      setCustomServiceTranslations(prev => {
+        const next = { ...prev };
+        delete next[localeKey(svcName)];
+        return next;
+      });
       setPackageServices(prev => {
         const updated: Record<string, string[]> = {};
         Object.keys(prev).forEach(key => {
@@ -268,7 +316,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
       const pkgInfo = allPackageNames.find(p => p.name === pkgName);
       const serviceNames = packageServices[key] || [];
       const serviceIds: number[] = [];
-      const customServices: string[] = [];
+      const customServices: LocalizedServiceNameRequest[] = [];
 
       const pkgId = pkgInfo?.id || 0;
       const uniqKey = `${pkgId}_${catId}`;
@@ -282,7 +330,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
         if (found && found.id > 0) {
           serviceIds.push(found.id);
         } else {
-          customServices.push(name);
+          customServices.push(localizedName(name, customServiceTranslations[localeKey(name)]));
           if (isNewPackage) {
             const file = customIcons[name];
             if (file) {
@@ -311,7 +359,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
     }
 
     try {
-      const payload: GymCreateStep6RequestV2 = { subscriptions };
+      const payload: GymCreateStep6RequestV3 = { subscriptions };
       await validateStep6.mutateAsync({ payload, serviceIcons });
       setStep6Data({ ...payload, serviceIcons });
       onNext();
@@ -476,7 +524,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
               <div className="flex items-center justify-between border-b border-[#ececed] pb-1">
                 <h3 className="text-[18px] font-semibold leading-[28px]">Xidmət əlavə et</h3>
                 <button 
-                  onClick={() => { setIsCreatingService(false); setPendingIcon(null); }}
+                  onClick={clearPendingService}
                   className="flex items-center justify-center text-[#1F2937] hover:opacity-70 transition-opacity"
                   title="Bağla"
                 >
@@ -485,20 +533,18 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-2">
-                  <label className="text-[14px] leading-[20px]">Xidmət adı</label>
-                  <div className="h-[44px] bg-[#fafafa] border border-[#ececed] rounded-lg flex items-center px-3">
-                    <input
-                      type="text"
-                      value={pendingService || ""}
-                      onChange={(e) => setPendingService(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleConfirmService()}
-                      placeholder="Məs: Pilates"
-                      className="bg-transparent w-full h-full outline-none text-[15px] leading-[24px]"
-                      autoFocus
-                    />
-                  </div>
-                </div>
+                <LocalizedTextTabs
+                  label="Xidmət adı"
+                  value={toLocalizedTextMap({
+                    AZ: pendingService ?? "",
+                    EN: pendingServiceTranslations.nameEn,
+                    RU: pendingServiceTranslations.nameRu,
+                  })}
+                  onChange={updatePendingServiceText}
+                  onEnter={handleConfirmService}
+                  placeholder="Məs: Pilates"
+                  className="bg-transparent text-[15px] leading-[24px]"
+                />
 
                 <div className="flex flex-col gap-2">
                   <label className="text-[14px] leading-[20px]">Xidmət ikonu</label>

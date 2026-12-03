@@ -1,13 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ImagePlus } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { apiPost } from '@/lib/api/client'
 import {
+  type AdminPricingCampaignLandingLocale,
   type AdminPricingCampaignRequest,
   type AdminPricingCampaignResponse,
+  usePricingCampaignLanding,
   usePricingCampaignMutations,
   usePricingCampaigns,
 } from '@/lib/query/use-pricing-campaigns'
@@ -15,6 +19,7 @@ import { CoinSaveBar, CoinSection, CoinTabLoader } from './campaign-coin-ui'
 import { cn } from '@/lib/utils'
 
 const TIER_MONTHS = [3, 6, 12] as const
+const LANDING_LOCALES = ['az', 'en', 'ru'] as const
 
 function emptyLocalized() {
   return { az: '', ru: '', en: '' }
@@ -25,16 +30,36 @@ function emptyRequest(): AdminPricingCampaignRequest {
   const end = new Date(now)
   end.setDate(end.getDate() + 7)
   return {
-    code: 'BLACK_FRIDAY',
+    code: 'hemreyilik_2026',
     startsAt: now.toISOString(),
     endsAt: end.toISOString(),
-    maxPercent: 50,
-    discounts: TIER_MONTHS.map((months) => ({ months, percent: 0 })),
+    maxPercent: 30,
+    discounts: TIER_MONTHS.map((months) => ({
+      months,
+      percent: months === 3 ? 20 : months === 6 ? 25 : 30,
+    })),
+    name: emptyLocalized(),
+    bannerTitle: emptyLocalized(),
+    bannerImageUrl: '',
+    bannerImageUrlDark: '',
+    storyImageUrl: '',
     pushTitle: emptyLocalized(),
     pushBody: emptyLocalized(),
     pushLast12hTitle: emptyLocalized(),
     pushLast12hBody: emptyLocalized(),
   }
+}
+
+function emptyLandingLocales(): AdminPricingCampaignLandingLocale[] {
+  return LANDING_LOCALES.map((locale) => ({
+    locale,
+    title: '',
+    headline: '',
+    subtitle: '',
+    optionLabelTemplate: '{months} / {percent}%',
+    ctaTitle: '',
+    terms: [''],
+  }))
 }
 
 function toDatetimeLocal(iso: string): string {
@@ -55,10 +80,15 @@ function responseToRequest(c: AdminPricingCampaignResponse): AdminPricingCampaig
     endsAt: c.endsAt,
     maxPercent: c.maxPercent,
     discounts: normalizeDiscounts(c.discounts),
-    pushTitle: { ...c.pushTitle },
-    pushBody: { ...c.pushBody },
-    pushLast12hTitle: { ...c.pushLast12hTitle },
-    pushLast12hBody: { ...c.pushLast12hBody },
+    name: { ...emptyLocalized(), ...(c.name ?? {}) },
+    bannerTitle: { ...emptyLocalized(), ...(c.bannerTitle ?? {}) },
+    bannerImageUrl: c.bannerImageUrl ?? '',
+    bannerImageUrlDark: c.bannerImageUrlDark ?? '',
+    storyImageUrl: c.storyImageUrl ?? '',
+    pushTitle: { ...emptyLocalized(), ...(c.pushTitle ?? {}) },
+    pushBody: { ...emptyLocalized(), ...(c.pushBody ?? {}) },
+    pushLast12hTitle: { ...emptyLocalized(), ...(c.pushLast12hTitle ?? {}) },
+    pushLast12hBody: { ...emptyLocalized(), ...(c.pushLast12hBody ?? {}) },
   }
 }
 
@@ -81,11 +111,13 @@ function LocalizedFields({
   value,
   onChange,
   fieldPrefix,
+  multiline,
 }: {
   title: string
   value: AdminPricingCampaignRequest['pushTitle']
   onChange: (next: AdminPricingCampaignRequest['pushTitle']) => void
   fieldPrefix: string
+  multiline?: boolean
 }) {
   const locales: { key: LocalizedKey; label: string }[] = [
     { key: 'az', label: 'AZ' },
@@ -101,15 +133,72 @@ function LocalizedFields({
             <Label htmlFor={`${fieldPrefix}-${key}`} className="text-[12px] text-[#667085]">
               {label}
             </Label>
-            <Input
-              id={`${fieldPrefix}-${key}`}
-              value={value[key] ?? ''}
-              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-              className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
-            />
+            {multiline ? (
+              <textarea
+                id={`${fieldPrefix}-${key}`}
+                value={value[key] ?? ''}
+                onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+                rows={3}
+                className="w-full rounded-xl border border-[#ececed] bg-[#fafafa] px-3 py-2 text-[13px]"
+              />
+            ) : (
+              <Input
+                id={`${fieldPrefix}-${key}`}
+                value={value[key] ?? ''}
+                onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+                className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+              />
+            )}
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+function ImageUrlField({
+  label,
+  uploadLabel,
+  value,
+  onChange,
+  uploading,
+  onUpload,
+}: {
+  label: string
+  uploadLabel: string
+  value: string
+  onChange: (next: string) => void
+  uploading: boolean
+  onUpload: (file?: File) => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[13px] font-medium text-[#344054]">{label}</Label>
+      <Input
+        type="url"
+        value={value}
+        placeholder="https://…"
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+      />
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#00A6BC]">
+        <ImagePlus size={16} />
+        {uploading ? '…' : uploadLabel}
+        <input
+          type="file"
+          className="sr-only"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={uploading}
+          onChange={(e) => {
+            onUpload(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </label>
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={value} alt="" className="mt-2 max-h-28 rounded-lg border border-[#ececed] object-contain" />
+      ) : null}
     </div>
   )
 }
@@ -127,16 +216,23 @@ export function PricingCampaignPanel({
     updateCampaign,
     activateCampaign,
     disableCampaign,
+    saveLanding,
     isCreating,
     isUpdating,
     isActivating,
     isDisabling,
+    isSavingLanding,
   } = usePricingCampaignMutations()
 
   const [selectedId, setSelectedId] = useState<string | 'new'>('new')
   const [draft, setDraft] = useState<AdminPricingCampaignRequest>(emptyRequest)
+  const [landingDraft, setLandingDraft] = useState<AdminPricingCampaignLandingLocale[]>(emptyLandingLocales)
+  const [landingLocale, setLandingLocale] = useState<(typeof LANDING_LOCALES)[number]>('az')
   const [typeDisplay, setTypeDisplay] = useState('BLACK_FRIDAY')
   const [statusDisplay, setStatusDisplay] = useState<string | null>(null)
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null)
+
+  const landingQuery = usePricingCampaignLanding(selectedId === 'new' ? null : selectedId)
 
   const selectedCampaign = useMemo(
     () => campaigns?.find((c) => c.id === selectedId),
@@ -158,16 +254,61 @@ export function PricingCampaignPanel({
   useEffect(() => {
     if (selectedId === 'new') {
       loadDraft(undefined)
+      setLandingDraft(emptyLandingLocales())
       return
     }
     loadDraft(selectedCampaign)
   }, [selectedId, selectedCampaign, loadDraft])
 
   useEffect(() => {
+    if (!landingQuery.data) return
+    const byLocale = new Map(landingQuery.data.locales.map((row) => [row.locale, row]))
+    setLandingDraft(
+      LANDING_LOCALES.map((locale) => {
+        const row = byLocale.get(locale)
+        return (
+          row ?? {
+            locale,
+            title: '',
+            headline: '',
+            subtitle: '',
+            optionLabelTemplate: '{months} / {percent}%',
+            ctaTitle: '',
+            terms: [''],
+          }
+        )
+      }),
+    )
+  }, [landingQuery.data])
+
+  useEffect(() => {
     if (!campaigns?.length) return
     if (selectedId === 'new') return
     if (!selectedCampaign) setSelectedId(campaigns[0].id)
   }, [campaigns, selectedId, selectedCampaign])
+
+  async function uploadImage(
+    key: 'bannerImageUrl' | 'bannerImageUrlDark' | 'storyImageUrl',
+    file?: File,
+  ) {
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+      onNotify(p.invalidImage, 'error')
+      return
+    }
+    setUploadingKey(key)
+    const body = new FormData()
+    body.append('file', file)
+    try {
+      // Reuse plan-campaign image storage so ops get a stable CDN/API URL without a new upload service.
+      const result = await apiPost<{ url: string }>('/api/v2/admin/plan-campaigns/images', body)
+      setDraft((prev) => ({ ...prev, [key]: result.url }))
+    } catch {
+      onNotify(p.uploadFailed, 'error')
+    } finally {
+      setUploadingKey(null)
+    }
+  }
 
   async function handleSave() {
     try {
@@ -181,6 +322,19 @@ export function PricingCampaignPanel({
         loadDraft(updated)
         onNotify(p.saved, 'success')
       }
+    } catch {
+      onNotify(p.saveFailed, 'error')
+    }
+  }
+
+  async function handleSaveLanding() {
+    if (selectedId === 'new') {
+      onNotify(p.saveCampaignFirst, 'error')
+      return
+    }
+    try {
+      await saveLanding({ id: selectedId, locales: landingDraft })
+      onNotify(p.landingSaved, 'success')
     } catch {
       onNotify(p.saveFailed, 'error')
     }
@@ -212,9 +366,16 @@ export function PricingCampaignPanel({
 
   const isBusy = isCreating || isUpdating
   const statusUpper = statusDisplay?.toUpperCase()
+  const activeLanding = landingDraft.find((row) => row.locale === landingLocale) ?? landingDraft[0]
+
+  function updateActiveLanding(patch: Partial<AdminPricingCampaignLandingLocale>) {
+    setLandingDraft((rows) =>
+      rows.map((row) => (row.locale === landingLocale ? { ...row, ...patch } : row)),
+    )
+  }
 
   return (
-    <div className="flex flex-col gap-5 w-full max-w-4xl">
+    <div className="flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[200px] flex-1 space-y-1.5">
           <Label className="text-[13px] font-medium text-[#344054]">{p.selectCampaign}</Label>
@@ -330,6 +491,50 @@ export function PricingCampaignPanel({
         </div>
       </CoinSection>
 
+      <CoinSection title={p.bannerSection}>
+        <div className="flex flex-col gap-6">
+          <LocalizedFields
+            title={p.campaignName}
+            value={draft.name}
+            onChange={(name) => setDraft({ ...draft, name })}
+            fieldPrefix="name"
+          />
+          <LocalizedFields
+            title={p.bannerTitle}
+            value={draft.bannerTitle}
+            onChange={(bannerTitle) => setDraft({ ...draft, bannerTitle })}
+            fieldPrefix="banner-title"
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ImageUrlField
+              label={p.bannerImage}
+              uploadLabel={p.uploadImage}
+              value={draft.bannerImageUrl}
+              onChange={(bannerImageUrl) => setDraft({ ...draft, bannerImageUrl })}
+              uploading={uploadingKey === 'bannerImageUrl'}
+              onUpload={(file) => void uploadImage('bannerImageUrl', file)}
+            />
+            <ImageUrlField
+              label={p.bannerImageDark}
+              uploadLabel={p.uploadImage}
+              value={draft.bannerImageUrlDark}
+              onChange={(bannerImageUrlDark) => setDraft({ ...draft, bannerImageUrlDark })}
+              uploading={uploadingKey === 'bannerImageUrlDark'}
+              onUpload={(file) => void uploadImage('bannerImageUrlDark', file)}
+            />
+            <ImageUrlField
+              label={p.storyImage}
+              uploadLabel={p.uploadImage}
+              value={draft.storyImageUrl}
+              onChange={(storyImageUrl) => setDraft({ ...draft, storyImageUrl })}
+              uploading={uploadingKey === 'storyImageUrl'}
+              onUpload={(file) => void uploadImage('storyImageUrl', file)}
+            />
+          </div>
+          <p className="text-[12px] text-[#667085]">{p.bannerHint}</p>
+        </div>
+      </CoinSection>
+
       <CoinSection title={p.pushSection}>
         <div className="flex flex-col gap-6">
           <LocalizedFields
@@ -343,6 +548,7 @@ export function PricingCampaignPanel({
             value={draft.pushBody}
             onChange={(pushBody) => setDraft({ ...draft, pushBody })}
             fieldPrefix="push-body"
+            multiline
           />
           <LocalizedFields
             title={p.pushLast12hTitle}
@@ -355,8 +561,97 @@ export function PricingCampaignPanel({
             value={draft.pushLast12hBody}
             onChange={(pushLast12hBody) => setDraft({ ...draft, pushLast12hBody })}
             fieldPrefix="push-last-body"
+            multiline
           />
         </div>
+      </CoinSection>
+
+      <CoinSection title={p.landingSection}>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {LANDING_LOCALES.map((locale) => (
+            <Button
+              key={locale}
+              type="button"
+              variant={landingLocale === locale ? 'default' : 'outline'}
+              className={cn(
+                'h-9 rounded-xl px-3 text-[12px]',
+                landingLocale === locale ? 'bg-[#00B4CC] hover:bg-[#00B4CC]/90' : 'border-[#ececed]',
+              )}
+              onClick={() => setLandingLocale(locale)}
+            >
+              {locale.toUpperCase()}
+            </Button>
+          ))}
+        </div>
+        {activeLanding ? (
+          <div className="grid gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-[13px] font-medium text-[#344054]">{p.landingTitle}</Label>
+              <Input
+                value={activeLanding.title}
+                onChange={(e) => updateActiveLanding({ title: e.target.value })}
+                className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[13px] font-medium text-[#344054]">{p.landingHeadline}</Label>
+              <Input
+                value={activeLanding.headline}
+                onChange={(e) => updateActiveLanding({ headline: e.target.value })}
+                className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[13px] font-medium text-[#344054]">{p.landingSubtitle}</Label>
+              <textarea
+                value={activeLanding.subtitle}
+                onChange={(e) => updateActiveLanding({ subtitle: e.target.value })}
+                rows={3}
+                className="w-full rounded-xl border border-[#ececed] bg-[#fafafa] px-3 py-2 text-[13px]"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-[13px] font-medium text-[#344054]">{p.landingOptionLabel}</Label>
+                <Input
+                  value={activeLanding.optionLabelTemplate}
+                  onChange={(e) => updateActiveLanding({ optionLabelTemplate: e.target.value })}
+                  className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[13px] font-medium text-[#344054]">{p.landingCta}</Label>
+                <Input
+                  value={activeLanding.ctaTitle}
+                  onChange={(e) => updateActiveLanding({ ctaTitle: e.target.value })}
+                  className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[13px] font-medium text-[#344054]">{p.landingTerms}</Label>
+              <textarea
+                value={(activeLanding.terms ?? []).join('\n')}
+                onChange={(e) =>
+                  updateActiveLanding({
+                    terms: e.target.value.split('\n').map((line) => line.trimEnd()),
+                  })
+                }
+                rows={6}
+                className="w-full rounded-xl border border-[#ececed] bg-[#fafafa] px-3 py-2 text-[13px]"
+              />
+              <p className="text-[12px] text-[#667085]">{p.landingTermsHint}</p>
+            </div>
+            <Button
+              type="button"
+              disabled={isSavingLanding || selectedId === 'new'}
+              onClick={() => void handleSaveLanding()}
+              className="h-10 w-fit rounded-xl bg-[#00B4CC] px-4 text-[13px] hover:bg-[#00B4CC]/90"
+            >
+              {isSavingLanding ? p.saving : p.saveLanding}
+            </Button>
+          </div>
+        ) : null}
       </CoinSection>
 
       <CoinSaveBar

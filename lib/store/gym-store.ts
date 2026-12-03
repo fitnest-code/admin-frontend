@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { CategoryDetail } from '@/lib/types/gym'
+import { CategoryDetailV3, GymCreateStep6SubscriptionRequestV3 } from '@/lib/types/gym'
 
 export interface LocalTrainer {
   name: string;
@@ -24,11 +24,13 @@ export interface LocalAdmin {
 }
 
 export interface Step1Data {
-  mainCategoryDetails: CategoryDetail[];
-  subCategoryDetails: CategoryDetail[];
+  mainCategoryDetails: CategoryDetailV3[];
+  subCategoryDetails: CategoryDetailV3[];
   hasSubcategories: boolean;
   name: string;
   description: string;
+  descriptionEn?: string;
+  descriptionRu?: string;
   phone: string;
   email: string | null;
   lessonTypeIds: number[];
@@ -51,7 +53,7 @@ export interface Step4Data {
 }
 
 export interface Step6Data {
-  subscriptions: any[];
+  subscriptions: GymCreateStep6SubscriptionRequestV3[];
   serviceIcons?: File[];
 }
 

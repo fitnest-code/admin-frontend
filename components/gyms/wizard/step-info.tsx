@@ -4,8 +4,15 @@ import { useState, useEffect, useRef } from "react";
 import { Loader2, Plus, Trash2, ChevronDown, Check, AlertCircle } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
-import { useCategories, useValidateGymStep1 } from "@/lib/query/gym-query";
-import { CategoryDetail, GymStep1PayloadV2 } from "@/lib/types/gym";
+import { useCategories, useValidateGymStep1V3 } from "@/lib/query/gym-query";
+import { ContentLocale, GymStep1PayloadV3 } from "@/lib/types/gym";
+import {
+  EMPTY_LOCALIZED_TEXT,
+  buildStep1PayloadV3,
+  toLocalizedTextMap,
+  type LocalizedTextMap,
+} from "@/lib/gyms/multilingual";
+import { LocalizedTextTabs } from "./localized-text-tabs";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -15,14 +22,20 @@ interface SubcategoryBlock {
   id: string;
   categoryId: number | null;
   phone: string;
-  about: string;
+  about: LocalizedTextMap;
 }
 
 export function StepInfo({ onNext }: { onNext: () => void }) {
   const { step1Data, setStep1Data } = useGymStore();
 
   const [name, setName] = useState(step1Data?.name || "");
-  const [about, setAbout] = useState(step1Data?.description || "");
+  const [about, setAbout] = useState<LocalizedTextMap>(() =>
+    toLocalizedTextMap({
+      AZ: step1Data?.description,
+      EN: step1Data?.descriptionEn,
+      RU: step1Data?.descriptionRu,
+    }),
+  );
   const [phone, setPhone] = useState(step1Data?.phone || "");
   const [email, setEmail] = useState(step1Data?.email || "");
 
@@ -40,7 +53,11 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
         id: `block-${idx}-${Date.now()}`,
         categoryId: detail.categoryId,
         phone: detail.phone || "",
-        about: detail.description || "",
+        about: toLocalizedTextMap({
+          AZ: detail.description,
+          EN: detail.descriptionEn,
+          RU: detail.descriptionRu,
+        }),
       }));
     }
     return [];
@@ -83,7 +100,7 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
   }, [openSubDropdownId]);
 
   const { data: categoriesData, isLoading: categoriesLoading } = useCategories();
-  const validateStep1 = useValidateGymStep1();
+  const validateStep1 = useValidateGymStep1V3();
 
   // Filter main categories so that if selected as subcategory, they are locked out
   const selectedSubIds = subCategoryBlocks
@@ -167,7 +184,7 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
     if (checked) {
       if (subCategoryBlocks.length === 0) {
         setSubCategoryBlocks([
-          { id: `block-${Date.now()}`, categoryId: null, phone: "", about: "" },
+          { id: `block-${Date.now()}`, categoryId: null, phone: "", about: { ...EMPTY_LOCALIZED_TEXT } },
         ]);
       }
     } else {
@@ -178,7 +195,7 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
   const addSubcategoryBlock = () => {
     setSubCategoryBlocks((prev) => [
       ...prev,
-      { id: `block-${Date.now()}`, categoryId: null, phone: "", about: "" },
+      { id: `block-${Date.now()}`, categoryId: null, phone: "", about: { ...EMPTY_LOCALIZED_TEXT } },
     ]);
   };
 
@@ -215,36 +232,28 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
     });
   };
 
-  const buildPayload = (): GymStep1PayloadV2 => {
-    const mainCategoryDetails: CategoryDetail[] = mainCategoryId
-      ? [
-          {
-            categoryId: mainCategoryId,
-            phone: normalizePhoneNumber(phone),
-            description: about.trim(),
-          },
-        ]
-      : [];
-
-    const subCategoryDetails: CategoryDetail[] = subCategoryBlocks
-      .filter((b) => b.categoryId !== null)
-      .map((b) => ({
-        categoryId: b.categoryId as number,
-        phone: normalizePhoneNumber(b.phone),
-        description: b.about.trim(),
-      }));
-
-    return {
-      mainCategoryDetails,
-      subCategoryDetails,
-      hasSubcategories,
-      name: name.trim(),
-      description: about.trim(),
-      phone: normalizePhoneNumber(phone),
-      email: email.trim() === "" ? null : email.trim(),
-      lessonTypeIds: Array.from(selectedLessonTypeIds),
-    };
+  const updateAbout = (locale: ContentLocale, value: string) => {
+    setAbout((prev) => ({ ...prev, [locale]: value }));
   };
+
+  const buildPayload = (): GymStep1PayloadV3 =>
+    buildStep1PayloadV3(
+      {
+        name,
+        phone,
+        email,
+        hasSubcategories,
+        lessonTypeIds: Array.from(selectedLessonTypeIds),
+        mainCategoryId,
+        about,
+        subCategories: subCategoryBlocks.map((block) => ({
+          categoryId: block.categoryId,
+          phone: block.phone,
+          about: block.about,
+        })),
+      },
+      normalizePhoneNumber,
+    );
 
   const validateLocal = () => {
     const newErrors: typeof errors = {};
@@ -437,16 +446,15 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
             )}
           </div>
 
-          {/* About */}
-          <div className="flex flex-col gap-2">
-            <label className="text-[14px] leading-[20px] text-black/60 font-medium">Haqqında</label>
-            <textarea
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              placeholder="Haqqında"
-              className="h-[100px] w-full bg-[#fafafa] border border-[#ececed] rounded-xl p-4 text-[15px] outline-none resize-none placeholder:text-black/30 font-medium transition-all focus:border-[#00b4cc] focus:bg-white"
-            />
-          </div>
+          {/* About — free text only; EN/RU fall back to AZ when blank */}
+          <LocalizedTextTabs
+            label="Haqqında"
+            value={about}
+            onChange={updateAbout}
+            placeholder="Haqqında"
+            multiline
+            className="h-[100px] rounded-xl p-4 text-[15px]"
+          />
         </div>
       </div>
 
@@ -588,16 +596,18 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
                       </div>
                     </div>
 
-                    {/* About subcategory */}
-                    <div className="flex flex-col gap-2">
-                      <label className="text-[13px] text-black/50 font-medium">Haqqında</label>
-                      <textarea
-                        value={block.about}
-                        onChange={(e) => updateSubcategoryBlock(block.id, { about: e.target.value })}
-                        placeholder="Haqqında"
-                        className="h-[60px] w-full bg-[#fafafa] border border-[#ececed] rounded-lg p-3 text-[14px] outline-none resize-none placeholder:text-black/30 font-medium transition-all focus:border-[#00b4cc] focus:bg-white"
-                      />
-                    </div>
+                    {/* About subcategory — same AZ/EN/RU tabs as the gym description */}
+                    <LocalizedTextTabs
+                      label="Haqqında"
+                      value={block.about}
+                      onChange={(locale, value) =>
+                        updateSubcategoryBlock(block.id, {
+                          about: { ...block.about, [locale]: value },
+                        })
+                      }
+                      placeholder="Haqqında"
+                      multiline
+                    />
                   </div>
                 );
               })}
@@ -685,7 +695,7 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
             const { resetStep1Data } = useGymStore.getState();
             resetStep1Data();
             setName("");
-            setAbout("");
+            setAbout({ ...EMPTY_LOCALIZED_TEXT });
             setPhone("");
             setEmail("");
             setMainCategoryId(null);
