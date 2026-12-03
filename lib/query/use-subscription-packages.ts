@@ -6,16 +6,24 @@ export interface PackageNameResponse {
   name: string;
 }
 
+function normalizePackageNames(res: unknown): PackageNameResponse[] {
+  if (Array.isArray(res)) return res as PackageNameResponse[];
+  if (res && typeof res === "object") {
+    const obj = res as Record<string, unknown>;
+    if (Array.isArray(obj.data)) return obj.data as PackageNameResponse[];
+    if (Array.isArray(obj.items)) return obj.items as PackageNameResponse[];
+  }
+  return [];
+}
+
 export function useSubscriptionPackages() {
   return useQuery<PackageNameResponse[]>({
     queryKey: ["subscription-packages-names"],
     queryFn: async () => {
-      const res = await apiGet<PackageNameResponse[] | { items?: PackageNameResponse[] }>(
+      const res = await apiGet<unknown>(
         "/api/v1/admin/subscription-packages/names",
-      )
-      if (Array.isArray(res)) return res
-      if (res && Array.isArray(res.items)) return res.items
-      return []
+      );
+      return normalizePackageNames(res);
     },
   });
 }

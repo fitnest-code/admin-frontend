@@ -15,14 +15,22 @@ export function getCustomers(params?: GetCustomersParams) {
   return apiGet<CustomersResponse>('/api/v1/admin/users', { params })
 }
 
+function normalizePackageNames(res: unknown): SubscriptionPackageName[] {
+  if (Array.isArray(res)) return res as SubscriptionPackageName[]
+  if (res && typeof res === 'object') {
+    const obj = res as Record<string, unknown>
+    if (Array.isArray(obj.data)) return obj.data as SubscriptionPackageName[]
+    if (Array.isArray(obj.items)) return obj.items as SubscriptionPackageName[]
+  }
+  return []
+}
+
 export async function getSubscriptionPackageNames() {
-  const res = await apiGet<SubscriptionPackageName[] | { items?: SubscriptionPackageName[] }>(
+  const res = await apiGet<unknown>(
     '/api/v1/admin/subscription-packages/names',
   )
   // Guard: empty gateway bodies / wrapped payloads must not reach .map in the UI.
-  if (Array.isArray(res)) return res
-  if (res && Array.isArray(res.items)) return res.items
-  return []
+  return normalizePackageNames(res)
 }
 
 export function getUserStatistics(refresh = false) {
