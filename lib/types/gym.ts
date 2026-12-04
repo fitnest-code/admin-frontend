@@ -146,6 +146,7 @@ export interface GymEntranceHistoryAdminResponse {
   reason: string | null
   amount: number
   profilePhotoUrl?: string
+  categoryName?: string | null
 }
 
 export interface GymAnalyticsResponse {
