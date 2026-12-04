@@ -24,6 +24,7 @@ export function AssignSubscriptionModal({ userId, onClose, onSuccess }: AssignSu
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null)
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null)
   const [autoPaymentEnabled, setAutoPaymentEnabled] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('')
   const [modalConfig, setModalConfig] = useState<{ isOpen: boolean; message: string; type: 'success' | 'error' }>({
     isOpen: false,
     message: '',
@@ -87,6 +88,7 @@ export function AssignSubscriptionModal({ userId, onClose, onSuccess }: AssignSu
         planId: selectedPlanId,
         optionId: selectedOptionId,
         autoPaymentEnabled: showAutoPayment ? autoPaymentEnabled : false,
+        paymentMethod: paymentMethod || undefined,
       })
 
       setModalConfig({
@@ -162,6 +164,27 @@ export function AssignSubscriptionModal({ userId, onClose, onSuccess }: AssignSu
                     )
                   })}
                 </div>
+              </div>
+
+              {/* Payment method (manual rails) */}
+              <div className="flex flex-col gap-2.5">
+                <label className="text-sm font-semibold text-foreground">
+                  Ödəniş üsulu
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="h-[44px] w-full rounded-lg border border-[#cecfd2]/60 bg-white px-3 text-sm font-medium text-foreground outline-none transition-colors focus:border-[#00B4CC]"
+                >
+                  <option value="">Avtomatik (ödənişdən müəyyən edilir)</option>
+                  <option value="BIRBANK_BOL_ODE">Birbank - Böl ödə</option>
+                  <option value="ABB_BNPL">ABB BNPL</option>
+                  <option value="DEBIT_CARD">Debet kartı</option>
+                  <option value="INSTALLMENT_CARD">Taksit</option>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Birbank - Böl ödə və ABB BNPL üçün əl ilə seçin.
+                </p>
               </div>
 
               {/* Select Option */}

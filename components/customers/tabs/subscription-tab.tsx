@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from '@/lib/store/auth-store'
 import { cn } from '@/lib/utils'
 import { PrimaryGymCard } from '../membership/primary-gym-card'
+import { getPaymentMethodLabel } from '../list/customer-list-utils'
 
 const AZ_MONTHS = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
@@ -260,6 +261,14 @@ export function SubscriptionTab({ userId }: { userId: string }) {
               <span className="text-sm font-medium text-muted-foreground">Növbəti ödəniş:</span>
             </div>
             <span className="text-sm font-semibold text-foreground">{formatDate(data.endDate)}</span>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Calendar size={16} className="text-[#00B4CC] shrink-0" />
+              <span className="text-sm font-medium text-muted-foreground">Ödəniş üsulu:</span>
+            </div>
+            <span className="text-sm font-semibold text-foreground">{getPaymentMethodLabel(data.paymentMethod)}</span>
           </div>
         </div>
 

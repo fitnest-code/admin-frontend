@@ -574,6 +574,7 @@ const en: TranslationKeys = {
     colEmail: "Email",
     colStatus: "Status",
     colSubscription: "Subscription",
+    colPaymentMethod: "Payment method",
     tableColumnHint: "Drag column edges to resize · grips to reorder",
     tableView: "Table view",
     tableReset: "Reset",

@@ -11,6 +11,7 @@ export interface CustomerListItem {
   subscriptionStatus?: string | null
   role?: string | null
   gymName?: string | null
+  paymentMethod?: string | null
 }
 
 export interface CustomerDetailApiResponse {
@@ -30,6 +31,7 @@ export interface CustomerDetailApiResponse {
   status?: CustomerStatus | null
   coinBalance?: number | null
   coinAznEquivalent?: number | null
+  paymentMethod?: string | null
 }
 
 export interface CustomerProfile extends CustomerListItem {
@@ -119,4 +121,5 @@ export interface CustomerCurrentSubscription {
   reservedFreezeDays?: number
   availableFreezeDays?: number
   canFreeze?: boolean
+  paymentMethod?: string | null
 }

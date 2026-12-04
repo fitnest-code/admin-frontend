@@ -258,6 +258,7 @@ export function useAdminAssignSubscription() {
       planId: number;
       optionId: number;
       autoPaymentEnabled?: boolean;
+      paymentMethod?: string;
     }) => {
       return apiRequest("/admin/subscriptions/assign", {
         method: "POST",
@@ -266,6 +267,7 @@ export function useAdminAssignSubscription() {
           plan_id: payload.planId,
           option_id: payload.optionId,
           auto_payment_enabled: payload.autoPaymentEnabled ?? false,
+          ...(payload.paymentMethod ? { payment_method: payload.paymentMethod } : {}),
         },
       });
     },
