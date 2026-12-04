@@ -14,7 +14,6 @@ import { format } from 'date-fns'
 import { az } from 'date-fns/locale'
 import { DateRange } from 'react-day-picker'
 import type { GymEntranceHistoryAdminResponse } from '@/lib/types/gym'
-import { CategoryAnalyticsTable } from '@/components/gyms/category-offerings/category-analytics-table'
 
 interface AnalitikaTabProps {
   gymId?: string | number
@@ -35,8 +34,8 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   const [endDate, setEndDate] = useState<string>('')
   const [selected, setSelected] = useState<Map<number, GymEntranceHistoryAdminResponse>>(new Map())
 
-  // Resizable column state & refs (ID, Ad/Soyad, Telefon, Tarix, Məbləğ, Nəticə)
-  const [colWidths, setColWidths] = useState<number[]>([60, 160, 130, 110, 110, 80])
+  // Resizable column state & refs (ID, Ad/Soyad, Telefon, Tarix, Kateqoriya, Məbləğ, Nəticə)
+  const [colWidths, setColWidths] = useState<number[]>([60, 160, 130, 110, 110, 110, 80])
   const startXRef = useRef<number>(0)
   const startWidthRef = useRef<number>(0)
   const activeColIndexRef = useRef<number>(-1)
@@ -44,7 +43,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   const containerWidthRef = useRef<number>(0)
   const mouseMoveRef = useRef<((e: MouseEvent) => void) | null>(null)
   const mouseUpRef = useRef<(() => void) | null>(null)
-  const minWidths = [40, 100, 80, 80, 80, 60]
+  const minWidths = [40, 100, 80, 80, 80, 80, 60]
 
   mouseMoveRef.current = (e: MouseEvent) => {
     if (activeColIndexRef.current === -1) return
@@ -218,7 +217,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
 
   const selectableItems = filteredItems.filter((item) => item.id != null)
   const allOnPage = selectableItems.length > 0 && selectableItems.every((item) => selected.has(item.id))
-  const colCount = isAdmin ? 8 : 7
+  const colCount = isAdmin ? 9 : 8
 
   const toggleAll = () => {
     if (allOnPage) {
@@ -270,14 +269,6 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   return (
     <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-6 gap-8 font-sans shadow-sm">
       <div className="self-stretch flex flex-col items-start gap-8">
-        
-        {gymId ? (
-          <CategoryAnalyticsTable
-            gymId={gymId}
-            startDate={startDate || undefined}
-            endDate={endDate || undefined}
-          />
-        ) : null}
 
         {/* Zal analitikas Section Header */}
         <div className="self-stretch border-b border-[#ececed] flex items-center justify-between pb-2">
@@ -653,11 +644,14 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
                       <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider relative">Tarix / Saat
                         <div onMouseDown={(e) => handleMouseDown(3, e)} className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-[#00B4CC]/30 group/handle flex items-center justify-center transition-colors z-10"><div className="w-[2px] h-4 bg-[#cecfd2] group-hover/handle:bg-[#00B4CC] transition-colors rounded" /></div>
                       </th>
-                      <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider text-center relative">Məbləğ
+                      <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider relative">Kateqoriya
                         <div onMouseDown={(e) => handleMouseDown(4, e)} className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-[#00B4CC]/30 group/handle flex items-center justify-center transition-colors z-10"><div className="w-[2px] h-4 bg-[#cecfd2] group-hover/handle:bg-[#00B4CC] transition-colors rounded" /></div>
                       </th>
-                      <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider text-center relative">Nəticə
+                      <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider text-center relative">Məbləğ
                         <div onMouseDown={(e) => handleMouseDown(5, e)} className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-[#00B4CC]/30 group/handle flex items-center justify-center transition-colors z-10"><div className="w-[2px] h-4 bg-[#cecfd2] group-hover/handle:bg-[#00B4CC] transition-colors rounded" /></div>
+                      </th>
+                      <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider text-center relative">Nəticə
+                        <div onMouseDown={(e) => handleMouseDown(6, e)} className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-[#00B4CC]/30 group/handle flex items-center justify-center transition-colors z-10"><div className="w-[2px] h-4 bg-[#cecfd2] group-hover/handle:bg-[#00B4CC] transition-colors rounded" /></div>
                       </th>
                       <th className="px-5 py-3 text-[13px] font-bold text-[#101828] opacity-70 uppercase tracking-wider text-center">Səbəb</th>
                     </tr>
@@ -717,6 +711,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
                                 <span className="text-[12px] text-slate-400">{time}</span>
                               </div>
                             </td>
+                            <td className="px-5 py-3 text-[14px] text-slate-600 font-medium truncate" title={item.categoryName ?? undefined}>{item.categoryName || '—'}</td>
                             <td className="px-5 py-3 text-[14px] font-bold text-[#101828] text-center">{item.amount?.toFixed(2) || '0.00'} AZN</td>
                             <td className="px-5 py-3 text-[14px]">
                               <div className="flex justify-center">
