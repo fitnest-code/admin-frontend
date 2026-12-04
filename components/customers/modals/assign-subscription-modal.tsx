@@ -179,8 +179,6 @@ export function AssignSubscriptionModal({ userId, onClose, onSuccess }: AssignSu
                   <option value="">Avtomatik (ödənişdən müəyyən edilir)</option>
                   <option value="BIRBANK_BOL_ODE">Birbank - Böl ödə</option>
                   <option value="ABB_BNPL">ABB BNPL</option>
-                  <option value="DEBIT_CARD">Debet kartı</option>
-                  <option value="INSTALLMENT_CARD">Taksit</option>
                 </select>
                 <p className="text-xs text-muted-foreground">
                   Birbank - Böl ödə və ABB BNPL üçün əl ilə seçin.
