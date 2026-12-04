@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,6 @@ import {
   useCategoryPrices,
   useSaveCategoryPrice,
 } from "@/lib/query/use-gym-category-offerings";
-import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
 import type { GymCategoryChip } from "@/lib/types/category-offerings";
 import { monthStartIso } from "@/lib/types/category-offerings";
 import { useGymCategoryChips } from "./use-gym-category-chips";
@@ -33,38 +32,29 @@ function parseMoney(raw: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+export type IncludedPackage = { id: number; name: string };
+
 function PriceModal({
   gymId,
   chip,
-  includedPackageIds,
+  packageList,
   open,
   onClose,
 }: {
   gymId: number;
   chip: GymCategoryChip;
-  includedPackageIds: number[];
+  packageList: IncludedPackage[];
   open: boolean;
   onClose: () => void;
 }) {
   const copy = useCategoryOfferingsCopy();
-  const packages = useSubscriptionPackages();
   const prices = useCategoryPrices(gymId, chip.categoryId);
   const save = useSaveCategoryPrice(gymId, chip.categoryId);
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [dirty, setDirty] = useState(false);
 
-  const included = useMemo(
-    () => new Set(includedPackageIds.map((id) => Number(id))),
-    [includedPackageIds],
-  );
-  const packageList = useMemo(
-    () =>
-      [...(packages.data ?? [])]
-        .filter((pkg) => included.has(Number(pkg.id)))
-        .sort((a, b) => Number(a.id) - Number(b.id)),
-    [packages.data, included],
-  );
-
+  // Parent rebuilds the array each render; key on ids so typing doesn't reset the draft.
+  const packageKey = packageList.map((p) => p.id).join(",");
   useEffect(() => {
     if (!open) return;
     const next: Record<number, string> = {};
@@ -75,7 +65,7 @@ function PriceModal({
     }
     setDraft(next);
     setDirty(false);
-  }, [open, packageList, prices.data, chip.categoryId]);
+  }, [open, packageKey, prices.data, chip.categoryId]);
 
   const onSaveAll = async () => {
     try {
@@ -114,9 +104,9 @@ function PriceModal({
         </DialogHeader>
         <div className={styles.modalBody}>
           <p className={styles.modalHint}>{copy.subPriceHelp}</p>
-          {prices.isLoading || packages.isLoading ? (
+          {prices.isLoading ? (
             <div className={styles.busy}>{copy.loading}</div>
-          ) : prices.isError || packages.isError ? (
+          ) : prices.isError ? (
             <div className={styles.busy}>{copy.failed}</div>
           ) : packageList.length === 0 ? (
             <p className={styles.muted}>{copy.noIncludedPackages}</p>
@@ -183,11 +173,11 @@ function PriceModal({
 
 export function CategoryPricesSection({
   gymId,
-  includedPackageIds = [],
+  includedPackages = [],
 }: {
   gymId: number;
-  /** Only these packages get subcategory prices; empty = no editable packages yet. */
-  includedPackageIds?: number[];
+  /** The policy's included packages; empty = no editable packages yet. */
+  includedPackages?: IncludedPackage[];
 }) {
   const copy = useCategoryOfferingsCopy();
   const { chips, isLoading, isError, hasSubs } = useGymCategoryChips(gymId);
@@ -213,7 +203,7 @@ export function CategoryPricesSection({
           <div className={styles.busy}>{copy.failed}</div>
         ) : !hasSubs ? (
           <p className={styles.muted}>{copy.pricesMainOnlyHint}</p>
-        ) : includedPackageIds.length === 0 ? (
+        ) : includedPackages.length === 0 ? (
           <p className={styles.muted}>{copy.noIncludedPackages}</p>
         ) : (
           <div className={styles.list}>
@@ -260,7 +250,7 @@ export function CategoryPricesSection({
         <PriceModal
           gymId={gymId}
           chip={editing}
-          includedPackageIds={includedPackageIds}
+          packageList={includedPackages}
           open
           onClose={() => setEditing(null)}
         />

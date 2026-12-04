@@ -364,9 +364,9 @@ export function MembershipPolicyEditor({
       {gymId > 0 ? (
         <CategoryPricesSection
           gymId={gymId}
-          includedPackageIds={draft.packages
+          includedPackages={draft.packages
             .filter((p) => p.included)
-            .map((p) => p.packageId)}
+            .map((p) => ({ id: p.packageId, name: tierName(p.tier) }))}
         />
       ) : null}
       <TimeRulesEditor
