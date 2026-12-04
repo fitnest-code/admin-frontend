@@ -104,6 +104,7 @@ export async function getCustomerById(id: string): Promise<CustomerProfile> {
     role: data.role || null,
     coinBalance: toNumber(data.coinBalance),
     coinAznEquivalent: toNumber(data.coinAznEquivalent),
+    paymentMethod: data.paymentMethod ?? null,
   }
 }
 

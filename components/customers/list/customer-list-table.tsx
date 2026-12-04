@@ -9,6 +9,7 @@ import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin
 import {
   CUSTOMER_STATUS_STYLES,
   getCustomerStatusLabel,
+  getPaymentMethodLabel,
   getSubscriptionStatusLabel,
   normalizeCustomerStatus,
   normalizeSubscriptionStatus,
@@ -215,6 +216,16 @@ export function CustomerTable({
           </div>
         )
       },
+    },
+    {
+      id: 'paymentMethod',
+      label: t.lists.colPaymentMethod,
+      defaultWidth: 150,
+      minWidth: 110,
+      maxWidth: 260,
+      render: (row) => (
+        <span className="block truncate">{getPaymentMethodLabel(row.paymentMethod)}</span>
+      ),
     },
   ]
 

@@ -584,6 +584,7 @@ const az = {
     colEmail: "Email",
     colStatus: "Status",
     colSubscription: "Abunəlik",
+    colPaymentMethod: "Ödəniş üsulu",
     tableColumnHint: "Sütun kənarlarını sürükləyərək ölçünü dəyişin · tutacaqlarla sıranı dəyişin",
     tableView: "Cədvəl görünüşü",
     tableReset: "Sıfırla",

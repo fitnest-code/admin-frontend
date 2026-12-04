@@ -574,6 +574,7 @@ const ru: TranslationKeys = {
     colEmail: "Email",
     colStatus: "Статус",
     colSubscription: "Подписка",
+    colPaymentMethod: "Способ оплаты",
     tableColumnHint: "Тяните края столбцов для размера · маркеры — чтобы менять порядок",
     tableView: "Вид таблицы",
     tableReset: "Сбросить",
