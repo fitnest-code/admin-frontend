@@ -91,10 +91,6 @@ export function getPaymentMethodLabel(method?: string | null): string {
       return 'Birbank - Böl ödə'
     case 'ABB_BNPL':
       return 'ABB BNPL'
-    case 'DEBIT_CARD':
-      return 'Debet kartı'
-    case 'INSTALLMENT_CARD':
-      return 'Taksit'
     default:
       return method
   }
