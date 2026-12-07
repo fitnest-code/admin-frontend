@@ -16,7 +16,6 @@ import {
   localeKey,
   localizedName,
   normalizeCustomServices,
-  toLocalizedTextMap,
   type CustomServiceTranslation,
   type CustomServiceTranslationMap,
 } from "@/lib/gyms/multilingual";
@@ -535,11 +534,12 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <LocalizedTextTabs
                   label="Xidmət adı"
-                  value={toLocalizedTextMap({
+                  // Raw values: trimming here would eat every space as it is typed.
+                  value={{
                     AZ: pendingService ?? "",
-                    EN: pendingServiceTranslations.nameEn,
-                    RU: pendingServiceTranslations.nameRu,
-                  })}
+                    EN: pendingServiceTranslations.nameEn ?? "",
+                    RU: pendingServiceTranslations.nameRu ?? "",
+                  }}
                   onChange={updatePendingServiceText}
                   onEnter={handleConfirmService}
                   placeholder="Məs: Pilates"
