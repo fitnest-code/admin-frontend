@@ -2,13 +2,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiGet, apiPut } from "@/lib/api/client";
 import { useI18nStore } from "@/lib/i18n";
+import { getCustomerCurrentSubscription } from "@/modules/customers/api/customers.service";
 import type {
   MembershipPolicy,
   PolicyUpdate,
   PrimaryGymStatus,
   SubscriberPage,
-  MembershipQuote,
 } from "@/lib/types/membership";
+
+type HomeGymStatus = {
+  homeGym: {
+    gymId: number;
+    name: string;
+    selectedAt: string;
+    endsAt: string | null;
+    source: string;
+  } | null;
+  canChange: boolean;
+  canSelect: boolean;
+  homeVisitsThisPeriod: number;
+  homeMonthlyLimit: number;
+  standardVisits: { used: number; limit: number };
+  periodEndsAt: string;
+};
+type HomeGymHistory = PrimaryGymStatus["history"];
 
 export const membershipKey = (gymId: number) =>
   ["gym-membership-v4", gymId] as const;
@@ -89,51 +106,60 @@ export function usePrimarySubscribers(
     }),
   });
 }
+// QR check-in reads the v1 home-gym data, so the customer card must read and write the same.
+const homeGymUrl = (subscriptionId: number) =>
+  `/api/v1/admin/subscriptions/${subscriptionId}/home-gym`;
+async function loadPrimaryGym(userId: string): Promise<PrimaryGymStatus | null> {
+  let subscriptionId: number | undefined;
+  let packageId = 0;
+  try {
+    ({ subscriptionId, packageId } = await getCustomerCurrentSubscription(userId));
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+  if (!subscriptionId) return null;
+  const [status, history] = await Promise.all([
+    apiGet<HomeGymStatus>(homeGymUrl(subscriptionId)),
+    apiGet<HomeGymHistory>(`${homeGymUrl(subscriptionId)}/history`),
+  ]);
+  const gym = status.homeGym;
+  // shortcut: the API sends only the period end, so the start can be off by days for 29-31 starts; add periodStart to the response if that matters.
+  const start = new Date(status.periodEndsAt.slice(0, 10) + "T00:00:00Z");
+  start.setUTCMonth(start.getUTCMonth() - 1);
+  return {
+    subscriptionId,
+    packageId,
+    cycle: { start: start.toISOString(), end: status.periodEndsAt },
+    gymId: gym?.gymId ?? null,
+    gymName: gym?.name ?? null,
+    selectedAt: gym?.selectedAt ?? null,
+    source: gym?.source ?? null,
+    expiresAt: gym?.endsAt ?? null,
+    primaryVisits: status.homeVisitsThisPeriod,
+    primaryLimit: status.homeMonthlyLimit,
+    generalVisits: status.standardVisits.used,
+    generalLimit: status.standardVisits.limit,
+    canChange: gym ? status.canChange : status.canSelect,
+    accessibleHours: [],
+    history,
+  };
+}
 export function usePrimaryGym(userId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["primary-gym-v4", userId],
     enabled,
     retry: false,
-    queryFn: async () => {
-      try {
-        return await apiGet<PrimaryGymStatus>(
-          `/api/v4/admin/users/${userId}/primary-gym`,
-        );
-      } catch (e) {
-        if (
-          e instanceof ApiError &&
-          e.status === 409 &&
-          errorCode(e) === "NO_ACTIVE_SUBSCRIPTION"
-        )
-          return null;
-        throw e;
-      }
-    },
+    queryFn: () => loadPrimaryGym(userId),
   });
 }
-export function useChangePrimaryGym(userId: string) {
+export function useChangePrimaryGym(userId: string, subscriptionId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (gymId: number) =>
-      apiPut<PrimaryGymStatus>(`/api/v4/admin/users/${userId}/primary-gym`, {
-        gymId,
-      }),
-    onSuccess: (data) => {
-      client.setQueryData(["primary-gym-v4", userId], data);
-      client.invalidateQueries({ queryKey: ["primary-subscribers-v4"] });
-    },
-  });
-}
-export function useMembershipQuote(gymId: number | null, packageId: number) {
-  return useQuery({
-    queryKey: ["membership-quote-v4", gymId, packageId],
-    enabled: !!gymId && packageId > 0,
-    retry: false,
-    staleTime: 0,
-    queryFn: () =>
-      apiGet<MembershipQuote>(`/api/v4/gyms/${gymId}/membership-quote`, {
-        params: { packageId },
-      }),
+      apiPut(homeGymUrl(subscriptionId), { gymId, source: "ADMIN" }),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ["primary-gym-v4", userId] }),
   });
 }
 export function errorCode(error: unknown): string | null {

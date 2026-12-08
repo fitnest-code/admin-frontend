@@ -20,7 +20,6 @@ import {
 import {
   usePrimaryGym,
   useChangePrimaryGym,
-  useMembershipQuote,
 } from "@/lib/query/use-gym-membership";
 import { useAdminGymsQuery } from "@/modules/gyms/hooks/use-gyms-query";
 import {
@@ -47,9 +46,10 @@ function reasonLabel(reason: string | null, c: MembershipCopy) {
   if (!reason) return c.active;
   return (
     {
-      OTHER_GYM_CHECKIN: c.reasonOther,
-      CHANGED: c.reasonChanged,
-      PRIMARY_DISABLED: c.reasonDisabled,
+      SWITCH: c.reasonOther,
+      CHANGE: c.reasonChanged,
+      GYM_HOME_DISABLED: c.reasonDisabled,
+      UPGRADE_NOT_IN_PACKAGE: c.reasonDisabled,
     }[reason] ?? reason
   );
 }
@@ -81,8 +81,7 @@ function ChangePrimaryDialog({
     pageSize: 10,
     sort: "name_asc",
   });
-  const quote = useMembershipQuote(gymId, current.packageId);
-  const change = useChangePrimaryGym(userId);
+  const change = useChangePrimaryGym(userId, current.subscriptionId);
   const confirm = async () => {
     if (!gymId) return;
     try {
@@ -181,19 +180,6 @@ function ChangePrimaryDialog({
               </div>
             </>
           )}
-          {gymId &&
-            (quote.isPending ? (
-              <Busy text={c.checking} />
-            ) : quote.isError ? (
-              <Notice tone="error">{membershipError(quote.error, c)}</Notice>
-            ) : quote.data?.primaryEnabled ? (
-              <Notice tone="success">
-                <strong>{quote.data.gymName}</strong> · {quote.data.entryPrice}{" "}
-                AZN · {quote.data.primaryMonthlyPrice} AZN {c.perMonth}
-              </Notice>
-            ) : (
-              <Notice tone="warning">{c.notEligible}</Notice>
-            ))}
           {error != null && (
             <Notice tone="error">{membershipError(error, c)}</Notice>
           )}
@@ -209,12 +195,7 @@ function ChangePrimaryDialog({
             <button
               type="button"
               className={styles.button}
-              disabled={
-                !gymId ||
-                !quote.data?.primaryEnabled ||
-                quote.isFetching ||
-                change.isPending
-              }
+              disabled={!gymId || change.isPending}
               onClick={confirm}
             >
               {change.isPending ? <Busy text={c.saving} /> : c.confirmSelection}
