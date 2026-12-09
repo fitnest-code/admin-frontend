@@ -1,4 +1,4 @@
-import { apiGet, apiPatch } from '@/lib/api/client'
+import { apiGet, apiPatch, apiPost } from '@/lib/api/client'
 import type {
   BolOdeDetail,
   BolOdeHistoryEntry,
@@ -25,4 +25,12 @@ export function getBolOdeHistory(id: string | number) {
 
 export function updateBolOde(id: string | number, body: BolOdeUpdateBody) {
   return apiPatch<BolOdeDetail>(`${BASE}/${id}`, body)
+}
+
+export function reopenBolOde(id: string | number, reason: string) {
+  return apiPost<BolOdeDetail>(`${BASE}/${id}/reopen`, { reason })
+}
+
+export function assignBolOdeSubscription(id: string | number) {
+  return apiPost<BolOdeDetail>(`${BASE}/${id}/subscription`)
 }

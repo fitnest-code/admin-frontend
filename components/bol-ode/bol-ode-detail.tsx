@@ -5,8 +5,11 @@ import Link from 'next/link'
 import { useT } from '@/lib/i18n'
 import {
   BOL_ODE_STATUSES,
+  useAssignBolOdeSubscriptionMutation,
+  useBolOdeAdminsQuery,
   useBolOdeHistoryQuery,
   useBolOdeQuery,
+  useReopenBolOdeMutation,
   useUpdateBolOdeMutation,
   type BolOdeStatus,
 } from '@/modules/bol-ode'
@@ -19,6 +22,8 @@ const STATUS_STYLES: Record<BolOdeStatus, string> = {
   DECLINED: 'bg-[#B42318] text-white',
   CANCELLED: 'bg-[#94979C] text-white',
 }
+
+const CLOSED: BolOdeStatus[] = ['APPROVED', 'DECLINED', 'CANCELLED']
 
 function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
   switch (status) {
@@ -67,6 +72,9 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const detailQuery = useBolOdeQuery(id)
   const historyQuery = useBolOdeHistoryQuery(id)
   const updateMutation = useUpdateBolOdeMutation(id)
+  const reopenMutation = useReopenBolOdeMutation(id)
+  const assignMutation = useAssignBolOdeSubscriptionMutation(id)
+  const adminsQuery = useBolOdeAdminsQuery()
 
   const detail = detailQuery.data
   const [status, setStatus] = useState<BolOdeStatus>('NEW')
@@ -76,6 +84,11 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const [internalNote, setInternalNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
+  // Locked after a successful save of a closed status; "Redaktə et" → reopen panel.
+  const [locked, setLocked] = useState(false)
+  const [reopenOpen, setReopenOpen] = useState(false)
+  const [reopenReason, setReopenReason] = useState('')
+  const [assigned, setAssigned] = useState(false)
 
   useEffect(() => {
     if (!detail) return
@@ -86,7 +99,16 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     setDeclineReason(detail.declineReason ?? '')
     setDeclineVisible(detail.declineReasonVisibleToCustomer !== false)
     setInternalNote(detail.internalNote ?? '')
+    setLocked(CLOSED.includes(detail.status))
   }, [detail])
+
+  // Default the responsible admin to the signed-in admin when none is set yet.
+  const meId = adminsQuery.data?.meId
+  useEffect(() => {
+    if (detail && detail.assignedAdminUserId == null && meId != null) {
+      setAssignedAdminUserId((cur) => cur || String(meId))
+    }
+  }, [detail, meId])
 
   if (detailQuery.isLoading) {
     return <p className="text-sm text-[#667085]">{t.detailLoading}</p>
@@ -122,10 +144,38 @@ export function BolOdeDetailPage({ id }: { id: string }) {
         internalNote: internalNote,
       })
       setSavedFlash(true)
+      if (CLOSED.includes(status)) setLocked(true)
     } catch {
       setFormError(t.saveError)
     }
   }
+
+  async function onReopen() {
+    setFormError(null)
+    try {
+      await reopenMutation.mutateAsync(reopenReason.trim())
+      setReopenOpen(false)
+      setReopenReason('')
+      setLocked(false)
+    } catch {
+      setFormError(t.reopenError)
+    }
+  }
+
+  async function onAssign() {
+    setFormError(null)
+    try {
+      await assignMutation.mutateAsync(undefined)
+      setAssigned(true)
+    } catch {
+      setFormError(t.assignError)
+    }
+  }
+
+  // Server enforces APPROVED too; the button also needs the saved state to be APPROVED.
+  const isAssigned =
+    assigned || (historyQuery.data ?? []).some((e) => e.actionType === 'SUBSCRIPTION_ASSIGNED')
+  const canAssign = status === 'APPROVED' && detail.status === 'APPROVED' && !isAssigned
 
   return (
     <div className="space-y-6">
@@ -155,20 +205,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               <ReadField label={t.birthDate} value={detail.birthDate} />
               <ReadField label={t.extraPhone1} value={detail.extraPhone1} />
               <ReadField label={t.extraPhone2} value={detail.extraPhone2} />
-            </div>
-          </section>
-
-          <section className="rounded-xl border border-[#EAECF0] bg-white p-5">
-            <h2 className="mb-4 text-sm font-semibold text-[#101828]">{t.consents}</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <ReadField
-                label={t.birbankConsent}
-                value={detail.birbankConsentAccepted ? '✓' : '—'}
-              />
-              <ReadField
-                label={t.mygovConsent}
-                value={detail.mygovConsentAccepted ? '✓' : '—'}
-              />
             </div>
           </section>
 
@@ -233,6 +269,11 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                           ? ` · ${event.fromStatus ?? '—'} → ${event.toStatus ?? '—'}`
                           : ''}
                       </div>
+                      {event.reason ? (
+                        <div className="mt-1 text-xs text-[#475467]">
+                          {t.reason}: {event.reason}
+                        </div>
+                      ) : null}
                       {event.declineReason ? (
                         <div className="mt-1 text-xs text-[#B42318]">{event.declineReason}</div>
                       ) : null}
@@ -252,7 +293,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as BolOdeStatus)}
-              className="h-10 w-full rounded-lg border border-[#D0D5DD] px-3"
+              disabled={locked}
+              className="h-10 w-full rounded-lg border border-[#D0D5DD] px-3 disabled:bg-[#F2F4F7]"
             >
               {BOL_ODE_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -264,12 +306,20 @@ export function BolOdeDetailPage({ id }: { id: string }) {
 
           <label className="block text-sm">
             <span className="mb-1 block text-[#667085]">{t.assignedAdmin}</span>
-            <input
+            <select
               value={assignedAdminUserId}
               onChange={(e) => setAssignedAdminUserId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-[#D0D5DD] px-3"
-              inputMode="numeric"
-            />
+              disabled={locked}
+              className="h-10 w-full rounded-lg border border-[#D0D5DD] px-3 disabled:bg-[#F2F4F7]"
+            >
+              <option value="">—</option>
+              {(adminsQuery.data?.admins ?? []).map((a) => (
+                <option key={a.id} value={String(a.id)}>
+                  {a.fullName ?? `#${a.id}`}
+                  {a.id === meId ? ` (${t.you})` : ''}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="block text-sm">
@@ -277,7 +327,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <textarea
               value={declineReason}
               onChange={(e) => setDeclineReason(e.target.value)}
-              disabled={!declineEnabled}
+              disabled={!declineEnabled || locked}
               rows={4}
               className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 disabled:bg-[#F2F4F7] disabled:text-[#98A2B3]"
             />
@@ -289,7 +339,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <input
               type="checkbox"
               checked={declineVisible}
-              disabled={!declineEnabled}
+              disabled={!declineEnabled || locked}
               onChange={(e) => setDeclineVisible(e.target.checked)}
             />
             {t.declineVisible}
@@ -300,22 +350,86 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <textarea
               value={internalNote}
               onChange={(e) => setInternalNote(e.target.value)}
+              disabled={locked}
               rows={3}
-              className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2"
+              className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 disabled:bg-[#F2F4F7]"
             />
           </label>
 
           {formError ? <p className="text-sm text-[#B42318]">{formError}</p> : null}
           {savedFlash ? <p className="text-sm text-[#166728]">{t.saved}</p> : null}
 
-          <button
-            type="button"
-            onClick={() => void onSave()}
-            disabled={updateMutation.isPending}
-            className="h-10 w-full rounded-lg bg-[#155EEF] text-sm font-medium text-white disabled:opacity-60"
-          >
-            {updateMutation.isPending ? t.saving : t.save}
-          </button>
+          <div className="border-t border-dashed border-[#D0D5DD] pt-4">
+            <button
+              type="button"
+              onClick={() => void onAssign()}
+              disabled={!canAssign || assignMutation.isPending}
+              className="h-10 w-full rounded-lg border border-[#00B4CC] text-sm font-medium text-[#00879A] disabled:border-[#D0D5DD] disabled:text-[#98A2B3]"
+            >
+              + {t.assign}
+            </button>
+            <p className="mt-2 text-xs text-[#667085]">
+              {isAssigned
+                ? t.assignDone
+                : canAssign
+                  ? t.assignHint
+                      .replace('{pkg}', detail.packageName ?? '—')
+                      .replace('{n}', String(detail.durationMonths ?? '—'))
+                  : t.assignOnlyApproved}
+            </p>
+          </div>
+
+          {locked ? (
+            reopenOpen ? (
+              <div className="space-y-2 rounded-lg border border-[#FEC84B] bg-[#FFFAEB] p-3">
+                <p className="text-xs text-[#93370D]">{t.reopenWarning}</p>
+                <textarea
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  placeholder={t.reopenReason}
+                  rows={3}
+                  className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-sm"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onReopen()}
+                    disabled={!reopenReason.trim() || reopenMutation.isPending}
+                    className="h-9 flex-1 rounded-lg bg-[#155EEF] text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    {t.reopenConfirm}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReopenOpen(false)
+                      setReopenReason('')
+                    }}
+                    className="h-9 flex-1 rounded-lg border border-[#D0D5DD] text-sm"
+                  >
+                    {t.reopenCancel}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setReopenOpen(true)}
+                className="h-10 w-full rounded-lg border border-[#155EEF] text-sm font-medium text-[#155EEF]"
+              >
+                {t.edit}
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => void onSave()}
+              disabled={updateMutation.isPending}
+              className="h-10 w-full rounded-lg bg-[#155EEF] text-sm font-medium text-white disabled:opacity-60"
+            >
+              {updateMutation.isPending ? t.saving : t.save}
+            </button>
+          )}
         </aside>
       </div>
     </div>

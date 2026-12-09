@@ -73,6 +73,8 @@ export interface BolOdeHistoryEntry {
   toStatus: BolOdeStatus | null
   message: string | null
   declineReason: string | null
+  actionType: string | null
+  reason: string | null
   createdAt: string
 }
 
