@@ -124,12 +124,12 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     )
   }
 
-  const declineEnabled = status === 'DECLINED'
+  const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
 
   async function onSave() {
     setFormError(null)
     setSavedFlash(false)
-    if (status === 'DECLINED' && !declineReason.trim()) {
+    if (declineEnabled && !declineReason.trim()) {
       setFormError(t.declineReasonRequired)
       return
     }
@@ -380,7 +380,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           </div>
 
           {locked ? (
-            reopenOpen ? (
+            detail.status === 'DECLINED' ? null : reopenOpen ? (
               <div className="space-y-2 rounded-lg border border-[#FEC84B] bg-[#FFFAEB] p-3">
                 <p className="text-xs text-[#93370D]">{t.reopenWarning}</p>
                 <textarea
