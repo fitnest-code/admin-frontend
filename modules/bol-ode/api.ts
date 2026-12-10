@@ -27,8 +27,8 @@ export function updateBolOde(id: string | number, body: BolOdeUpdateBody) {
   return apiPatch<BolOdeDetail>(`${BASE}/${id}`, body)
 }
 
-export function reopenBolOde(id: string | number, reason: string) {
-  return apiPost<BolOdeDetail>(`${BASE}/${id}/reopen`, { reason })
+export function reopenBolOde(id: string | number) {
+  return apiPost<BolOdeDetail>(`${BASE}/${id}/reopen`)
 }
 
 export function assignBolOdeSubscription(id: string | number) {

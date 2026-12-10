@@ -89,7 +89,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
-  const [reopenReason, setReopenReason] = useState('')
   const [assigned, setAssigned] = useState(false)
 
   useEffect(() => {
@@ -125,7 +124,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     )
   }
 
-  const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
+  const declineEnabled = status === 'DECLINED'
   // Any saved status past NEW locks the form; "Redaktə et" (reopen) unlocks it until the next save.
   const lastAction = (historyQuery.data ?? []).findLast((e) =>
     ['REOPENED', 'STATUS_CHANGED', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
@@ -165,9 +164,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   async function onReopen() {
     setFormError(null)
     try {
-      await reopenMutation.mutateAsync(reopenReason.trim())
+      await reopenMutation.mutateAsync(undefined)
       setReopenOpen(false)
-      setReopenReason('')
       setSavedFlash(false)
     } catch {
       setFormError(t.reopenError)
@@ -404,18 +402,11 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             detail.status === 'DECLINED' ? null : reopenOpen ? (
               <div className="space-y-2 rounded-lg border border-[#FEC84B] bg-[#FFFAEB] p-3">
                 <p className="text-xs text-[#93370D]">{t.reopenWarning}</p>
-                <textarea
-                  value={reopenReason}
-                  onChange={(e) => setReopenReason(e.target.value)}
-                  placeholder={t.reopenReason}
-                  rows={3}
-                  className="w-full rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
-                />
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => void onReopen()}
-                    disabled={!reopenReason.trim() || reopenMutation.isPending}
+                    disabled={reopenMutation.isPending}
                     className="h-9 flex-1 rounded-lg bg-[#19244A] text-sm font-bold text-white disabled:opacity-50"
                   >
                     {t.reopenConfirm}
@@ -424,7 +415,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                     type="button"
                     onClick={() => {
                       setReopenOpen(false)
-                      setReopenReason('')
                     }}
                     className="h-9 flex-1 rounded-lg border border-[#D0D5DD] text-sm"
                   >

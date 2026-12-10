@@ -57,7 +57,7 @@ export function useUpdateBolOdeMutation(id: string | number) {
 }
 
 export function useReopenBolOdeMutation(id: string | number) {
-  return useBolOdeMutation(id, (reason: string) => reopenBolOde(id, reason))
+  return useBolOdeMutation(id, () => reopenBolOde(id))
 }
 
 export function useAssignBolOdeSubscriptionMutation(id: string | number) {
