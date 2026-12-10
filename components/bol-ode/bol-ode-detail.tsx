@@ -139,12 +139,12 @@ export function BolOdeDetailPage({ id }: { id: string }) {
       (declineReason !== (detail.declineReason ?? '') ||
         declineVisible !== (detail.declineReasonVisibleToCustomer !== false)))
 
-  async function onSave() {
+  async function onSave(): Promise<boolean> {
     setFormError(null)
     setSavedFlash(false)
     if (declineEnabled && !declineReason.trim()) {
       setFormError(t.declineReasonRequired)
-      return
+      return false
     }
     try {
       await updateMutation.mutateAsync({
@@ -157,8 +157,10 @@ export function BolOdeDetailPage({ id }: { id: string }) {
         internalNote: internalNote,
       })
       setSavedFlash(true)
+      return true
     } catch {
       setFormError(t.saveError)
+      return false
     }
   }
 
@@ -176,6 +178,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
 
   async function onAssign() {
     setFormError(null)
+    // The server assigns only to a saved APPROVED application, so save the selection first.
+    if (!locked && dirty && !(await onSave())) return
     try {
       await assignMutation.mutateAsync(undefined)
       setAssigned(true)
@@ -189,7 +193,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     assigned || (historyQuery.data ?? []).some((e) => e.actionType === 'SUBSCRIPTION_ASSIGNED')
   const adminName = (id: number) =>
     adminsQuery.data?.admins.find((a) => a.id === id)?.fullName ?? `#${id}`
-  const canAssign = status === 'APPROVED' && detail.status === 'APPROVED' && !isAssigned
+  const canAssign = status === 'APPROVED' && !isAssigned
 
   return (
     <div className="-m-4 min-h-full space-y-6 bg-[#F7F8F9] p-4 md:-m-6 md:p-8">
@@ -384,7 +388,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <button
               type="button"
               onClick={() => void onAssign()}
-              disabled={!canAssign || assignMutation.isPending}
+              disabled={!canAssign || assignMutation.isPending || updateMutation.isPending}
               className="h-14 w-full rounded-xl border border-[#D5EEF0] bg-[#F2FBFC] text-base font-bold text-[#3F939B] disabled:border-[#DFE2E6] disabled:bg-white disabled:text-[#98A2B3]"
             >
               + {t.assign}

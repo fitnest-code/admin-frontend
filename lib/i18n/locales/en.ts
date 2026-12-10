@@ -1043,7 +1043,7 @@ const en: TranslationKeys = {
     edit: "Edit",
     assign: "Assign subscription",
     assignHint: "Package/duration are filled from the application ({pkg} · {n} mo · Birbank — Böl ödə).",
-    assignOnlyApproved: "Enabled only when status is “Approved” (save first).",
+    assignOnlyApproved: "Enabled only when status is “Approved”.",
     assignDone: "Subscription assigned",
     assignError: "Failed to assign subscription.",
     reopenTitle: "Reopen application",

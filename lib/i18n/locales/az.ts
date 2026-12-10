@@ -1060,7 +1060,7 @@ const az = {
     edit: "Redaktə et",
     assign: "Abunəlik təyin et",
     assignHint: "Paket/müddət müraciətdən avtomatik doldurulur ({pkg} · {n} ay · Birbank — Böl ödə).",
-    assignOnlyApproved: "Yalnız “Təsdiqləndi” statusunda aktivdir (əvvəlcə yadda saxlayın).",
+    assignOnlyApproved: "Yalnız “Təsdiqləndi” statusunda aktivdir.",
     assignDone: "Abunəlik təyin edildi",
     assignError: "Abunəlik təyin etmək alınmadı.",
     reopenTitle: "Müraciəti yenidən aç",

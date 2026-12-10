@@ -1043,7 +1043,7 @@ const ru: TranslationKeys = {
     edit: "Редактировать",
     assign: "Назначить подписку",
     assignHint: "Пакет/срок берутся из заявки ({pkg} · {n} мес. · Birbank — Böl ödə).",
-    assignOnlyApproved: "Доступно только в статусе «Одобрено» (сначала сохраните).",
+    assignOnlyApproved: "Доступно только в статусе «Одобрено».",
     assignDone: "Подписка назначена",
     assignError: "Не удалось назначить подписку.",
     reopenTitle: "Открыть заявку заново",
