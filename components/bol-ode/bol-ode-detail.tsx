@@ -29,8 +29,6 @@ const FIELD_LABEL = 'mb-2 block font-semibold text-[#8A8F98]'
 const CONTROL =
   'w-full rounded-xl border border-[#DFE2E6] bg-white px-4 text-base text-[#111827] outline-none focus:border-[#3F939B] disabled:bg-[#F2F4F7] disabled:text-[#98A2B3]'
 
-const CLOSED: BolOdeStatus[] = ['APPROVED', 'DECLINED', 'CANCELLED']
-
 function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
   switch (status) {
     case 'NEW':
@@ -90,8 +88,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const [internalNote, setInternalNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
-  // Locked after a successful save of a closed status; "Redaktə et" → reopen panel.
-  const [locked, setLocked] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
   const [assigned, setAssigned] = useState(false)
@@ -105,7 +101,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     setDeclineReason(detail.declineReason ?? '')
     setDeclineVisible(detail.declineReasonVisibleToCustomer !== false)
     setInternalNote(detail.internalNote ?? '')
-    setLocked(CLOSED.includes(detail.status))
   }, [detail])
 
   // Default the responsible admin to the signed-in admin when none is set yet.
@@ -131,6 +126,18 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   }
 
   const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
+  // Any saved status past NEW locks the form; "Redaktə et" (reopen) unlocks it until the next save.
+  const lastAction = (historyQuery.data ?? []).findLast((e) =>
+    ['REOPENED', 'STATUS_CHANGED', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
+  )?.actionType
+  const locked = detail.status !== 'NEW' && lastAction !== 'REOPENED'
+  const dirty =
+    status !== detail.status ||
+    assignedAdminUserId !== String(detail.assignedAdminUserId ?? '') ||
+    internalNote !== (detail.internalNote ?? '') ||
+    (declineEnabled &&
+      (declineReason !== (detail.declineReason ?? '') ||
+        declineVisible !== (detail.declineReasonVisibleToCustomer !== false)))
 
   async function onSave() {
     setFormError(null)
@@ -150,7 +157,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
         internalNote: internalNote,
       })
       setSavedFlash(true)
-      if (CLOSED.includes(status)) setLocked(true)
     } catch {
       setFormError(t.saveError)
     }
@@ -162,7 +168,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
       await reopenMutation.mutateAsync(reopenReason.trim())
       setReopenOpen(false)
       setReopenReason('')
-      setLocked(false)
+      setSavedFlash(false)
     } catch {
       setFormError(t.reopenError)
     }
@@ -439,7 +445,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             <button
               type="button"
               onClick={() => void onSave()}
-              disabled={updateMutation.isPending}
+              disabled={!dirty || updateMutation.isPending}
               className="h-14 w-full rounded-xl bg-[#19244A] text-base font-bold text-white disabled:opacity-60"
             >
               {updateMutation.isPending ? t.saving : t.save}
