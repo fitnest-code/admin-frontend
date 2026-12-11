@@ -124,6 +124,17 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const locked =
     detail.status !== 'NEW' && lastAction !== 'REOPENED' && lastAction !== 'AUTO_REVIEW_ON_REOPEN'
   const cancelling = status === 'CANCELLED'
+  // Same rule as the server: once approved, a reopened application can only return to APPROVED.
+  const lastDecision = (historyQuery.data ?? []).findLast(
+    (e) =>
+      (e.actionType === 'REOPENED' && e.fromStatus === 'APPROVED') ||
+      e.actionType === 'STATUS_CHANGED' ||
+      e.actionType === 'ADMIN_CANCEL',
+  )?.actionType
+  const statusOptions =
+    lastDecision === 'REOPENED'
+      ? BOL_ODE_STATUSES.filter((s) => s === 'APPROVED' || s === detail.status)
+      : BOL_ODE_STATUSES
   const dirty =
     status !== detail.status ||
     internalNote !== (detail.internalNote ?? '') ||
@@ -313,7 +324,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               disabled={locked}
               className={`h-12 ${CONTROL}`}
             >
-              {BOL_ODE_STATUSES.map((s) => (
+              {statusOptions.map((s) => (
                 <option key={s} value={s}>
                   {statusLabel(t, s)}
                 </option>
