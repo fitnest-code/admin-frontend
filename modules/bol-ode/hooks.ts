@@ -76,7 +76,7 @@ export function useBolOdeAdminsQuery() {
         apiGet<any>('/me'),
       ])
       const p = me?.data || me
-      return { admins: page.items ?? [], meId: (p?.id ?? p?.userId ?? null) as number | null }
+      return { admins: page.items ?? [], meId: (p?.user_id ?? p?.id ?? p?.userId ?? null) as number | null }
     },
     staleTime: 60_000,
   })
