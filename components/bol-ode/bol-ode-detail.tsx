@@ -198,8 +198,11 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   }
 
   // Server enforces APPROVED too; the button also needs the saved state to be APPROVED.
-  const isAssigned =
-    assigned || (historyQuery.data ?? []).some((e) => e.actionType === 'SUBSCRIPTION_ASSIGNED')
+  // The latest assign/remove event wins, same rule as the server.
+  const subscriptionAction = (historyQuery.data ?? []).findLast(
+    (e) => e.actionType === 'SUBSCRIPTION_ASSIGNED' || e.actionType === 'SUBSCRIPTION_REMOVED',
+  )?.actionType
+  const isAssigned = subscriptionAction ? subscriptionAction === 'SUBSCRIPTION_ASSIGNED' : assigned
   const adminName = (id: number) =>
     adminsQuery.data?.admins.find((a) => a.id === id)?.fullName ?? `#${id}`
   const canAssign = status === 'APPROVED' && !isAssigned
