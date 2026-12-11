@@ -1043,7 +1043,6 @@ const az = {
     manage: "İdarəetmə",
     status: "Status",
     assignedAdmin: "Məsul admin",
-    assignedAdminHint: "Default olaraq cari daxil olmuş admin seçilib, lazım olsa dəyişə bilərsiniz.",
     declineReason: "Rədd səbəbi",
     cancelReason: "Ləğvetmə səbəbi",
     cancelReasonRequired: "Ləğv etmək üçün səbəb daxil edin.",

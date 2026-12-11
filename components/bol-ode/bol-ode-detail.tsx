@@ -83,7 +83,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
 
   const detail = detailQuery.data
   const [status, setStatus] = useState<BolOdeStatus>('NEW')
-  const [assignedAdminUserId, setAssignedAdminUserId] = useState('')
   const [declineReason, setDeclineReason] = useState('')
   const [declineVisible, setDeclineVisible] = useState(true)
   const [internalNote, setInternalNote] = useState('')
@@ -97,21 +96,10 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   useEffect(() => {
     if (!detail) return
     setStatus(detail.status)
-    setAssignedAdminUserId(
-      detail.assignedAdminUserId != null ? String(detail.assignedAdminUserId) : '',
-    )
     setDeclineReason(detail.declineReason ?? '')
     setDeclineVisible(detail.declineReasonVisibleToCustomer !== false)
     setInternalNote(detail.internalNote ?? '')
   }, [detail])
-
-  // Default the responsible admin to the signed-in admin when none is set yet.
-  const meId = adminsQuery.data?.meId
-  useEffect(() => {
-    if (detail && detail.assignedAdminUserId == null && meId != null) {
-      setAssignedAdminUserId((cur) => cur || String(meId))
-    }
-  }, [detail, meId])
 
   if (detailQuery.isLoading) {
     return <p className="text-sm text-[#667085]">{t.detailLoading}</p>
@@ -137,7 +125,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const cancelling = status === 'CANCELLED'
   const dirty =
     status !== detail.status ||
-    assignedAdminUserId !== String(detail.assignedAdminUserId ?? '') ||
     internalNote !== (detail.internalNote ?? '') ||
     (declineEnabled &&
       (declineReason !== (detail.declineReason ?? '') ||
@@ -153,9 +140,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     try {
       await updateMutation.mutateAsync({
         status,
-        assignedAdminUserId: assignedAdminUserId.trim()
-          ? Number(assignedAdminUserId.trim())
-          : undefined,
         declineReason: declineEnabled ? declineReason.trim() : undefined,
         declineReasonVisibleToCustomer: declineEnabled ? declineVisible : undefined,
         internalNote: internalNote,
@@ -336,24 +320,10 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             </select>
           </label>
 
-          <label className="block text-sm">
-            <span className={FIELD_LABEL}>{t.assignedAdmin}</span>
-            <select
-              value={assignedAdminUserId}
-              onChange={(e) => setAssignedAdminUserId(e.target.value)}
-              disabled={locked}
-              className={`h-12 ${CONTROL}`}
-            >
-              <option value="">—</option>
-              {(adminsQuery.data?.admins ?? []).map((a) => (
-                <option key={a.id} value={String(a.id)}>
-                  {a.fullName ?? `#${a.id}`}
-                  {a.id === meId ? ` (${t.you})` : ''}
-                </option>
-              ))}
-            </select>
-            <span className="mt-2 block text-[13px] text-[#8A8F98]">{t.assignedAdminHint}</span>
-          </label>
+          <ReadField
+            label={t.assignedAdmin}
+            value={detail.assignedAdminUserId != null ? adminName(detail.assignedAdminUserId) : '—'}
+          />
 
           {declineEnabled ? (
             <>

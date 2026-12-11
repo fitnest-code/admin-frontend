@@ -87,7 +87,6 @@ export interface BolOdeListParams {
 
 export interface BolOdeUpdateBody {
   status?: BolOdeStatus
-  assignedAdminUserId?: number
   declineReason?: string
   declineReasonVisibleToCustomer?: boolean
   internalNote?: string

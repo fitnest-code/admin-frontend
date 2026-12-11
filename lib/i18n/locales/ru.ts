@@ -1026,7 +1026,6 @@ const ru: TranslationKeys = {
     manage: "Управление",
     status: "Статус",
     assignedAdmin: "Ответственный админ",
-    assignedAdminHint: "По умолчанию выбран текущий администратор, при необходимости измените.",
     declineReason: "Причина отказа",
     cancelReason: "Причина отмены",
     cancelReasonRequired: "Укажите причину отмены.",

@@ -9,6 +9,7 @@ import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin
 import {
   BOL_ODE_STATUSES,
   BOL_ODE_WAITING_STATUSES,
+  useBolOdeAdminsQuery,
   useBolOdeListQuery,
   type BolOdeListItem,
   type BolOdeStatus,
@@ -73,6 +74,7 @@ export function BolOdeList() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<BolOdeStatus | ''>('')
 
+  const admins = useBolOdeAdminsQuery().data?.admins
   const params = useMemo(
     () => ({
       page: pageIndex,
@@ -145,10 +147,12 @@ export function BolOdeList() {
         defaultWidth: 120,
         minWidth: 90,
         render: (row) =>
-          row.assignedAdminUserId != null ? String(row.assignedAdminUserId) : t.unassigned,
+          row.assignedAdminUserId != null
+            ? (admins?.find((a) => a.id === row.assignedAdminUserId)?.fullName ?? `#${row.assignedAdminUserId}`)
+            : t.unassigned,
       },
     ],
-    [t],
+    [t, admins],
   )
 
   return (

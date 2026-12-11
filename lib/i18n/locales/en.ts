@@ -1026,7 +1026,6 @@ const en: TranslationKeys = {
     manage: "Manage",
     status: "Status",
     assignedAdmin: "Assigned admin",
-    assignedAdminHint: "The signed-in admin is selected by default. Change it if needed.",
     declineReason: "Decline reason",
     cancelReason: "Cancellation reason",
     cancelReasonRequired: "Enter a reason to cancel.",
