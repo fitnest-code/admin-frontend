@@ -155,11 +155,11 @@ export function BolOdeList() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#1e2430]">{t.title}</h1>
+          <h1 className="text-xl font-bold text-[#19244A]">{t.title}</h1>
           <p className="mt-1 text-sm text-[#667085]">{t.subtitle}</p>
         </div>
         {newCount > 0 ? (
-          <span className="rounded-full bg-[#EFF4FF] px-3 py-1 text-sm font-medium text-[#155EEF]">
+          <span className="rounded-full bg-[#E9EDFB] px-3 py-1 text-sm font-bold text-[#19244A]">
             {t.newCount.replace('{n}', String(newCount))}
           </span>
         ) : null}
@@ -176,7 +176,7 @@ export function BolOdeList() {
             }
           }}
           placeholder={t.searchPlaceholder}
-          className="h-10 min-w-[260px] flex-1 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm outline-none focus:border-[#155EEF]"
+          className="h-10 min-w-[260px] flex-1 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm outline-none focus:border-[#3F939B]"
         />
         <select
           value={status}
@@ -200,7 +200,7 @@ export function BolOdeList() {
             setSearch(q.trim())
             void refetch()
           }}
-          className="h-10 rounded-lg bg-[#155EEF] px-4 text-sm font-medium text-white"
+          className="h-10 rounded-lg bg-[#19244A] px-4 text-sm font-medium text-white"
         >
           Axtar
         </button>
@@ -241,7 +241,7 @@ export function BolOdeList() {
                 onClick={() => setPageIndex(item - 1)}
                 className={cn(
                   'flex size-10 items-center justify-center text-sm font-medium',
-                  item === uiPage ? 'rounded-lg bg-[#00B4CC] text-white' : 'rounded-full text-black',
+                  item === uiPage ? 'rounded-lg bg-[#19244A] text-white' : 'rounded-full text-black',
                 )}
               >
                 {item}
