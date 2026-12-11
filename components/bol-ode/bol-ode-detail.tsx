@@ -15,11 +15,12 @@ import {
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
 
+// Same hue per status as the list, in a lighter shade.
 const STATUS_STYLES: Record<BolOdeStatus, string> = {
-  NEW: 'bg-[#E9EDFB] text-[#19244A]',
-  PENDING: 'bg-[#FEF3E2] text-[#93540A]',
-  IN_REVIEW: 'bg-[#F1EAFD] text-[#5B21B6]',
-  APPROVED: 'bg-[#E9EDFB] text-[#19244A]',
+  NEW: 'bg-[#E8F0FE] text-[#155EEF]',
+  PENDING: 'bg-[#FEF3E2] text-[#B45309]',
+  IN_REVIEW: 'bg-[#F1EAFD] text-[#7C3AED]',
+  APPROVED: 'bg-[#E7F4EA] text-[#166728]',
   DECLINED: 'bg-[#FDECEA] text-[#B42318]',
   CANCELLED: 'bg-[#EEF0F2] text-[#5F646D]',
 }
@@ -280,12 +281,12 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                         <span className="text-[#A8ADB5]">
                           {' · '}
                           {formatDateTime(event.createdAt)}
-                          {event.fromStatus || event.toStatus
+                          {event.fromStatus !== event.toStatus
                             ? ` · ${event.fromStatus ? statusLabel(t, event.fromStatus) : '—'} → ${event.toStatus ? statusLabel(t, event.toStatus) : '—'}`
                             : ''}
                         </span>
                       </div>
-                      {event.reason ? (
+                      {event.reason && !event.message?.includes(event.reason) ? (
                         <div className="mt-1 text-xs text-[#475467]">
                           {t.reason}: {event.reason}
                         </div>
@@ -334,7 +335,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   onChange={(e) => setDeclineReason(e.target.value)}
                   disabled={locked}
                   rows={4}
-                  className={`py-3 ${CONTROL}`}
+                  className={`min-h-24 resize-none py-3 ${CONTROL}`}
                 />
               </label>
 
@@ -359,7 +360,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               disabled={locked}
               rows={3}
               placeholder="—"
-              className={`py-3 ${CONTROL}`}
+              className={`min-h-24 resize-none py-3 ${CONTROL}`}
             />
           </label>
 
@@ -400,7 +401,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   onChange={(e) => setReopenReason(e.target.value)}
                   placeholder={t.reopenReason}
                   rows={3}
-                  className="w-full rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
+                  className="w-full resize-none rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
                 />
                 <div className="flex gap-2">
                   <button
