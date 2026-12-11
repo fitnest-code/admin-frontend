@@ -15,11 +15,12 @@ import {
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
 
+// Same hue per status as the list, in a lighter shade.
 const STATUS_STYLES: Record<BolOdeStatus, string> = {
-  NEW: 'bg-[#E9EDFB] text-[#19244A]',
-  PENDING: 'bg-[#FEF3E2] text-[#93540A]',
-  IN_REVIEW: 'bg-[#F1EAFD] text-[#5B21B6]',
-  APPROVED: 'bg-[#E9EDFB] text-[#19244A]',
+  NEW: 'bg-[#E8F0FE] text-[#155EEF]',
+  PENDING: 'bg-[#FEF3E2] text-[#B45309]',
+  IN_REVIEW: 'bg-[#F1EAFD] text-[#7C3AED]',
+  APPROVED: 'bg-[#E7F4EA] text-[#166728]',
   DECLINED: 'bg-[#FDECEA] text-[#B42318]',
   CANCELLED: 'bg-[#EEF0F2] text-[#5F646D]',
 }
@@ -83,7 +84,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
 
   const detail = detailQuery.data
   const [status, setStatus] = useState<BolOdeStatus>('NEW')
-  const [assignedAdminUserId, setAssignedAdminUserId] = useState('')
   const [declineReason, setDeclineReason] = useState('')
   const [declineVisible, setDeclineVisible] = useState(true)
   const [internalNote, setInternalNote] = useState('')
@@ -97,21 +97,10 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   useEffect(() => {
     if (!detail) return
     setStatus(detail.status)
-    setAssignedAdminUserId(
-      detail.assignedAdminUserId != null ? String(detail.assignedAdminUserId) : '',
-    )
     setDeclineReason(detail.declineReason ?? '')
     setDeclineVisible(detail.declineReasonVisibleToCustomer !== false)
     setInternalNote(detail.internalNote ?? '')
   }, [detail])
-
-  // Default the responsible admin to the signed-in admin when none is set yet.
-  const meId = adminsQuery.data?.meId
-  useEffect(() => {
-    if (detail && detail.assignedAdminUserId == null && meId != null) {
-      setAssignedAdminUserId((cur) => cur || String(meId))
-    }
-  }, [detail, meId])
 
   if (detailQuery.isLoading) {
     return <p className="text-sm text-[#667085]">{t.detailLoading}</p>
@@ -137,7 +126,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const cancelling = status === 'CANCELLED'
   const dirty =
     status !== detail.status ||
-    assignedAdminUserId !== String(detail.assignedAdminUserId ?? '') ||
     internalNote !== (detail.internalNote ?? '') ||
     (declineEnabled &&
       (declineReason !== (detail.declineReason ?? '') ||
@@ -153,9 +141,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     try {
       await updateMutation.mutateAsync({
         status,
-        assignedAdminUserId: assignedAdminUserId.trim()
-          ? Number(assignedAdminUserId.trim())
-          : undefined,
         declineReason: declineEnabled ? declineReason.trim() : undefined,
         declineReasonVisibleToCustomer: declineEnabled ? declineVisible : undefined,
         internalNote: internalNote,
@@ -296,12 +281,12 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                         <span className="text-[#A8ADB5]">
                           {' · '}
                           {formatDateTime(event.createdAt)}
-                          {event.fromStatus || event.toStatus
+                          {event.fromStatus !== event.toStatus
                             ? ` · ${event.fromStatus ? statusLabel(t, event.fromStatus) : '—'} → ${event.toStatus ? statusLabel(t, event.toStatus) : '—'}`
                             : ''}
                         </span>
                       </div>
-                      {event.reason ? (
+                      {event.reason && !event.message?.includes(event.reason) ? (
                         <div className="mt-1 text-xs text-[#475467]">
                           {t.reason}: {event.reason}
                         </div>
@@ -336,24 +321,10 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             </select>
           </label>
 
-          <label className="block text-sm">
-            <span className={FIELD_LABEL}>{t.assignedAdmin}</span>
-            <select
-              value={assignedAdminUserId}
-              onChange={(e) => setAssignedAdminUserId(e.target.value)}
-              disabled={locked}
-              className={`h-12 ${CONTROL}`}
-            >
-              <option value="">—</option>
-              {(adminsQuery.data?.admins ?? []).map((a) => (
-                <option key={a.id} value={String(a.id)}>
-                  {a.fullName ?? `#${a.id}`}
-                  {a.id === meId ? ` (${t.you})` : ''}
-                </option>
-              ))}
-            </select>
-            <span className="mt-2 block text-[13px] text-[#8A8F98]">{t.assignedAdminHint}</span>
-          </label>
+          <ReadField
+            label={t.assignedAdmin}
+            value={detail.assignedAdminUserId != null ? adminName(detail.assignedAdminUserId) : '—'}
+          />
 
           {declineEnabled ? (
             <>
@@ -364,7 +335,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   onChange={(e) => setDeclineReason(e.target.value)}
                   disabled={locked}
                   rows={4}
-                  className={`py-3 ${CONTROL}`}
+                  className={`min-h-24 resize-none py-3 ${CONTROL}`}
                 />
               </label>
 
@@ -389,7 +360,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               disabled={locked}
               rows={3}
               placeholder="—"
-              className={`py-3 ${CONTROL}`}
+              className={`min-h-24 resize-none py-3 ${CONTROL}`}
             />
           </label>
 
@@ -430,7 +401,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   onChange={(e) => setReopenReason(e.target.value)}
                   placeholder={t.reopenReason}
                   rows={3}
-                  className="w-full rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
+                  className="w-full resize-none rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
                 />
                 <div className="flex gap-2">
                   <button
