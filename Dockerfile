@@ -17,16 +17,18 @@ COPY . .
 
 # Next.js collects completely anonymous telemetry data about general usage.
 # Disable telemetry during the build.
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build
 
 # Production image, copy all the files and run next
 FROM node:22-alpine AS runner
+# Patch OS packages; npm/yarn are not needed at runtime and carry most of the image CVEs.
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn* /opt/yarn*
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
@@ -42,8 +44,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --chown=nextjs:nodejs vault-fetch.js ./
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./
-RUN chmod +x docker-entrypoint.sh && \
-    chown -R nextjs:nodejs /app
+RUN chmod +x docker-entrypoint.sh && chown nextjs:nodejs /app
 
 USER nextjs
 
