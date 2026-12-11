@@ -61,7 +61,9 @@ export function useReopenBolOdeMutation(id: string | number) {
 }
 
 export function useAssignBolOdeSubscriptionMutation(id: string | number) {
-  return useBolOdeMutation(id, () => assignBolOdeSubscription(id))
+  return useBolOdeMutation(id, (override: { packageId: number; optionId: number }) =>
+    assignBolOdeSubscription(id, override),
+  )
 }
 
 /** Admin dropdown source + current admin id (from /me). */

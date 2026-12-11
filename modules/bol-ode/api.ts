@@ -31,6 +31,9 @@ export function reopenBolOde(id: string | number, reason: string) {
   return apiPost<BolOdeDetail>(`${BASE}/${id}/reopen`, { reason })
 }
 
-export function assignBolOdeSubscription(id: string | number) {
-  return apiPost<BolOdeDetail>(`${BASE}/${id}/subscription`)
+export function assignBolOdeSubscription(
+  id: string | number,
+  override: { packageId: number; optionId: number },
+) {
+  return apiPost<BolOdeDetail>(`${BASE}/${id}/subscription`, override)
 }

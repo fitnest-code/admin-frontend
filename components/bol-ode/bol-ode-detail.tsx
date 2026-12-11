@@ -13,6 +13,7 @@ import {
   useUpdateBolOdeMutation,
   type BolOdeStatus,
 } from '@/modules/bol-ode'
+import { BolOdeAssignModal } from './bol-ode-assign-modal'
 
 const STATUS_STYLES: Record<BolOdeStatus, string> = {
   NEW: 'bg-[#E9EDFB] text-[#19244A]',
@@ -91,6 +92,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
   const [assigned, setAssigned] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
 
   useEffect(() => {
     if (!detail) return
@@ -128,9 +130,11 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
   // Any saved status past NEW locks the form; "Redaktə et" (reopen) unlocks it until the next save.
   const lastAction = (historyQuery.data ?? []).findLast((e) =>
-    ['REOPENED', 'STATUS_CHANGED', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
+    ['REOPENED', 'AUTO_REVIEW_ON_REOPEN', 'STATUS_CHANGED', 'ADMIN_CANCEL', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
   )?.actionType
-  const locked = detail.status !== 'NEW' && lastAction !== 'REOPENED'
+  const locked =
+    detail.status !== 'NEW' && lastAction !== 'REOPENED' && lastAction !== 'AUTO_REVIEW_ON_REOPEN'
+  const cancelling = status === 'CANCELLED'
   const dirty =
     status !== detail.status ||
     assignedAdminUserId !== String(detail.assignedAdminUserId ?? '') ||
@@ -143,7 +147,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     setFormError(null)
     setSavedFlash(false)
     if (declineEnabled && !declineReason.trim()) {
-      setFormError(t.declineReasonRequired)
+      setFormError(cancelling ? t.cancelReasonRequired : t.declineReasonRequired)
       return false
     }
     try {
@@ -164,6 +168,9 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     }
   }
 
+  // PO: only closed applications need a reopen reason.
+  const reopenNeedsReason = detail.status !== 'PENDING' && detail.status !== 'IN_REVIEW'
+
   async function onReopen() {
     setFormError(null)
     try {
@@ -176,15 +183,17 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     }
   }
 
-  async function onAssign() {
+  async function onAssign(override: { packageId: number; optionId: number }) {
     setFormError(null)
     // The server assigns only to a saved APPROVED application, so save the selection first.
     if (!locked && dirty && !(await onSave())) return
     try {
-      await assignMutation.mutateAsync(undefined)
+      await assignMutation.mutateAsync(override)
       setAssigned(true)
     } catch {
       setFormError(t.assignError)
+    } finally {
+      setAssignOpen(false)
     }
   }
 
@@ -346,7 +355,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           {declineEnabled ? (
             <>
               <label className="block text-sm">
-                <span className={FIELD_LABEL}>{t.declineReason}</span>
+                <span className={FIELD_LABEL}>{cancelling ? t.cancelReason : t.declineReason}</span>
                 <textarea
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
@@ -387,7 +396,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           <div className="border-t border-dashed border-[#DFE2E6] pt-5">
             <button
               type="button"
-              onClick={() => void onAssign()}
+              onClick={() => setAssignOpen(true)}
               disabled={!canAssign || assignMutation.isPending || updateMutation.isPending}
               className="h-14 w-full rounded-xl border border-[#D5EEF0] bg-[#F2FBFC] text-base font-bold text-[#3F939B] disabled:border-[#DFE2E6] disabled:bg-white disabled:text-[#98A2B3]"
             >
@@ -405,9 +414,14 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           </div>
 
           {locked ? (
-            detail.status === 'DECLINED' ? null : reopenOpen ? (
+            detail.status === 'DECLINED' ? (
+              <p className="text-sm text-[#8A8F98]">{t.declinedFinal}</p>
+            ) : reopenOpen ? (
               <div className="space-y-2 rounded-lg border border-[#FEC84B] bg-[#FFFAEB] p-3">
                 <p className="text-xs text-[#93370D]">{t.reopenWarning}</p>
+                {isAssigned ? (
+                  <p className="text-sm font-bold text-[#B42318]">{t.reopenActiveSubscription}</p>
+                ) : null}
                 <textarea
                   value={reopenReason}
                   onChange={(e) => setReopenReason(e.target.value)}
@@ -439,7 +453,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             ) : (
               <button
                 type="button"
-                onClick={() => setReopenOpen(true)}
+                onClick={() => (reopenNeedsReason ? setReopenOpen(true) : void onReopen())}
+                disabled={reopenMutation.isPending}
                 className="h-14 w-full rounded-xl border border-[#19244A] text-base font-bold text-[#19244A]"
               >
                 {t.edit}
@@ -456,6 +471,15 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             </button>
           )}
         </aside>
+        {assignOpen ? (
+          <BolOdeAssignModal
+            packageId={detail.packageId}
+            optionId={detail.optionId}
+            pending={assignMutation.isPending || updateMutation.isPending}
+            onClose={() => setAssignOpen(false)}
+            onConfirm={(override) => void onAssign(override)}
+          />
+        ) : null}
       </div>
     </div>
   )
