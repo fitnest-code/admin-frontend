@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/query-keys'
 import {
   fetchCustomerGrowth,
@@ -9,7 +9,7 @@ import {
   fetchKpiSummary,
   fetchQrScans,
 } from './api'
-import type { DashboardPeriod } from './period'
+import type { DashboardPeriod, LocalDateRangeParams } from './period'
 
 export function useDashboardKpiSummaryQuery() {
   return useQuery({
@@ -43,10 +43,11 @@ export function useDashboardCustomerGrowthQuery(period: DashboardPeriod) {
   })
 }
 
-export function useDashboardV2SummaryQuery(period: DashboardPeriod) {
+export function useDashboardV2SummaryQuery(range: LocalDateRangeParams) {
   return useQuery({
-    queryKey: queryKeys.dashboard.v2Summary(period),
-    queryFn: () => fetchDashboardV2Summary(period),
+    queryKey: queryKeys.dashboard.v2Summary(range.dateFrom, range.dateTo),
+    queryFn: () => fetchDashboardV2Summary(range),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   })
 }

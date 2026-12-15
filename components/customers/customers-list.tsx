@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useT } from '@/lib/i18n'
 import {
   useCustomersQuery,
@@ -23,15 +23,25 @@ import {
   getSubscriptionStatusLabel,
 } from './list/customer-list-utils'
 
+const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'CHANGED', 'LAST_7_DAYS'] as const
+
+function parseSubscriptionStatus(value: string | null) {
+  return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? null
+}
+
 export function CustomersList() {
   const router = useRouter()
+  // The dashboard opens this list already filtered.
+  const params = useSearchParams()
   const t = useT()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<CustomerSortValue | null>(null)
-  const [pkg, setPkg] = useState<number | null>(null)
-  const [duration, setDuration] = useState<number | null>(null)
-  const [subStatus, setSubStatus] = useState<Exclude<CustomerSubscriptionType, 'ALL'> | null>(null)
+  const [pkg, setPkg] = useState<number | null>(Number(params.get('package')) || null)
+  const [duration, setDuration] = useState<number | null>(Number(params.get('duration')) || null)
+  const [subStatus, setSubStatus] = useState<Exclude<CustomerSubscriptionType, 'ALL'> | null>(
+    parseSubscriptionStatus(params.get('status')),
+  )
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [page, setPage] = useState(1)
