@@ -36,11 +36,13 @@ import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SelectDropdown } from '@/components/ui/select-dropdown'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
 import { lastDays, type LocalDateRangeParams } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery } from '@/modules/dashboard/hooks'
 import type {
   DashboardV2AppQr,
+  DashboardV2FinanceBlock,
   DashboardV2PackageCard,
   DashboardV2TopGym,
 } from '@/modules/dashboard/types'
@@ -83,6 +85,12 @@ function formatCount(value: number | null | undefined): string {
 
 function formatManat(value: number): string {
   return `${formatCount(value)}\u00a0₼`
+}
+
+/** A margin below zero reads as noise ("-2489%"), so a loss is said in words. */
+function marginNote({ totalIncome, netBalance, marginPct }: DashboardV2FinanceBlock): string | undefined {
+  if (netBalance < 0) return 'öhdəlik gəlirdən çoxdur'
+  return totalIncome > 0 ? `marja ${marginPct.toFixed(1)}%` : undefined
 }
 
 /** "dd.MM" for each of the `count` days that end on `dateTo`. */
@@ -609,15 +617,12 @@ export function DashboardPage() {
 
   const { finance, customers, subscriptions, qr } = data ?? {}
   const packageCards = data?.packageCards ?? []
-  const obligationGyms = finance?.obligationGyms ?? []
   const dateTo = data?.dateTo
   const failed = new Set(data?.blockErrors)
   const incomeFailed = !finance || failed.has('income')
   const obligationFailed = !finance || failed.has('obligations')
   const netFailed = incomeFailed || obligationFailed
   const customersFailed = !customers || failed.has('customers')
-  const obligationShare =
-    finance && finance.totalIncome > 0 ? (finance.totalObligation / finance.totalIncome) * 100 : null
 
   return (
     <div className="flex flex-col gap-8">
@@ -694,44 +699,15 @@ export function DashboardPage() {
                 info="Ümumi gəlir çıxılsın zallara öhdəlik. Marja qalığın gəlirdəki payıdır."
                 value={netFailed ? null : formatManat(finance.netBalance)}
                 change={<Change value={finance?.netDeltaPct} suffix="%" />}
-                note={netFailed ? undefined : `marja ${finance.marginPct.toFixed(1)}%`}
+                note={netFailed ? undefined : marginNote(finance)}
                 values={finance?.netSparkline}
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
             </div>
-            {!netFailed && obligationGyms.length > 0 ? (
-              <div className="grid gap-5 rounded-2xl border border-border bg-card p-5 lg:grid-cols-3 lg:gap-8">
-                {obligationShare === null ? null : (
-                  <div className="flex flex-col justify-center gap-3">
-                    <p className="text-sm text-muted-foreground">
-                      Gəlirin {obligationShare.toFixed(0)}%-i zallara gedir
-                    </p>
-                    <div style={{ '--metric': COLOR.orange } as CSSProperties}>
-                      <Meter percent={obligationShare} />
-                    </div>
-                  </div>
-                )}
-                <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:col-span-2">
-                  {obligationGyms.map((gym) => (
-                    <li key={gym.gymId} className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-foreground">
-                        {gym.gymName}{' '}
-                        <span className="text-xs text-muted-foreground">
-                          {formatCount(gym.qrCount)} giriş
-                          {gym.primaryGymSelectors > 0
-                            ? ` · ${formatCount(gym.primaryGymSelectors)} əsas zal`
-                            : null}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-medium text-foreground">
-                        {formatManat(gym.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            {obligationFailed ? null : (
+              <ObligationSplit finance={finance} formatCount={formatCount} formatAmount={formatManat} />
+            )}
           </Section>
 
           <Section title="Müştərilər">
