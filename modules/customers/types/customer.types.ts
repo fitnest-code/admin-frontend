@@ -91,8 +91,10 @@ export interface QrHistoryItem {
 }
 
 export interface UserPaymentHistoryItem {
-  transactionId: string
+  transactionId?: string
   orderId?: string
+  rrn?: string
+  bankIdField?: 'transactionId' | 'orderId' | null
   dateTime: string
   amount: string
   paymentMethod: string

@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Copy, Download, RefreshCw, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
+import { PaymentId } from '@/components/payments/payment-id'
 import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.types'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
@@ -113,9 +114,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
         minWidth: 120,
         maxWidth: 240,
         render: (row) => (
-          <span className="block truncate" title={row.transactionId}>
-            {row.transactionId || '—'}
-          </span>
+          <PaymentId value={row.transactionId} fromBank={row.bankIdField === 'transactionId'} truncate />
         ),
       },
       {
@@ -125,9 +124,17 @@ export function PaymentsTab({ userId }: { userId: string }) {
         minWidth: 120,
         maxWidth: 240,
         render: (row) => (
-          <span className="block truncate" title={row.orderId}>
-            {row.orderId || '—'}
-          </span>
+          <PaymentId value={row.orderId} fromBank={row.bankIdField === 'orderId'} truncate />
+        ),
+      },
+      {
+        id: 'rrn',
+        label: 'RRN',
+        defaultWidth: 165,
+        minWidth: 100,
+        maxWidth: 200,
+        render: (row) => (
+          <PaymentId value={row.rrn} fromBank truncate />
         ),
       },
       {
@@ -262,7 +269,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  function copyTx(id: string) {
+  function copyTx(id?: string) {
     if (!id) return
     navigator.clipboard.writeText(id).catch(() => {})
     setCopiedTx(true)
@@ -283,11 +290,11 @@ export function PaymentsTab({ userId }: { userId: string }) {
 
   function downloadDirectReceipt(row: UserPaymentHistoryItem) {
     const pill = getStatusPillConfig(row.status)
-    const content = `FitNest Qəbz\n=========================\nƏməliyyat ID: ${row.transactionId}\nTarix: ${row.dateTime}\nMəbləğ: ${row.amount}\nÖdəniş Metodu: ${row.paymentMethod}\nStatus: ${pill.label}\n=========================`
+    const content = `FitNest Qəbz\n=========================\nTranzaksiya ID: ${row.transactionId || '—'}\nSifariş ID: ${row.orderId || '—'}\nRRN: ${row.rrn || '—'}\nTarix: ${row.dateTime}\nMəbləğ: ${row.amount}\nÖdəniş Metodu: ${row.paymentMethod}\nStatus: ${pill.label}\n=========================`
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = url; a.download = `qebz-${row.transactionId}.txt`; a.click()
+    a.href = url; a.download = `qebz-${row.transactionId || row.orderId}.txt`; a.click()
     URL.revokeObjectURL(url)
   }
 
@@ -376,14 +383,19 @@ function PaymentDetailModal({
           <div className="w-full flex flex-col gap-5">
             {/* Row 1a: Tranzaksiya ID */}
             <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Tranzaksiya ID:</div>
-              <span className="leading-[28px] text-black text-base font-medium">{payment.transactionId || '—'}</span>
+              <div className="leading-[28px] font-medium text-gray-500 whitespace-nowrap">Tranzaksiya ID:</div>
+              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.transactionId} fromBank={payment.bankIdField === 'transactionId'} /></span>
             </div>
 
             {/* Row 1b: Sifariş ID */}
             <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Sifariş ID:</div>
-              <span className="leading-[28px] text-black text-base font-medium">{payment.orderId || '—'}</span>
+              <div className="leading-[28px] font-medium text-gray-500 whitespace-nowrap">Sifariş ID:</div>
+              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.orderId} fromBank={payment.bankIdField === 'orderId'} /></span>
+            </div>
+            {/* Row 1c: RRN */}
+            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
+              <div className="leading-[28px] font-medium text-gray-500">RRN:</div>
+              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.rrn} fromBank /></span>
             </div>
 
             {/* Row 2: Tarix */}

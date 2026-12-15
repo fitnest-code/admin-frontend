@@ -44,6 +44,9 @@ export interface PaymentRecordResponse {
   status?: string
   failureCode?: string
   transactionId?: string
+  orderId?: string
+  rrn?: string
+  bankIdField?: 'transactionId' | 'orderId' | null
   owner?: string
   description?: string
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
   Calendar,
@@ -24,6 +24,7 @@ import {
   type PaymentRecordResponse,
 } from '@/lib/query/use-payments-analytics'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { PaymentId } from './payment-id'
 
 const FINANCE_TABS = [
   'Hesabatlıq',
@@ -812,6 +813,12 @@ function getPaginationPages(currentPage: number, totalPages: number): (number | 
   return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages]
 }
 
+/** The backend sends "dd/MM/yyyy HH:mm" in its own time zone, UTC. */
+function parseOccurredAt(value: string) {
+  const [day, month, year, hour, minute] = value.split(/\D/).map(Number)
+  return new Date(Date.UTC(year, month - 1, day, hour, minute))
+}
+
 function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   const [showFilter, setShowFilter] = useState(false)
   const [status, setStatus] = useState(STATUS_OPTIONS[0].value)
@@ -834,18 +841,18 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase()
         const matchOwner = item.owner?.toLowerCase().includes(q)
-        const matchRrn = item.transactionId?.toLowerCase().includes(q)
+        const matchId = [item.transactionId, item.orderId, item.rrn].some((id) => id?.toLowerCase().includes(q))
         const matchPan = item.maskedPan?.toLowerCase().includes(q)
         const matchDesc = item.description?.toLowerCase().includes(q)
-        if (!matchOwner && !matchRrn && !matchPan && !matchDesc) return false
+        if (!matchOwner && !matchId && !matchPan && !matchDesc) return false
       }
       if (startDate && item.occurredAt) {
-        if (new Date(item.occurredAt) < startDate) return false
+        if (parseOccurredAt(item.occurredAt) < startDate) return false
       }
       if (endDate && item.occurredAt) {
         const end = new Date(endDate)
         end.setHours(23, 59, 59, 999)
-        if (new Date(item.occurredAt) > end) return false
+        if (parseOccurredAt(item.occurredAt) > end) return false
       }
       return true
     })
@@ -905,12 +912,28 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         ),
       },
       {
-        id: 'rrn',
-        label: 'RRN',
+        id: 'transactionId',
+        label: 'Tranzaksiya ID',
         defaultWidth: 120,
         minWidth: 90,
         maxWidth: 200,
-        render: (row) => <span className="block truncate">{row.transactionId || '-'}</span>,
+        render: (row) => <PaymentId value={row.transactionId} fromBank={row.bankIdField === 'transactionId'} truncate />,
+      },
+      {
+        id: 'orderId',
+        label: 'Sifariş ID',
+        defaultWidth: 120,
+        minWidth: 90,
+        maxWidth: 200,
+        render: (row) => <PaymentId value={row.orderId} fromBank={row.bankIdField === 'orderId'} truncate />,
+      },
+      {
+        id: 'rrn',
+        label: 'RRN',
+        defaultWidth: 165,
+        minWidth: 90,
+        maxWidth: 200,
+        render: (row) => <PaymentId value={row.rrn} fromBank truncate />,
       },
       {
         id: 'amount',
@@ -932,7 +955,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         maxWidth: 180,
         render: (row) => (
           <span className="block truncate">
-            {row.occurredAt ? format(new Date(row.occurredAt), 'dd.MM.yyyy HH:mm') : '-'}
+            {row.occurredAt ? format(parseOccurredAt(row.occurredAt), 'dd.MM.yyyy HH:mm') : '-'}
           </span>
         ),
       },
@@ -958,7 +981,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         defaultWidth: 130,
         minWidth: 100,
         maxWidth: 180,
-        render: (row) => <span className="block truncate">{row.maskedPan || '**** 4127'}</span>,
+        render: (row) => <span className="block truncate">{row.maskedPan || '-'}</span>,
       },
       {
         id: 'expand',
@@ -1055,18 +1078,20 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
       {expandedRow ? (
         <div className="rounded-lg border border-[#ececed] bg-[#fafafa] px-5 py-4 text-xs sm:text-sm text-[#4b5563]">
           <div className="grid grid-cols-1 gap-2 md:max-w-[460px]">
-            <InfoLine label="RRN" value={expandedRow.transactionId || '-'} />
+            <InfoLine label="Tranzaksiya ID" value={<PaymentId value={expandedRow.transactionId} fromBank={expandedRow.bankIdField === 'transactionId'} />} />
+            <InfoLine label="Sifariş ID" value={<PaymentId value={expandedRow.orderId} fromBank={expandedRow.bankIdField === 'orderId'} />} />
+            <InfoLine label="RRN" value={<PaymentId value={expandedRow.rrn} fromBank />} />
             <InfoLine
               label="Tarix"
               value={
                 expandedRow.occurredAt
-                  ? format(new Date(expandedRow.occurredAt), 'dd.MM.yyyy HH:mm')
+                  ? format(parseOccurredAt(expandedRow.occurredAt), 'dd.MM.yyyy HH:mm')
                   : '-'
               }
             />
             <InfoLine label="Komissiya" value="₼ 0.00" />
             <InfoLine label="Əməliyyat komissiyası" value="₼ 0.00" />
-            <InfoLine label="Kartın nömrəsi" value={expandedRow.maskedPan || '**** **** **** 4127'} />
+            <InfoLine label="Kartın nömrəsi" value={expandedRow.maskedPan || '-'} />
             <div className="flex items-center justify-between py-1">
               <span className="text-xs text-[#4b5563]">Ödəniş qəbzi</span>
               <button
@@ -1318,7 +1343,7 @@ function BalanceHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   )
 }
 
-function InfoLine({ label, value }: { label: string; value: string }) {
+function InfoLine({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <p className="text-[13px]">{label}</p>
