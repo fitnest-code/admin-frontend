@@ -9,9 +9,9 @@ import type {
 } from './types'
 import {
   getDateRangeForPeriod,
-  getLocalDateRangeForPeriod,
   toApiPeriod,
   type DashboardPeriod,
+  type LocalDateRangeParams,
 } from './period'
 
 export function fetchKpiSummary() {
@@ -39,8 +39,7 @@ export function fetchCustomerGrowth(period: DashboardPeriod) {
 }
 
 /** Parallel Dashboard V2 BFF summary (income / obligations / subscriptions / top gyms). */
-export function fetchDashboardV2Summary(period: DashboardPeriod) {
-  const { dateFrom, dateTo } = getLocalDateRangeForPeriod(period)
+export function fetchDashboardV2Summary({ dateFrom, dateTo }: LocalDateRangeParams) {
   return apiGet<DashboardV2SummaryResponse>('/admin/dashboard/summary', {
     params: { dateFrom, dateTo },
   })

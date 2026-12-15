@@ -42,17 +42,17 @@ export interface CustomerGrowthResponse {
   overallGrowthPercentage: number
 }
 
-/** Dashboard V2 summary — matches Maliyyə / Müştərilər / Abunəliklər / QR mockups. */
+/**
+ * Dashboard V2 summary. A change is null when there is nothing to compare with. Graphs have one value
+ * per day and end on `dateTo`; some start later than `dateFrom`, at their first recorded day.
+ */
 export interface DashboardV2FinanceBlock {
   totalIncome: number
   incomeDeltaPct: number | null
-  incomePositiveTrend: boolean
   totalObligation: number
   obligationDeltaPct: number | null
-  obligationPositiveTrend: boolean
   netBalance: number
   netDeltaPct: number | null
-  netPositiveTrend: boolean
   marginPct: number
   refundAmount: number
   pendingBnplAmount: number
@@ -60,6 +60,7 @@ export interface DashboardV2FinanceBlock {
     gymId: number
     gymName: string
     qrCount: number
+    primaryGymSelectors: number
     amount: number
   }>
   incomeSparkline: number[]
@@ -70,44 +71,62 @@ export interface DashboardV2FinanceBlock {
 export interface DashboardV2CustomersBlock {
   totalCustomers: number
   totalDeltaPct: number | null
+  totalSparkline: number[]
   activeCustomers: number
   activeDeltaPct: number | null
   newRegistrations: number
   newDeltaPct: number | null
+  newSparkline: number[]
   conversionPct: number
   conversionDeltaPp: number | null
 }
 
 export interface DashboardV2SubscriptionsBlock {
+  startedInPeriod: number
+  startedDeltaPct: number | null
+  startedSparkline: number[]
   last7DaysCount: number
   activeCount: number
+  activeDelta: number | null
+  activeSparkline: number[]
   frozenCount: number
+  frozenDelta: number
+  frozenSparkline: number[]
   endedInPeriod: number
+  endedDelta: number
+  endedSparkline: number[]
   renewedInPeriod: number
-  activeDeltaPct: number | null
-  activePositiveTrend: boolean
-  sparkline: number[]
+  renewedDelta: number
+  renewedSparkline: number[]
 }
 
 export interface DashboardV2PackageCard {
   packageId: number
   packageName: string
   activeCount: number
+  activeDelta: number | null
   frozenCount: number
   last7DaysCount: number
   endingIn30DaysCount: number
   sharePct: number
+  durations: Array<{ months: number; count: number }>
   revenue: number | null
+}
+
+/** App download QR: all-time total, and what is recorded for the period. */
+export interface DashboardV2AppQr {
+  total: number
+  inPeriod: number
+  deltaPct: number | null
+  sparkline: number[]
 }
 
 export interface DashboardV2QrBlock {
   totalScans: number
   totalDeltaPct: number | null
-  lightScans: number
-  lightDeltaPct: number | null
-  darkScans: number
-  darkDeltaPct: number | null
   sparkline: number[]
+  light: DashboardV2AppQr
+  dark: DashboardV2AppQr
 }
 
 export interface DashboardV2TopGym {

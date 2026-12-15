@@ -27,34 +27,18 @@ export interface LocalDateRangeParams {
   dateTo: string
 }
 
-/** Inclusive LocalDate window (Asia/Baku calendar days) for Dashboard V2 APIs. */
-export function getLocalDateRangeForPeriod(period: DashboardPeriod): LocalDateRangeParams {
-  const end = new Date()
-  const start = new Date()
+/** An ISO day moved by whole days. */
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
 
-  switch (period) {
-    case 'daily':
-      start.setDate(end.getDate() - 1)
-      break
-    case 'weekly':
-      start.setDate(end.getDate() - 7)
-      break
-    case 'monthly':
-      start.setDate(end.getDate() - 29)
-      break
-    case 'yearly':
-      start.setFullYear(end.getFullYear() - 1)
-      break
-  }
-
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const toLocalDate = (d: Date) =>
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-  return {
-    dateFrom: toLocalDate(start),
-    dateTo: toLocalDate(end),
-  }
+/** Inclusive day range ending today (Asia/Baku), or `endingDaysAgo` days before. */
+export function lastDays(days: number, endingDaysAgo = 0): LocalDateRangeParams {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baku' }).format(new Date())
+  const dateTo = shiftDay(today, -endingDaysAgo)
+  return { dateFrom: shiftDay(dateTo, 1 - days), dateTo }
 }
 
 /** Date windows for income / QR report queries (ISO LocalDateTime). */
