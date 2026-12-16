@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
@@ -40,6 +40,7 @@ export function AdminDataTable<T>({
   getRowId,
   selection,
   onRowClick,
+  rowNote,
   isLoading,
   emptyTitle,
   emptyDescription,
@@ -51,6 +52,8 @@ export function AdminDataTable<T>({
   getRowId: (row: T) => string | number
   selection?: SelectionConfig
   onRowClick?: (row: T) => void
+  /** A warning shown across the table under the row */
+  rowNote?: (row: T) => ReactNode
   isLoading?: boolean
   emptyTitle?: string
   emptyDescription?: string
@@ -251,9 +254,10 @@ export function AdminDataTable<T>({
           <tbody>
             {rows.map((row) => {
               const rowId = getRowId(row)
+              const note = rowNote?.(row)
               return (
+                <Fragment key={rowId}>
                 <tr
-                  key={rowId}
                   onClick={(event) => {
                     const target = event.target as HTMLElement
                     if (target.closest('button, a, input, select, label')) return
@@ -287,6 +291,14 @@ export function AdminDataTable<T>({
                     </td>
                   ))}
                 </tr>
+                {note ? (
+                  <tr className="bg-amber-50 text-xs font-medium text-amber-800">
+                    <td colSpan={visibleDefs.length + (selection ? 1 : 0)} className="px-3 py-1.5">
+                      {note}
+                    </td>
+                  </tr>
+                ) : null}
+                </Fragment>
               )
             })}
           </tbody>

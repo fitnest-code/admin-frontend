@@ -1,10 +1,11 @@
 import { apiGet } from '@/lib/api/client'
 import type {
   CustomerGrowthResponse,
-  DashboardV2CustomerPage,
+  DashboardList,
   DashboardV2SummaryResponse,
   IncomeReportResponse,
   KpiSummaryResponse,
+  NewRegistrations,
   QrScansReportResponse,
 } from './types'
 import {
@@ -45,19 +46,18 @@ export function fetchDashboardV2Summary({ dateFrom, dateTo }: LocalDateRangePara
   })
 }
 
-export function fetchDashboardV2Customers(params: {
-  page?: number
-  size?: number
-  packageId?: number
-  subscriptionStatus?: string
-  search?: string
-  platform?: string
-  registrationFrom?: string
-  registrationTo?: string
-  purchaseFrom?: string
-  purchaseTo?: string
-}) {
-  return apiGet<DashboardV2CustomerPage>('/admin/dashboard/customers', {
-    params,
+export function fetchNewRegistrations({ dateFrom, dateTo }: LocalDateRangeParams) {
+  return apiGet<NewRegistrations>('/admin/dashboard/new-registrations', {
+    params: { datePreset: 'CUSTOM', dateFrom, dateTo },
   })
+}
+
+export type DashboardListName = 'payments' | 'refunds' | 'subscriptions'
+
+export function fetchDashboardList<Row, Summary>(list: DashboardListName, params: object) {
+  return apiGet<DashboardList<Row, Summary>>(`/admin/dashboard/${list}`, { params })
+}
+
+export function fetchDashboardCsv(list: 'payments' | 'refunds', params: object) {
+  return apiGet<string>(`/admin/dashboard/${list}/export`, { params, headers: { Accept: 'text/csv' } })
 }

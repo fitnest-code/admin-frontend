@@ -6,19 +6,23 @@ const WIDTH = 100
 const HEIGHT = 32
 const TOP = 3
 const BOTTOM = 29
+const MAX_BARS = 62
 
 /**
- * Filled trend line that runs to the edges of its card. A dashed line means no history yet.
+ * Trend that runs to the edges of its card: a bar per day for what happens on a day, a filled line for a
+ * running total. A dashed line means no history yet.
  * `labels` names each point in the hover tooltip.
  */
 export function Trend({
   values,
   labels,
   format,
+  kind = 'line',
 }: {
   values?: number[] | null
   labels?: string[]
   format: (value: number) => string
+  kind?: 'line' | 'bars'
 }) {
   const id = useId()
   const [active, setActive] = useState<number | null>(null)
@@ -41,8 +45,11 @@ export function Trend({
   const max = Math.max(0, ...values)
   const min = Math.min(0, ...values)
   const span = max - min || 1
+  // Past this many days a bar would be thinner than the gap beside it.
+  const bars = kind === 'bars' && values.length <= MAX_BARS
+  const slot = WIDTH / values.length
   const points = values.map((value, i) => ({
-    x: (i / (values.length - 1)) * WIDTH,
+    x: bars ? (i + 0.5) * slot : (i / (values.length - 1)) * WIDTH,
     y: BOTTOM - ((value - min) / span) * (BOTTOM - TOP),
   }))
   const line = points.reduce((path, { x, y }, i) => {
@@ -59,7 +66,8 @@ export function Trend({
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect()
         const ratio = (event.clientX - box.left) / box.width
-        setActive(Math.min(values.length - 1, Math.max(0, Math.round(ratio * (values.length - 1)))))
+        const index = bars ? Math.floor(ratio * values.length) : Math.round(ratio * (values.length - 1))
+        setActive(Math.min(values.length - 1, Math.max(0, index)))
       }}
       onPointerLeave={() => setActive(null)}
     >
@@ -75,18 +83,37 @@ export function Trend({
             <stop offset="100%" stopColor="var(--metric)" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={`${line} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`} fill={`url(#${id})`} />
-        <path
-          d={line} fill="none" stroke="var(--metric)" strokeWidth="2.2" strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
+        {bars ? (
+          points.map(({ x, y }, i) => (
+            <rect
+              key={i}
+              x={x - slot * 0.36}
+              width={slot * 0.72}
+              // A day without anything keeps a thin mark, so the row of days stays readable.
+              y={Math.min(y, BOTTOM - 0.8)}
+              height={HEIGHT - Math.min(y, BOTTOM - 0.8)}
+              fill="var(--metric)"
+              fillOpacity={i === active ? 1 : values[i] === 0 ? 0.18 : 0.55}
+            />
+          ))
+        ) : (
+          <>
+            <path d={`${line} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`} fill={`url(#${id})`} />
+            <path
+              d={line} fill="none" stroke="var(--metric)" strokeWidth="2.2" strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
       </svg>
       {point && active !== null ? (
         <>
-          <span
-            className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--metric)]"
-            style={{ left: `${point.x}%`, top: `${(point.y / HEIGHT) * 100}%` }}
-          />
+          {bars ? null : (
+            <span
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--metric)]"
+              style={{ left: `${point.x}%`, top: `${(point.y / HEIGHT) * 100}%` }}
+            />
+          )}
           <span
             className="pointer-events-none absolute bottom-full mb-1 rounded-lg bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background"
             style={{ left: `${point.x}%`, transform: `translateX(-${point.x}%)` }}

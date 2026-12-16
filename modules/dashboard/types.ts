@@ -47,14 +47,29 @@ export interface CustomerGrowthResponse {
  * per day and end on `dateTo`; some start later than `dateFrom`, at their first recorded day.
  */
 export interface DashboardV2FinanceBlock {
+  /** Net of confirmed refunds */
   totalIncome: number
   incomeDeltaPct: number | null
+  refunds: {
+    amount: number
+    count: number
+    deltaCount: number
+    refundRatePct: number | null
+    pending: { count: number; amount: number }
+    sparkline: number[]
+  } | null
   totalObligation: number
   obligationDeltaPct: number | null
-  netBalance: number
+  obligationFromRefundedCustomers: number
+  /** paidAmount − refundAmount = revenue; revenue − gymObligation = value. Null when either side failed. */
+  netRemainder: {
+    paidAmount: number
+    refundAmount: number
+    revenue: number
+    gymObligation: number
+    value: number
+  } | null
   netDeltaPct: number | null
-  marginPct: number
-  refundAmount: number
   pendingBnplAmount: number
   obligationGyms: Array<{
     gymId: number
@@ -72,12 +87,11 @@ export interface DashboardV2CustomersBlock {
   totalCustomers: number
   totalDeltaPct: number | null
   totalSparkline: number[]
-  activeCustomers: number
-  activeDeltaPct: number | null
-  newRegistrations: number
-  newDeltaPct: number | null
-  newSparkline: number[]
-  conversionPct: number
+  activeSubscriptions: number
+  activeDelta: number | null
+  activeSparkline: number[]
+  /** Null when nobody registered in the period */
+  conversionPct: number | null
   conversionDeltaPp: number | null
 }
 
@@ -86,9 +100,6 @@ export interface DashboardV2SubscriptionsBlock {
   startedDeltaPct: number | null
   startedSparkline: number[]
   last7DaysCount: number
-  activeCount: number
-  activeDelta: number | null
-  activeSparkline: number[]
   frozenCount: number
   frozenDelta: number
   frozenSparkline: number[]
@@ -100,6 +111,22 @@ export interface DashboardV2SubscriptionsBlock {
   renewedSparkline: number[]
 }
 
+/** The share is in percent of the active subscriptions in the same block. */
+export interface DashboardV2Duration {
+  months: number
+  count: number
+  share: number
+}
+
+export interface DashboardV2PackagesTotal {
+  activeCount: number
+  delta: number | null
+  byDuration: DashboardV2Duration[]
+  newLast7Days: number
+  endingIn30Days: number
+  revenue: number | null
+}
+
 export interface DashboardV2PackageCard {
   packageId: number
   packageName: string
@@ -109,7 +136,7 @@ export interface DashboardV2PackageCard {
   last7DaysCount: number
   endingIn30DaysCount: number
   sharePct: number
-  durations: Array<{ months: number; count: number }>
+  byDuration: DashboardV2Duration[]
   revenue: number | null
 }
 
@@ -145,6 +172,7 @@ export interface DashboardV2SummaryResponse {
   finance: DashboardV2FinanceBlock | null
   customers: DashboardV2CustomersBlock | null
   subscriptions: DashboardV2SubscriptionsBlock | null
+  packagesTotal: DashboardV2PackagesTotal | null
   packageCards: DashboardV2PackageCard[]
   qr: DashboardV2QrBlock | null
   topGyms: DashboardV2TopGym[]
@@ -153,23 +181,98 @@ export interface DashboardV2SummaryResponse {
   dateTo: string
 }
 
-export interface DashboardV2CustomerItem {
-  id: number
-  fullName: string
-  phoneNumber: string
-  email: string
-  userStatus: string
-  subscriptionStatus: string
-  role: string
-  gymName: string | null
-  platform: string | null
-  registrationDate: string | null
-  purchaseDate: string | null
-}
-
-export interface DashboardV2CustomerPage {
-  content: DashboardV2CustomerItem[]
-  totalElements: number
+/** Page of a list behind a dashboard card. Dates are Baku local time, without a zone. */
+export interface DashboardList<Row, Summary> {
+  content: Row[]
   page: number
   size: number
+  totalElements: number
+  totalPages: number
+  summary: Summary
+}
+
+export interface NewRegistrations {
+  count: number
+  from: string
+  to: string
+}
+
+export interface DashboardPayment {
+  paymentId: number
+  paidAt: string
+  userId: number
+  fullName: string
+  phone: string
+  packageName: string | null
+  durationMonths: number | null
+  paymentMethod: string | null
+  amount: number
+  discountNote: string | null
+  transferPending: boolean
+}
+
+export interface DashboardPaymentSummary {
+  count: number
+  paidAmount: number
+  refundAmount: number
+  netRevenue: number
+  pendingBnplAmount: number
+}
+
+export type RefundType = 'FULL' | 'PARTIAL' | 'REVERSAL'
+export type RefundBankStatus = 'SUCCESS' | 'PENDING' | 'FAILED' | 'BANK_NEGOTIATION'
+export type SubscriptionEffect = 'CANCELLED' | 'CONTINUES' | 'PENDING_CANCEL'
+
+export interface DashboardRefund {
+  refundId: number
+  initiatedAt: string
+  bankConfirmedAt: string | null
+  originalPaymentId: number
+  originalPaidAt: string
+  userId: number
+  fullName: string
+  phone: string
+  packageName: string | null
+  durationMonths: number | null
+  paymentMethod: string | null
+  originalAmount: number
+  refundedAmount: number
+  type: RefundType
+  initiatedBy: string | null
+  bankStatus: RefundBankStatus
+  subscriptionEffect: SubscriptionEffect | null
+  fitcoinReversed: boolean
+  usageBeforeRefund: { daysSinceStart: number | null; visitCount: number }
+  gymObligationRemaining: number
+}
+
+export interface DashboardRefundSummary {
+  count: number
+  amount: number
+  refundRatePct: number | null
+  avgDaysPurchaseToRefund: number | null
+  pending: { count: number; amount: number }
+  byPaymentMethod: Array<{ paymentMethod: string; count: number; amount: number }>
+  bankStatusCounts: Partial<Record<RefundBankStatus, number>>
+}
+
+export interface DashboardSubscription {
+  subscriptionId: number
+  userId: number
+  fullName: string
+  phone: string
+  platform: string | null
+  registeredAt: string | null
+  packageName: string | null
+  durationMonths: number | null
+  paymentMethod: string | null
+  purchasedAt: string
+  endAt: string | null
+  status: string
+  entryCount: number
+}
+
+export interface DashboardSubscriptionSummary {
+  /** The first tab is every plan together, without an id */
+  tabs: Array<{ packageId?: number | null; packageName?: string | null; activeCount: number; newLast7Days: number }>
 }

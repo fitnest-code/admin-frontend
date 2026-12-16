@@ -41,6 +41,42 @@ export function lastDays(days: number, endingDaysAgo = 0): LocalDateRangeParams 
   return { dateFrom: shiftDay(dateTo, 1 - days), dateTo }
 }
 
+export type DatePreset =
+  | 'TODAY'
+  | 'YESTERDAY'
+  | 'LAST_7_DAYS'
+  | 'LAST_30_DAYS'
+  | 'THIS_MONTH'
+  | 'LAST_MONTH'
+  | 'LAST_3_MONTHS'
+  | 'THIS_YEAR'
+
+/** The days behind a named period, the same ones the backend uses. */
+export function presetRange(preset: DatePreset): LocalDateRangeParams {
+  const today = lastDays(1).dateTo
+  const firstOfMonth = `${today.slice(0, 8)}01`
+  switch (preset) {
+    case 'TODAY':
+      return lastDays(1)
+    case 'YESTERDAY':
+      return lastDays(1, 1)
+    case 'LAST_7_DAYS':
+      return lastDays(7)
+    case 'LAST_30_DAYS':
+      return lastDays(30)
+    case 'THIS_MONTH':
+      return { dateFrom: firstOfMonth, dateTo: today }
+    case 'LAST_MONTH': {
+      const lastOfPrevious = shiftDay(firstOfMonth, -1)
+      return { dateFrom: `${lastOfPrevious.slice(0, 8)}01`, dateTo: lastOfPrevious }
+    }
+    case 'LAST_3_MONTHS':
+      return lastDays(90)
+    case 'THIS_YEAR':
+      return { dateFrom: `${today.slice(0, 4)}-01-01`, dateTo: today }
+  }
+}
+
 /** Date windows for income / QR report queries (ISO LocalDateTime). */
 export function getDateRangeForPeriod(period: DashboardPeriod): DateRangeParams {
   const end = new Date()

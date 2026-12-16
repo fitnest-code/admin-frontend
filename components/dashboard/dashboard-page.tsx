@@ -2,15 +2,10 @@
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
-import { format, parseISO } from 'date-fns'
-import { az } from 'date-fns/locale'
-import type { DateRange } from 'react-day-picker'
+import { format } from 'date-fns'
 import {
   ArrowDown,
   BadgeCheck,
-  CalendarDays,
-  CircleCheckBig,
-  Download,
   Hourglass,
   Info,
   Medal,
@@ -25,25 +20,27 @@ import {
   TrendingDown,
   TrendingUp,
   UserPlus,
+  Undo2,
   Users,
   Wallet,
-  Banknote,
   Building2,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SelectDropdown } from '@/components/ui/select-dropdown'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DateFilter } from './date-filter'
+import { COLOR, formatCount, formatManat } from './format'
+import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
-import { lastDays, type LocalDateRangeParams } from '@/modules/dashboard/period'
-import { useDashboardV2SummaryQuery } from '@/modules/dashboard/hooks'
+import { lastDays, type DatePreset } from '@/modules/dashboard/period'
+import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
 import type {
   DashboardV2AppQr,
-  DashboardV2FinanceBlock,
   DashboardV2PackageCard,
+  DashboardV2PackagesTotal,
   DashboardV2TopGym,
 } from '@/modules/dashboard/types'
 
@@ -56,17 +53,11 @@ const FAILED_LABEL: Record<string, string> = {
   homeGym: 'əsas zal seçimləri',
   customers: 'müştərilər',
   registrations: 'qeydiyyatlar',
+  conversion: 'konversiya',
+  refunds: 'geri qaytarmalar',
 }
 
-const COLOR = {
-  cyan: '#0891b2',
-  violet: '#7c3aed',
-  orange: '#ea580c',
-  blue: '#2563eb',
-  green: '#059669',
-  rose: '#e11d48',
-  slate: '#64748b',
-}
+const REGISTRATION_PRESETS: DatePreset[] = ['TODAY', 'YESTERDAY', 'LAST_7_DAYS', 'LAST_30_DAYS', 'THIS_MONTH']
 
 const TIER_COLOR: Record<string, string> = {
   bronze: '#b87333',
@@ -77,21 +68,6 @@ const TIER_COLOR: Record<string, string> = {
 
 /** One hue, light to dark: 1, 3, 6 and 12 months. */
 const DURATION_COLOR = ['#67c8d8', '#22a3ba', '#0e7490', '#134e5e']
-
-function formatCount(value: number | null | undefined): string {
-  if (value == null) return '—'
-  return Math.round(value).toLocaleString('en-US').replace(/,/g, '\u00a0')
-}
-
-function formatManat(value: number): string {
-  return `${formatCount(value)}\u00a0₼`
-}
-
-/** A margin below zero reads as noise ("-2489%"), so a loss is said in words. */
-function marginNote({ totalIncome, netBalance, marginPct }: DashboardV2FinanceBlock): string | undefined {
-  if (netBalance < 0) return 'öhdəlik gəlirdən çoxdur'
-  return totalIncome > 0 ? `marja ${marginPct.toFixed(1)}%` : undefined
-}
 
 /** "dd.MM" for each of the `count` days that end on `dateTo`. */
 function dayLabels(dateTo?: string, count = 0): string[] {
@@ -210,6 +186,7 @@ function MetricCard({
   change,
   note,
   values,
+  kind,
   dateTo,
   formatValue = formatCount,
   percent,
@@ -222,8 +199,11 @@ function MetricCard({
   /** null when its data failed to load, so a failure never reads as zero */
   value: string | null
   change?: ReactNode
-  note?: string
+  /** One line each; empty ones are left out */
+  note?: Array<string | null>
   values?: number[] | null
+  /** Bars for what happens on a day, a line for a running total */
+  kind?: 'line' | 'bars'
   /** Day of the last value */
   dateTo?: string
   formatValue?: (value: number) => string
@@ -240,13 +220,18 @@ function MetricCard({
           <p className="text-3xl font-semibold tracking-tight text-foreground">{value ?? '—'}</p>
           {value === null ? null : change}
         </div>
-        {note && value !== null ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
+        {value === null
+          ? null
+          : note?.filter(Boolean).map((line) => (
+              <p key={line} className="mt-1 text-xs text-muted-foreground">{line}</p>
+            ))}
       </div>
       {percent === undefined ? (
         <Trend
           values={value === null ? null : values}
           labels={dayLabels(dateTo, values?.length)}
           format={formatValue}
+          kind={kind}
         />
       ) : (
         <div className="mt-auto px-5 pb-6">
@@ -257,63 +242,88 @@ function MetricCard({
   )
 }
 
-const DURATIONS = [1, 3, 6, 12]
-
-function durationCount(card: DashboardV2PackageCard, months: number): number {
-  return card.durations?.find((duration) => duration.months === months)?.count ?? 0
+function href(path: string, filters: Record<string, string | number>): string {
+  return `${path}?${new URLSearchParams(Object.entries(filters).map(([key, value]) => [key, String(value)]))}`
 }
 
-function customersHref(filters: Record<string, string | number>): string {
-  return `/customers?${new URLSearchParams(
-    Object.entries(filters).map(([key, value]) => [key, String(value)]),
-  )}`
+const ACTIVE_LIST = '/dashboard/subscriptions'
+
+/** People who registered, over a period of its own: today until another one is picked. */
+function NewRegistrationsCard() {
+  const [range, setRange] = useState(() => lastDays(1))
+  const { data, isError } = useNewRegistrationsQuery(range)
+  return (
+    <CardShell color={COLOR.violet}>
+      <div className="flex flex-1 flex-col px-5 pt-5 pb-5">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle icon={UserPlus}>Yeni qeydiyyatlar</CardTitle>
+          <DateFilter compact label="Qeydiyyat dövrü" range={range} onChange={setRange} presets={REGISTRATION_PRESETS} />
+        </div>
+        <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+          {isError ? '—' : formatCount(data?.count)}
+        </p>
+        {isError ? <p className="mt-1 text-xs text-destructive">Yüklənmədi</p> : null}
+        <Link
+          href={href('/customers', { registrationFrom: range.dateFrom, registrationTo: range.dateTo })}
+          className="mt-auto text-sm font-medium text-[var(--metric)] outline-none after:absolute after:inset-0 after:rounded-2xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
+        >
+          Siyahıya bax
+        </Link>
+      </div>
+    </CardShell>
+  )
 }
 
 /** All plans together, split by how long people bought for. */
-function DurationSplit({ cards }: { cards: DashboardV2PackageCard[] }) {
-  const active = cards.reduce((sum, card) => sum + card.activeCount, 0)
+function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
+  const facts = [
+    ['Son 7 gündə alınan', formatCount(total.newLast7Days)],
+    ['30 gündə bitir', formatCount(total.endingIn30Days)],
+    ['Dövr üzrə gəlir', total.revenue == null ? '—' : formatManat(total.revenue)],
+  ]
   return (
-    <div className="grid gap-5 rounded-2xl border border-border bg-card p-5 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-10">
-      <div className="flex items-baseline gap-3 lg:flex-col lg:gap-1">
-        <p className="text-sm text-muted-foreground">Bütün abunəliklər</p>
-        <p className="text-3xl font-semibold tracking-tight text-foreground">{formatCount(active)}</p>
+    <article
+      style={{ '--metric': COLOR.cyan } as CSSProperties}
+      className="relative grid gap-5 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))] lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-10"
+    >
+      <div>
+        <Link
+          href={ACTIVE_LIST}
+          className="text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
+        >
+          Bütün abunəliklər
+        </Link>
+        <div className="mt-1 flex items-center gap-3">
+          <p className="text-3xl font-semibold tracking-tight text-foreground">{formatCount(total.activeCount)}</p>
+          <Change value={total.delta} />
+        </div>
       </div>
       <div className="flex flex-col gap-3">
-        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-          {DURATIONS.map((months, i) => (
-            <div
-              key={months}
-              style={{
-                width: `${active ? (cards.reduce((sum, card) => sum + durationCount(card, months), 0) / active) * 100 : 0}%`,
-                background: DURATION_COLOR[i],
-              }}
-            />
+        <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+          {total.byDuration.map(({ months, share }, i) => (
+            <div key={months} style={{ width: `${share}%`, background: DURATION_COLOR[i] }} />
           ))}
         </div>
         <ul className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          {DURATIONS.map((months, i) => {
-            const count = cards.reduce((sum, card) => sum + durationCount(card, months), 0)
-            return (
-              <li key={months}>
-                <Link
-                  href={customersHref({ status: 'ACTIVE', duration: months })}
-                  className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                >
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={{ background: DURATION_COLOR[i] }}
-                    aria-hidden="true"
-                  />
-                  {months} ay
-                  <span className="font-medium text-foreground">{formatCount(count)}</span>
-                  {active ? <span className="text-xs">{Math.round((count / active) * 100)}%</span> : null}
-                </Link>
-              </li>
-            )
-          })}
+          {total.byDuration.map(({ months, count, share }, i) => (
+            <li key={months} className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-2.5 rounded-full" style={{ background: DURATION_COLOR[i] }} aria-hidden="true" />
+              {months} ay
+              <span className="font-medium text-foreground">{formatCount(count)}</span>
+              <span className="text-xs">{share.toFixed(0)}%</span>
+            </li>
+          ))}
         </ul>
       </div>
-    </div>
+      <dl className="space-y-1.5 text-sm lg:w-56">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </article>
   )
 }
 
@@ -329,7 +339,7 @@ function PackageCard({ card }: { card: DashboardV2PackageCard }) {
       <div className="flex flex-1 flex-col gap-4 p-5">
         <CardTitle
           icon={Medal}
-          href={customersHref({ status: 'ACTIVE', package: card.packageId })}
+          href={href(ACTIVE_LIST, { packageId: card.packageId })}
         >
           {card.packageName}
         </CardTitle>
@@ -342,15 +352,11 @@ function PackageCard({ card }: { card: DashboardV2PackageCard }) {
         </div>
         <Meter percent={card.sharePct} />
         <ul className="grid grid-cols-4 text-sm">
-          {DURATIONS.map((months) => (
+          {card.byDuration.map(({ months, count, share }) => (
             <li key={months}>
-              <Link
-                href={customersHref({ status: 'ACTIVE', package: card.packageId, duration: months })}
-                className="relative z-10 block hover:text-[var(--metric)]"
-              >
-                <span className="block text-xs text-muted-foreground">{months} ay</span>
-                <span className="font-medium">{formatCount(durationCount(card, months))}</span>
-              </Link>
+              <span className="block text-xs text-muted-foreground">{months} ay</span>
+              <span className="font-medium">{formatCount(count)}</span>
+              {count > 0 ? <span className="ml-1 text-xs text-muted-foreground">{share.toFixed(0)}%</span> : null}
             </li>
           ))}
         </ul>
@@ -523,93 +529,6 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
   )
 }
 
-const PRESETS = [
-  { label: 'Bu gün', range: () => lastDays(1) },
-  { label: 'Dünən', range: () => lastDays(1, 1) },
-  { label: '7 gün', range: () => lastDays(7) },
-  { label: '30 gün', range: () => lastDays(30) },
-]
-
-/** Longest period the backend accepts. */
-const MAX_DAYS = 366
-
-function PeriodPicker({
-  range,
-  onChange,
-}: {
-  range: LocalDateRangeParams
-  onChange: (range: LocalDateRangeParams) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [picked, setPicked] = useState<DateRange>()
-  const isSame = (other: LocalDateRangeParams) =>
-    other.dateFrom === range.dateFrom && other.dateTo === range.dateTo
-
-  return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          setPicked(undefined) // so the first click starts a new range
-        }}
-      >
-        <PopoverTrigger
-          aria-label="Dövrü seç"
-          className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground hover:border-[#00B4CC]"
-        >
-          <CalendarDays size={15} className="text-muted-foreground" aria-hidden="true" />
-          {format(parseISO(range.dateFrom), 'dd.MM.yyyy')} – {format(parseISO(range.dateTo), 'dd.MM.yyyy')}
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-auto rounded-xl p-2">
-          <Calendar
-            mode="range"
-            locale={az}
-            defaultMonth={parseISO(range.dateTo)}
-            selected={picked}
-            onSelect={setPicked}
-            max={MAX_DAYS - 1}
-            disabled={{ after: parseISO(lastDays(1).dateTo) }}
-          />
-          <button
-            type="button"
-            disabled={!picked?.from}
-            onClick={() => {
-              if (!picked?.from) return
-              onChange({
-                dateFrom: format(picked.from, 'yyyy-MM-dd'),
-                dateTo: format(picked.to ?? picked.from, 'yyyy-MM-dd'),
-              })
-              setOpen(false)
-            }}
-            className="w-full rounded-lg bg-[#00B4CC] py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Tətbiq et
-          </button>
-        </PopoverContent>
-      </Popover>
-      <div className="inline-flex rounded-xl border border-border bg-card p-1">
-        {PRESETS.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            aria-pressed={isSame(preset.range())}
-            onClick={() => onChange(preset.range())}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-              isSame(preset.range())
-                ? 'bg-[#00B4CC] text-white'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-    </>
-  )
-}
-
 export function DashboardPage() {
   const [range, setRange] = useState(() => lastDays(30))
   const query = useDashboardV2SummaryQuery(range)
@@ -620,8 +539,8 @@ export function DashboardPage() {
   const dateTo = data?.dateTo
   const failed = new Set(data?.blockErrors)
   const incomeFailed = !finance || failed.has('income')
+  const refunds = failed.has('refunds') ? null : finance?.refunds
   const obligationFailed = !finance || failed.has('obligations')
-  const netFailed = incomeFailed || obligationFailed
   const customersFailed = !customers || failed.has('customers')
 
   return (
@@ -632,7 +551,7 @@ export function DashboardPage() {
           <p className="mt-0.5 text-sm text-muted-foreground">FitNest idarəetmə paneli</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker range={range} onChange={setRange} />
+          <DateFilter range={range} onChange={setRange} />
           <button
             type="button"
             onClick={() => query.refetch()}
@@ -644,13 +563,6 @@ export function DashboardPage() {
               aria-hidden="true"
             />
             Yenilə
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <Download size={14} />
-            İxrac
           </button>
         </div>
       </div>
@@ -674,10 +586,41 @@ export function DashboardPage() {
                 title="Ümumi gəlir"
                 icon={Wallet}
                 color={COLOR.cyan}
-                info="Uğurlu bank və taksit ödənişləri. FitCoin ilə tam ödənişlər daxil deyil."
+                href={href('/dashboard/payments', { ...range })}
+                info="Uğurlu bank ödənişləri çıxılsın bankın təsdiqlədiyi geri qaytarmalar. FitCoin ilə tam ödənişlər və bankdan hələ köçürülməmiş taksitlər daxil deyil."
                 value={incomeFailed ? null : formatManat(finance.totalIncome)}
                 change={<Change value={finance?.incomeDeltaPct} suffix="%" />}
+                note={[
+                  refunds && refunds.count > 0
+                    ? `o cümlədən −${formatManat(refunds.amount)} geri qaytarma (${formatCount(refunds.count)})`
+                    : null,
+                  finance && finance.pendingBnplAmount > 0
+                    ? `taksit, köçürmə gözlənilir: ${formatManat(finance.pendingBnplAmount)}`
+                    : null,
+                ]}
                 values={finance?.incomeSparkline}
+                kind="bars"
+                dateTo={dateTo}
+                formatValue={formatManat}
+              />
+              <MetricCard
+                title="Geri qaytarmalar"
+                icon={Undo2}
+                color={COLOR.wine}
+                href={href('/dashboard/refunds', { ...range })}
+                info="Bankın seçilmiş dövrdə təsdiqlədiyi geri qaytarmalar. Faiz ödənilən məbləğdəki payıdır."
+                value={refunds ? formatManat(refunds.amount) : null}
+                change={<Change value={refunds?.deltaCount} invert />}
+                note={[
+                  refunds
+                    ? `${formatCount(refunds.count)} geri qaytarma${refunds.refundRatePct == null ? '' : `, ${refunds.refundRatePct.toFixed(1)}%`}`
+                    : null,
+                  refunds && refunds.pending.count > 0
+                    ? `gözləyir: ${formatCount(refunds.pending.count)}, ${formatManat(refunds.pending.amount)}`
+                    : null,
+                ]}
+                values={refunds?.sparkline}
+                kind="bars"
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -685,26 +628,28 @@ export function DashboardPage() {
                 title="Zallara öhdəlik"
                 icon={Building2}
                 color={COLOR.orange}
-                info="Uğurlu QR girişlərə görə zallara hesablanmış məbləğ."
+                href="/hesabatlar/zallar-uzre-odenis"
+                info="Müştərilərin uğurlu QR girişlərinə görə zallara hesablanmış məbləğ."
                 value={obligationFailed ? null : formatManat(finance.totalObligation)}
                 change={<Change value={finance?.obligationDeltaPct} suffix="%" invert />}
+                note={[
+                  finance && finance.obligationFromRefundedCustomers > 0
+                    ? `${formatManat(finance.obligationFromRefundedCustomers)} pulu qaytarılan müştərilərdən`
+                    : null,
+                ]}
                 values={finance?.obligationSparkline}
-                dateTo={dateTo}
-                formatValue={formatManat}
-              />
-              <MetricCard
-                title="Xalis qalıq"
-                icon={Banknote}
-                color={COLOR.green}
-                info="Ümumi gəlir çıxılsın zallara öhdəlik. Marja qalığın gəlirdəki payıdır."
-                value={netFailed ? null : formatManat(finance.netBalance)}
-                change={<Change value={finance?.netDeltaPct} suffix="%" />}
-                note={netFailed ? undefined : marginNote(finance)}
-                values={finance?.netSparkline}
+                kind="bars"
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
             </div>
+            {finance ? (
+              <NetRemainder
+                finance={finance}
+                labels={dayLabels(dateTo, finance.incomeSparkline.length)}
+                change={<Change value={finance.netDeltaPct} suffix="%" />}
+              />
+            ) : null}
             {obligationFailed ? null : (
               <ObligationSplit finance={finance} formatCount={formatCount} formatAmount={formatManat} />
             )}
@@ -722,69 +667,47 @@ export function DashboardPage() {
                 values={customers?.totalSparkline}
                 dateTo={dateTo}
               />
+              <NewRegistrationsCard />
               <MetricCard
-                title="Yeni qeydiyyatlar"
-                icon={UserPlus}
-                color={COLOR.violet}
-                value={
-                  !customers || failed.has('registrations') ? null : formatCount(customers.newRegistrations)
-                }
-                change={<Change value={customers?.newDeltaPct} suffix="%" />}
-                values={customers?.newSparkline}
-                dateTo={dateTo}
-              />
-              <MetricCard
-                title="Aktiv istifadəçi"
+                title="Aktiv abunəlik sayı"
                 icon={BadgeCheck}
-                color={COLOR.green}
-                info="Aktiv və ya dondurulmuş abunəliyi olan müştərilər."
-                value={customersFailed ? null : formatCount(customers.activeCustomers)}
-                change={<Change value={customers?.activeDeltaPct} suffix="%" />}
-                percent={
-                  customersFailed || !customers.totalCustomers
-                    ? 0
-                    : (customers.activeCustomers / customers.totalCustomers) * 100
-                }
+                color={COLOR.teal}
+                href={ACTIVE_LIST}
+                info="Bu gün müddəti davam edən abunəliklər. Dondurulmuş olanlar daxil deyil."
+                value={customersFailed ? null : formatCount(customers.activeSubscriptions)}
+                change={<Change value={customers?.activeDelta} />}
+                values={customers?.activeSparkline}
+                dateTo={dateTo}
               />
               <MetricCard
                 title="Konversiya"
                 icon={Percent}
                 color={COLOR.cyan}
-                info="Aktiv istifadəçilərin bütün müştərilərdəki payı. Dəyişiklik faiz bəndi ilə göstərilir."
-                value={customersFailed ? null : `${customers.conversionPct.toFixed(1)}%`}
+                info="Seçilmiş dövrdə qeydiyyatdan keçənlərdən həmin dövrdə ödəniş edənlərin payı. Dəyişiklik faiz bəndi ilə göstərilir."
+                value={customers?.conversionPct == null ? null : `${customers.conversionPct.toFixed(1)}%`}
                 change={<Change value={customers?.conversionDeltaPp} suffix=" f.b." />}
-                percent={customersFailed ? 0 : customers.conversionPct}
+                percent={customers?.conversionPct ?? 0}
               />
             </div>
           </Section>
 
           <Section title="Abunəliklər">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 sm:max-xl:[&>:first-child]:col-span-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
-                title="Yeni abunəliklər"
+                title="Son 7 gündə abunə"
                 icon={Ticket}
                 color={COLOR.violet}
-                value={subscriptions ? formatCount(subscriptions.startedInPeriod) : null}
-                change={<Change value={subscriptions?.startedDeltaPct} suffix="%" />}
-                note={`son 7 gündə ${formatCount(subscriptions?.last7DaysCount)}`}
+                value={subscriptions ? formatCount(subscriptions.last7DaysCount) : null}
+                note={[`seçilmiş dövrdə ${formatCount(subscriptions?.startedInPeriod)}`]}
                 values={subscriptions?.startedSparkline}
-                dateTo={dateTo}
-              />
-              <MetricCard
-                title="Aktiv"
-                icon={CircleCheckBig}
-                color={COLOR.green}
-                href={customersHref({ status: 'ACTIVE' })}
-                value={subscriptions ? formatCount(subscriptions.activeCount) : null}
-                change={<Change value={subscriptions?.activeDelta} />}
-                values={subscriptions?.activeSparkline}
+                kind="bars"
                 dateTo={dateTo}
               />
               <MetricCard
                 title="Dondurulmuş"
                 icon={Snowflake}
                 color={COLOR.blue}
-                href={customersHref({ status: 'FROZEN' })}
+                href={href('/customers', { status: 'FROZEN' })}
                 value={subscriptions ? formatCount(subscriptions.frozenCount) : null}
                 change={<Change value={subscriptions?.frozenDelta} invert />}
                 values={subscriptions?.frozenSparkline}
@@ -793,12 +716,13 @@ export function DashboardPage() {
               <MetricCard
                 title="Bitmiş"
                 icon={Hourglass}
-                color={COLOR.rose}
-                href={customersHref({ status: 'FINISHED' })}
+                color={COLOR.wine}
+                href={href('/customers', { status: 'FINISHED' })}
                 info="Seçilmiş dövrdə müddəti bitən abunəliklər."
                 value={subscriptions ? formatCount(subscriptions.endedInPeriod) : null}
                 change={<Change value={subscriptions?.endedDelta} invert />}
                 values={subscriptions?.endedSparkline}
+                kind="bars"
                 dateTo={dateTo}
               />
               <MetricCard
@@ -809,6 +733,7 @@ export function DashboardPage() {
                 value={subscriptions ? formatCount(subscriptions.renewedInPeriod) : null}
                 change={<Change value={subscriptions?.renewedDelta} />}
                 values={subscriptions?.renewedSparkline}
+                kind="bars"
                 dateTo={dateTo}
               />
             </div>
@@ -817,7 +742,7 @@ export function DashboardPage() {
           <Section title="Aktiv abunəliklər, paketlər üzrə">
             {packageCards.length > 0 ? (
               <>
-                <DurationSplit cards={packageCards} />
+                {data.packagesTotal ? <AllPackagesCard total={data.packagesTotal} /> : null}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {packageCards.map((card) => (
                     <PackageCard key={card.packageId} card={card} />
@@ -839,6 +764,7 @@ export function DashboardPage() {
                 value={qr ? formatCount(qr.totalScans) : null}
                 change={<Change value={qr?.totalDeltaPct} suffix="%" />}
                 values={qr?.sparkline}
+                kind="bars"
                 dateTo={dateTo}
               />
               <AppQrCard title="Light Mode skan" icon={Sun} color={COLOR.orange} scans={qr?.light} dateTo={dateTo} />
@@ -865,11 +791,12 @@ function AppQrCard({
   return (
     <MetricCard
       {...card}
-      info="Tətbiqi yükləmə QR kodunun bütün dövr üzrə skanları. Qrafik seçilmiş dövrün günlərini göstərir."
-      value={scans ? formatCount(scans.total) : null}
+      info="Tətbiqi yükləmə QR kodunun skanları. Zala girişlər bura daxil deyil."
+      value={scans ? formatCount(scans.inPeriod) : null}
       change={<Change value={scans?.deltaPct} suffix="%" />}
-      note={`seçilmiş dövrdə ${formatCount(scans?.inPeriod)}`}
+      note={[`indiyədək cəmi ${formatCount(scans?.total)}`]}
       values={scans?.sparkline}
+      kind="bars"
     />
   )
 }

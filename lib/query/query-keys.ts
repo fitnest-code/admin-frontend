@@ -58,5 +58,8 @@ export const queryKeys = {
     customerGrowth: (period: string) => ['dashboard', 'customer-growth', period] as const,
     v2Summary: (dateFrom: string, dateTo: string) =>
       ['dashboard', 'v2-summary', dateFrom, dateTo] as const,
+    newRegistrations: (dateFrom: string, dateTo: string) =>
+      ['dashboard', 'new-registrations', dateFrom, dateTo] as const,
+    list: (name: string, params: object) => ['dashboard', 'list', name, params] as const,
   },
 } as const

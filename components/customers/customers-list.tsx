@@ -11,6 +11,7 @@ import {
   getCustomers,
   type CustomerListItem,
 } from '@/modules/customers'
+import { formatDay } from '@/components/dashboard/format'
 import { PAGE_SIZE } from './list/customer-list-constants'
 import { CustomerFilters, CustomerStats } from './list/customer-list-controls'
 import { CustomerBulkActions, EmailModal, PushModal, SmsModal, BlockModal, BulkSendCoinModal } from './list/customer-message-modals'
@@ -42,6 +43,10 @@ export function CustomersList() {
   const [subStatus, setSubStatus] = useState<Exclude<CustomerSubscriptionType, 'ALL'> | null>(
     parseSubscriptionStatus(params.get('status')),
   )
+  const registrationFrom = params.get('registrationFrom')
+  const registrationTo = params.get('registrationTo')
+  const registered =
+    registrationFrom && registrationTo ? { registrationFrom, registrationTo } : undefined
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [page, setPage] = useState(1)
@@ -66,6 +71,7 @@ export function CustomersList() {
     packageId: pkg ?? undefined,
     packageDuration: duration ?? undefined,
     subscriptionStatus: subStatus ?? undefined,
+    ...registered,
     sort: sortBy ?? undefined,
     roles: ['ROLE_USER'],
   })
@@ -77,7 +83,7 @@ export function CustomersList() {
 
   useEffect(() => {
     setSelected(new Map())
-  }, [search, pkg, duration, subStatus])
+  }, [search, pkg, duration, subStatus, registrationFrom, registrationTo])
 
   async function toggleAll() {
     const allOnPage = customers.length > 0 && customers.every((customer) => selected.has(customer.id))
@@ -97,6 +103,7 @@ export function CustomersList() {
         packageId: pkg ?? undefined,
         packageDuration: duration ?? undefined,
         subscriptionStatus: subStatus ?? undefined,
+        ...registered,
         sort: sortBy ?? undefined,
         roles: ['ROLE_USER'],
       })
@@ -230,6 +237,24 @@ export function CustomersList() {
         sortBy={sortBy}
         onSortChange={handleSortChange}
       />
+
+      {registered ? (
+        <div className="flex items-center gap-3 text-sm">
+          <span className="text-foreground">
+            Qeydiyyat: {formatDay(registered.registrationFrom)} – {formatDay(registered.registrationTo)}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setPage(1)
+              router.replace('/customers')
+            }}
+            className="font-medium text-[#007f91] hover:underline"
+          >
+            Filtri sil
+          </button>
+        </div>
+      ) : null}
 
       <CustomerBulkActions 
         selectedCount={selected.size} 
