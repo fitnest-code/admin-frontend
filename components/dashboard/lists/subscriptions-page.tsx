@@ -29,7 +29,7 @@ export function SubscriptionsPage() {
         { id: 'registeredAt', label: 'Qeydiyyat tarixi', defaultWidth: 160, render: (row) => formatDay(row.registeredAt), ...state.sortBy('registeredAt') },
         { id: 'package', label: 'Paket', defaultWidth: 90, render: (row) => row.packageName ?? '—' },
         { id: 'duration', label: 'Müddət', defaultWidth: 95, render: (row) => (row.durationMonths ? `${row.durationMonths} ay` : '—') },
-        { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 135, render: (row) => row.paymentMethod ?? '—' },
+        { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 135, render: (row) => row.paymentMethod ?? <span className="text-muted-foreground">Ödəniş tapılmadı</span> },
         { id: 'purchasedAt', label: 'Alış tarixi', defaultWidth: 130, render: (row) => formatDay(row.purchasedAt), ...state.sortBy('purchasedAt') },
         { id: 'endAt', label: 'Bitmə tarixi', defaultWidth: 120, render: (row) => formatDay(row.endAt) },
         { id: 'entries', label: 'Giriş sayı', defaultWidth: 110, render: (row) => formatCount(row.entryCount) },
