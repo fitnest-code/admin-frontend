@@ -95,7 +95,7 @@ export async function getCustomerById(id: string): Promise<CustomerProfile> {
     subscriptionStatus: null,
     registeredAt: data.registrationDate,
     birthDate: data.birthDate,
-    platform: data.platform === 'N/A' ? null : data.platform,
+    platform: data.platform === 'N/A' || data.platform === 'UNKNOWN' ? null : data.platform,
     goal: data.goalTitle,
     height: data.height,
     weight: data.weight,

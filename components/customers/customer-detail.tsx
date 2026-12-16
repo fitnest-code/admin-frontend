@@ -235,7 +235,7 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
 
           <div className="flex flex-col gap-0.5 text-left">
             <span className="text-[10px] font-medium uppercase text-muted-foreground">{t.details.platform}</span>
-            <strong className="text-sm font-medium text-foreground">{formatValue(customer.platform, t.details.noData) || 'iOS'}</strong>
+            <strong className="text-sm font-medium text-foreground">{formatValue(customer.platform, t.details.noData)}</strong>
           </div>
         </div>
       </div>

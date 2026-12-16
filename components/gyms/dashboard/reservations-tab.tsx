@@ -321,11 +321,11 @@ const ReservationsTab = () => {
                             </div>
                             <div className={styles.userIdParent}>
                                 <div className={styles.mkanAxtar}>Qeydiyyat tarixi:</div>
-                                <b className={styles.mkanAxtar}>{detailData.regDate || '31.03.2026'}</b>
+                                <b className={styles.mkanAxtar}>{detailData.regDate || '—'}</b>
                             </div>
                             <div className={styles.userIdParent}>
                                 <div className={styles.mkanAxtar}>Platforma:</div>
-                                <b className={styles.mkanAxtar}>{detailData.platform === 'N/A' || !detailData.platform ? 'İOS' : detailData.platform}</b>
+                                <b className={styles.mkanAxtar}>{!detailData.platform || ['N/A', 'UNKNOWN'].includes(detailData.platform) ? '—' : detailData.platform}</b>
                             </div>
                         </div>
                     </div>
