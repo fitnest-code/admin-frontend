@@ -63,6 +63,9 @@ export interface GetCustomersParams {
   packageId?: number
   packageDuration?: number
   subscriptionStatus?: CustomerSubscriptionType
+  /** Baku days, both included */
+  registrationFrom?: string
+  registrationTo?: string
   sort?: string
   roles?: string[]
 }
