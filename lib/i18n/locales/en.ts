@@ -1028,6 +1028,7 @@ const en: TranslationKeys = {
     assignedAdmin: "Assigned admin",
     declineReason: "Decline reason",
     cancelReason: "Cancellation reason",
+    customerCancelReason: "Customer's reason for cancelling",
     cancelReasonRequired: "Enter a reason to cancel.",
     declinedFinal: "A declined application cannot be reopened. The customer has to apply again.",
     reopenActiveSubscription: "This account has an active subscription. Enter a reason to edit the application.",

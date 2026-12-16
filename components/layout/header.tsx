@@ -53,7 +53,7 @@ export function Header() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await apiGet<any>('/notifications', { params: { page: 0, size: 20 } })
+      const res = await apiGet<any>('/api/v2/notifications', { params: { page: 0, size: 20 } })
       setNotifications(res?.items || [])
     } catch (err) {
       console.error("Failed to fetch notifications:", err)
@@ -219,7 +219,13 @@ export function Header() {
                   notifications.map((n) => (
                     <div
                       key={n.id}
-                      onClick={() => handleMarkAsRead(n.id, n.isRead)}
+                      onClick={() => {
+                        void handleMarkAsRead(n.id, n.isRead)
+                        if (n.targetType === 'BOL_ODE') {
+                          setNotificationsOpen(false)
+                          router.push(`/odenisler/birbank-bol-ode/${n.targetId}`)
+                        }
+                      }}
                       className={cn(
                         "p-4 flex flex-col gap-1.5 transition-colors cursor-pointer text-left",
                         !n.isRead ? "bg-[#00B4CC10] hover:bg-[#00B4CC15]" : "hover:bg-slate-50"

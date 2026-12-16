@@ -25,6 +25,9 @@ const STATUS_STYLES: Record<BolOdeStatus, string> = {
   CANCELLED: 'bg-[#EEF0F2] text-[#5F646D]',
 }
 
+/** USER_CANCEL: rows written before the customer had to give a reason. */
+const CUSTOMER_CANCEL = ['CUSTOMER_CANCEL', 'USER_CANCEL']
+
 const CARD = 'rounded-2xl border border-[#E6E8EC] bg-white p-7'
 const CARD_TITLE = 'mb-4 text-lg font-bold text-[#19244A]'
 const FIELD_LABEL = 'mb-2 block font-semibold text-[#8A8F98]'
@@ -119,11 +122,20 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
   // Any saved status past NEW locks the form; "Redaktə et" (reopen) unlocks it until the next save.
   const lastAction = (historyQuery.data ?? []).findLast((e) =>
-    ['REOPENED', 'AUTO_REVIEW_ON_REOPEN', 'STATUS_CHANGED', 'ADMIN_CANCEL', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
+    [
+      'REOPENED',
+      'AUTO_REVIEW_ON_REOPEN',
+      'STATUS_CHANGED',
+      'ADMIN_CANCEL',
+      'ADMIN_UPDATE',
+      ...CUSTOMER_CANCEL,
+    ].includes(e.actionType ?? ''),
   )?.actionType
   const locked =
     detail.status !== 'NEW' && lastAction !== 'REOPENED' && lastAction !== 'AUTO_REVIEW_ON_REOPEN'
   const cancelling = status === 'CANCELLED'
+  const cancelledByCustomer =
+    detail.status === 'CANCELLED' && CUSTOMER_CANCEL.includes(lastAction ?? '')
   // Same rule as the server: once approved, a reopened application can only return to APPROVED.
   const lastDecision = (historyQuery.data ?? []).findLast(
     (e) =>
@@ -340,7 +352,9 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           {declineEnabled ? (
             <>
               <label className="block text-sm">
-                <span className={FIELD_LABEL}>{cancelling ? t.cancelReason : t.declineReason}</span>
+                <span className={FIELD_LABEL}>
+                  {cancelledByCustomer ? t.customerCancelReason : cancelling ? t.cancelReason : t.declineReason}
+                </span>
                 <textarea
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
@@ -350,16 +364,18 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={declineVisible}
-                  disabled={locked}
-                  onChange={(e) => setDeclineVisible(e.target.checked)}
-                  className="accent-[#3F939B]"
-                />
-                {t.declineVisible}
-              </label>
+              {cancelledByCustomer ? null : (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={declineVisible}
+                    disabled={locked}
+                    onChange={(e) => setDeclineVisible(e.target.checked)}
+                    className="accent-[#3F939B]"
+                  />
+                  {t.declineVisible}
+                </label>
+              )}
             </>
           ) : null}
 

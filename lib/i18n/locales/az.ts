@@ -1045,6 +1045,7 @@ const az = {
     assignedAdmin: "Məsul admin",
     declineReason: "Rədd səbəbi",
     cancelReason: "Ləğvetmə səbəbi",
+    customerCancelReason: "Müştərinin ləğv səbəbi",
     cancelReasonRequired: "Ləğv etmək üçün səbəb daxil edin.",
     declinedFinal: "Rədd edilmiş müraciət yenidən açıla bilməz. Müştəri yeni müraciət göndərməlidir.",
     reopenActiveSubscription: "Bu hesab üzrə aktiv abunəlik mövcuddur. Müraciəti redaktə etmək üçün səbəbi qeyd edin.",

@@ -1028,6 +1028,7 @@ const ru: TranslationKeys = {
     assignedAdmin: "Ответственный админ",
     declineReason: "Причина отказа",
     cancelReason: "Причина отмены",
+    customerCancelReason: "Причина отмены от клиента",
     cancelReasonRequired: "Укажите причину отмены.",
     declinedFinal: "Отклонённую заявку нельзя открыть заново. Клиент должен подать новую.",
     reopenActiveSubscription: "У этого аккаунта есть активная подписка. Укажите причину, чтобы изменить заявку.",
