@@ -198,31 +198,33 @@ export function Sidebar({ className }: SidebarProps) {
 
                     {/* Sub-menu rendering */}
                     {hasChildren && isExpanded && !collapsed && (
-                      <ul className="w-full flex flex-col gap-2 mt-2 pl-4 transition-all duration-300">
+                      <ul className="mt-2 flex w-full flex-col gap-2 pl-4 pr-1 transition-all duration-300">
                         {item.children!.map((child) => {
                           const isChildActive = pathname === child.href
+                          const childLabel = t.nav[child.labelKey]
 
                           return (
-                            <li key={child.key} className="w-full flex justify-center">
+                            <li key={child.key} className="w-full min-w-0">
                               <Link
                                 href={child.href}
                                 onClick={(e) => handleLinkClick(e, child.href)}
+                                title={childLabel}
                                 className={cn(
-                                  'group flex items-center rounded-lg transition-all duration-300 w-[144px] h-[36px] px-3 gap-3.5',
+                                  'group flex h-[36px] w-full min-w-0 items-center gap-3.5 rounded-lg px-3 transition-all duration-300',
                                   isChildActive
                                     ? 'bg-[#00b4cc]/10 text-[#00b4cc]'
                                     : 'text-black hover:bg-slate-50',
                                 )}
                               >
                                 {/* Active/Inactive bullet dot indicator */}
-                                <span 
+                                <span
                                   className={cn(
-                                    "w-1.5 h-1.5 rounded-full shrink-0 transition-colors",
-                                    isChildActive ? "bg-[#00b4cc]" : "bg-[#cecfd2] group-hover:bg-gray-500"
-                                  )} 
+                                    'h-1.5 w-1.5 shrink-0 rounded-full transition-colors',
+                                    isChildActive ? 'bg-[#00b4cc]' : 'bg-[#cecfd2] group-hover:bg-gray-500',
+                                  )}
                                 />
-                                <span className="text-[13px] leading-[20px] font-medium whitespace-nowrap overflow-hidden">
-                                  {t.nav[child.labelKey]}
+                                <span className="min-w-0 truncate text-[13px] font-medium leading-[20px]">
+                                  {childLabel}
                                 </span>
                               </Link>
                             </li>
