@@ -120,11 +120,7 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
     if (!file) return;
     try {
       // Cover: keep a bit more detail; still JPEG-compress for ingress limits.
-      const prepared = await prepareUploadImage(file, {
-        maxWidth: 1600,
-        maxHeight: 1200,
-        quality: 0.75,
-      });
+      const prepared = await prepareUploadImage(file);
       setCovers((prev) => ({ ...prev, [activeCategoryId]: prepared }));
       setCoverPreviews((prev) => {
         const old = prev[activeCategoryId];
@@ -142,11 +138,7 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
     e.target.value = "";
     if (!file) return;
     try {
-      const prepared = await prepareUploadImage(file, {
-        maxWidth: 1280,
-        maxHeight: 960,
-        quality: 0.7,
-      });
+      const prepared = await prepareUploadImage(file);
       setRoomPhotos((prev) => {
         const catRooms = [...(prev[activeCategoryId] || [])];
         const oldUrl = catRooms[index]?.previewUrl;

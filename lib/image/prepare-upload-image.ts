@@ -48,7 +48,7 @@ async function convertHeicToJpeg(file: File): Promise<File> {
   try {
     // Optional dep — dynamic import so builds without it still work; we add it to package.json.
     const heic2any = (await import('heic2any')).default
-    const result = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.82 })
+    const result = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.95 })
     const blob = Array.isArray(result) ? result[0] : result
     const name = file.name.replace(/\.[^/.]+$/, '.jpg')
     return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() })
@@ -68,12 +68,16 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+/** Large enough for a full-width photo on the website, small enough for the apps, which load the original. */
+const MAX_SIDE = 1920
+const JPEG_QUALITY = 0.85
+
 /** Resize + JPEG compress. Falls back to original if canvas fails. */
 export async function compressImage(
   file: File,
-  maxWidth = 1600,
-  maxHeight = 1200,
-  quality = 0.72,
+  maxWidth = MAX_SIDE,
+  maxHeight = MAX_SIDE,
+  quality = JPEG_QUALITY,
 ): Promise<File> {
   const objectUrl = URL.createObjectURL(file)
   try {
@@ -111,23 +115,12 @@ export async function compressImage(
   }
 }
 
-export type PrepareImageOptions = {
-  maxWidth?: number
-  maxHeight?: number
-  quality?: number
-  maxSourceBytes?: number
-}
-
 /**
  * Validate type/size → optional HEIC convert → compress for upload.
  */
-export async function prepareUploadImage(
-  file: File,
-  options: PrepareImageOptions = {},
-): Promise<File> {
-  const maxSource = options.maxSourceBytes ?? MAX_SOURCE_BYTES
-  if (file.size > maxSource) {
-    throw new ImagePrepareError(`Şəkil ölçüsü max ${Math.round(maxSource / (1024 * 1024))}MB ola bilər`)
+export async function prepareUploadImage(file: File): Promise<File> {
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new ImagePrepareError(`Şəkil ölçüsü max ${Math.round(MAX_SOURCE_BYTES / (1024 * 1024))}MB ola bilər`)
   }
 
   let working = file
@@ -137,12 +130,7 @@ export async function prepareUploadImage(
     throw new ImagePrepareError('Yalnız JPG, PNG, WEBP və ya HEIC şəkilləri qəbul olunur')
   }
 
-  return compressImage(
-    working,
-    options.maxWidth ?? 1600,
-    options.maxHeight ?? 1200,
-    options.quality ?? 0.72,
-  )
+  return compressImage(working)
 }
 
 export function totalFileBytes(files: Array<File | null | undefined>): number {

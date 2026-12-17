@@ -138,10 +138,10 @@ export function ImageCropper({
     if (!imageRef.current) return;
     const img = imageRef.current;
 
-    // Create high-res canvas (500x500 for crisp results)
+    // Twice the largest size it is shown at, so it stays sharp on phones.
     const canvas = document.createElement("canvas");
-    canvas.width = 500;
-    canvas.height = 500 / aspectRatio;
+    canvas.width = 1000;
+    canvas.height = 1000 / aspectRatio;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -152,20 +152,21 @@ export function ImageCropper({
     const dx = (canvas.width - dw) / 2 + position.x * scaleFactor;
     const dy = (canvas.height - dh) / 2 + position.y * scaleFactor;
 
-    // Clear and draw image
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // JPEG has no transparency, without this it would turn black.
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, dx, dy, dw, dh);
 
     // Convert canvas to blob/file
     canvas.toBlob(
       (blob) => {
         if (blob) {
-          const file = new File([blob], "trainer-cropped.png", { type: "image/png" });
+          const file = new File([blob], "trainer-cropped.jpg", { type: "image/jpeg" });
           onCrop(file);
         }
       },
-      "image/png",
-      0.95
+      "image/jpeg",
+      0.85
     );
   };
 
