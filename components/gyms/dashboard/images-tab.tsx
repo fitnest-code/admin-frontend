@@ -11,6 +11,7 @@ import {
   useUpdateGymRoomName,
 } from "@/lib/query/gym-query";
 import { toast } from "sonner";
+import { ImagePrepareError, prepareUploadImage } from "@/lib/image/prepare-upload-image";
 import { useGymStore } from "@/lib/store/gym-store";
 import styles from "./info-tab.module.css";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -134,8 +135,23 @@ export function ImagesTab() {
     if (isEditing) coverInputRef.current?.click();
   };
   
-  const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  /** The chosen photo, checked and made smaller; null when there is none or it cannot be used. */
+  const pickImage = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file) return null;
+    try {
+      return await prepareUploadImage(file);
+    } catch (err) {
+      toast.error(err instanceof ImagePrepareError ? err.message : lt.error);
+      return null;
+    } finally {
+      // The same file can be chosen again.
+      input.value = "";
+    }
+  };
+
+  const handleCoverFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = await pickImage(e.target);
     if (file && gymId) {
       updateGymCover({ id: Number(gymId), file }, {
         onSuccess: () => toast.success(lt.coverUpdated),
@@ -201,10 +217,14 @@ export function ImagesTab() {
     editRoomInputRef.current?.click();
   };
 
-  const handleEditRoomFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && editingRoom && gymId) {
-      setActionRoomId(editingRoom.id);
+  const handleEditRoomFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!editingRoom || !gymId) return;
+    setActionRoomId(editingRoom.id);
+    // Before the old photo is deleted, so a bad file does not cost it.
+    const file = await pickImage(e.target);
+    if (!file) {
+      setActionRoomId(null);
+    } else {
       deleteGymRoom({ id: Number(gymId), roomId: editingRoom.id }, {
         onSuccess: () => {
           addRoomImages({ id: Number(gymId), roomNames: [editingRoom.name], files: [file] }, {
@@ -233,11 +253,14 @@ export function ImagesTab() {
     roomInputRefs.current[index]?.click();
   };
 
-  const handleEmptySlotFileChange = (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
-    const file = e.target.files?.[0];
+  const handleEmptySlotFileChange = async (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
     const name = emptyRoomNames[index]?.trim();
-    if (file && name && gymId) {
-      setUploadingSlotIndex(index);
+    if (!name || !gymId) return;
+    setUploadingSlotIndex(index);
+    const file = await pickImage(e.target);
+    if (!file) {
+      setUploadingSlotIndex(null);
+    } else {
       addRoomImages({ id: Number(gymId), roomNames: [name], files: [file] }, {
         onSuccess: () => { toast.success(lt.roomAdded); setUploadingSlotIndex(null); setEmptyRoomNames(prev => ({ ...prev, [index]: "" })); },
         onError: () => { toast.error(lt.error); setUploadingSlotIndex(null); },
