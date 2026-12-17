@@ -290,6 +290,8 @@ const az = {
     categoryCreated: "Kateqoriya uğurla yaradıldı!",
     categoryUpdated: "Kateqoriya uğurla yeniləndi!",
     categoryDeleted: "Kateqoriya uğurla silindi!",
+    image: "Şəkil",
+    imageInvalid: "Yalnız PNG, JPEG, WebP və ya AVIF, maksimum 5 MB.",
     deleteConfirmTitle: "FAQ Silinməsi",
     deleteCategoryConfirmTitle: "Kateqoriya Silinməsi",
     deleteConfirmMsg: "Bu FAQ-ni silmək istədiyinizdən əminsiniz?",

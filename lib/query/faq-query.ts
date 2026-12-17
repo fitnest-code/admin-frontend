@@ -4,6 +4,7 @@ import { apiRequest } from "../api/client";
 export interface FAQCategory {
   id: number;
   name: string;
+  imageUrl?: string | null;
 }
 
 export interface FAQ {
@@ -112,6 +113,17 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
     },
   });
 
+  const updateCategoryImage = useMutation({
+    mutationFn: async ({ id, image }: { id: number; image: File }) => {
+      const body = new FormData();
+      body.append("image", image);
+      return apiRequest<FAQCategory>(`/admin/faq-categories/${id}/image`, { method: "PUT", body });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["faq-categories"] });
+    },
+  });
+
   // 8. Delete Category
   const deleteCategory = useMutation({
     mutationFn: async (id: number) => {
@@ -138,6 +150,7 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
     deleteFaq: deleteFaq.mutateAsync,
     createCategory: createCategory.mutateAsync,
     updateCategory: updateCategory.mutateAsync,
+    updateCategoryImage: updateCategoryImage.mutateAsync,
     deleteCategory: deleteCategory.mutateAsync,
   };
 };

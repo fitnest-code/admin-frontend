@@ -281,6 +281,8 @@ const en: TranslationKeys = {
     categoryCreated: "Category created successfully!",
     categoryUpdated: "Category updated successfully!",
     categoryDeleted: "Category deleted successfully!",
+    image: "Picture",
+    imageInvalid: "Only PNG, JPEG, WebP or AVIF up to 5 MB.",
     deleteConfirmTitle: "FAQ Deletion",
     deleteCategoryConfirmTitle: "Category Deletion",
     deleteConfirmMsg: "Are you sure you want to delete this FAQ?",

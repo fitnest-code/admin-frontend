@@ -281,6 +281,8 @@ const ru: TranslationKeys = {
     categoryCreated: "Категория успешно создана!",
     categoryUpdated: "Категория успешно обновлена!",
     categoryDeleted: "Категория успешно удалена!",
+    image: "Изображение",
+    imageInvalid: "Только PNG, JPEG, WebP или AVIF до 5 МБ.",
     deleteConfirmTitle: "Удаление FAQ",
     deleteCategoryConfirmTitle: "Удаление категории",
     deleteConfirmMsg: "Вы уверены, что хотите удалить этот FAQ?",
