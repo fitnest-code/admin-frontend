@@ -6,7 +6,8 @@ import { AddTrainerModal } from "../modals/add-trainer-modal";
 import { EditTrainerModal } from "../modals/edit-trainer-modal";
 import { useState, useMemo, useEffect } from "react";
 import { useGymStore } from "@/lib/store/gym-store";
-import { useGymTrainers, useDeleteTrainer } from "@/lib/query/gym-query";
+import { useGymTrainers, useDeleteTrainer, useCategories } from "@/lib/query/gym-query";
+import { useLessonTypes } from "@/lib/query/use-lesson-types";
 import { toast } from "sonner";
 import { ConfirmDeleteModal } from "../modals/confirm-delete-modal";
 import { SuccessAnimationModal } from "@/components/ui/success-animation-modal";
@@ -17,14 +18,16 @@ import { ITrainer } from "@/lib/types/gym";
 
 const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   AZ: {
+    category: "Kateqoriya",
+    lessonType: "Dərs növü",
     searchEmpty: "Axtarışa uyğun məşqçi yoxdur",
-    searchEmptyHint: "Ad, telefon, email, peşə və ya ID ilə yoxlayın",
+    searchEmptyHint: "Ad, kateqoriya, dərs növü, telefon və ya ID ilə yoxlayın",
     edit: "Düzəliş et",
     selected: "seçildi",
     deleteSelected: "Sil",
     deleted: "məşqçi silindi",
     errorOccurred: "Xəta baş verdi",
-    searchPlaceholder: "Ad, telefon, email, peşə və ya ID",
+    searchPlaceholder: "Ad, kateqoriya, dərs növü, telefon və ya ID",
     addTrainer: "Məşqçi əlavə et",
     loading: "Məşqçilər yüklənir...",
     noTrainers: "Hələ ki, məşqçi yoxdur",
@@ -40,14 +43,16 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     noTrainerFound: "Məşqçi tapılmadı",
   },
   EN: {
+    category: "Category",
+    lessonType: "Lesson type",
     searchEmpty: "No trainer matches the search",
-    searchEmptyHint: "Try a name, phone, email, profession or ID",
+    searchEmptyHint: "Try a name, category, lesson type, phone or ID",
     edit: "Edit",
     selected: "selected",
     deleteSelected: "Delete",
     deleted: "trainers deleted",
     errorOccurred: "An error occurred",
-    searchPlaceholder: "Name, phone, email, profession or ID",
+    searchPlaceholder: "Name, category, lesson type, phone or ID",
     addTrainer: "Add Trainer",
     loading: "Loading trainers...",
     noTrainers: "No trainers yet",
@@ -63,14 +68,16 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     noTrainerFound: "No trainer found",
   },
   RU: {
+    category: "Категория",
+    lessonType: "Тип занятия",
     searchEmpty: "Тренер по запросу не найден",
-    searchEmptyHint: "Попробуйте имя, телефон, email, профессию или ID",
+    searchEmptyHint: "Попробуйте имя, категорию, тип занятия, телефон или ID",
     edit: "Редактировать",
     selected: "выбрано",
     deleteSelected: "Удалить",
     deleted: "тренеров удалено",
     errorOccurred: "Произошла ошибка",
-    searchPlaceholder: "Имя, телефон, email, профессия или ID",
+    searchPlaceholder: "Имя, категория, тип занятия, телефон или ID",
     addTrainer: "Добавить тренера",
     loading: "Загрузка тренеров...",
     noTrainers: "Тренеров пока нет",
@@ -97,6 +104,10 @@ const fold = (v: unknown) =>
     .toLocaleLowerCase("az")
     .replace(/ı/g, "i").replace(/ə/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g");
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+type TrainerRow = ITrainer & { categoryIds?: number[]; lessonTypeIds?: number[] };
+const namesOf = (ids: number[] | undefined, names: Map<number, string>) =>
+  (ids ?? []).map((id) => names.get(Number(id))).filter(Boolean) as string[];
+
 const trainerId = (t: ITrainer) => String(t.trainer_id ?? (t as { id?: unknown }).id ?? "");
 const fullName = (t: ITrainer) => [t.name, t.surname].filter(Boolean).join(" ");
 const initials = (name: string) =>
@@ -123,16 +134,21 @@ export function TrainersTab() {
   const { data: apiData, isLoading } = useGymTrainers(gymId || "", { page: 1, pageSize: FETCH_LIMIT, sort_dir: "DESC" });
   const { mutateAsync: deleteTrainer } = useDeleteTrainer();
 
-  const all: ITrainer[] = useMemo(() => apiData?.items ?? [], [apiData]);
+  const { data: categoriesData } = useCategories();
+  const { lessonTypes } = useLessonTypes();
+  const categoryNames = useMemo(() => new Map((categoriesData?.items ?? []).map((c: { id: number; name: string }) => [Number(c.id), c.name])), [categoriesData]);
+  const lessonNames = useMemo(() => new Map(lessonTypes.map((l) => [Number(l.id), l.name])), [lessonTypes]);
+
+  const all: TrainerRow[] = useMemo(() => apiData?.items ?? [], [apiData]);
   const filtered = useMemo(() => {
     const q = fold(query.trim());
     if (!q) return all;
     const qDigits = digits(q);
     return all.filter((t) => {
-      const text = fold([trainerId(t), fullName(t), t.email, t.profession?.name].join(" "));
+      const text = fold([trainerId(t), fullName(t), t.email, ...namesOf(t.categoryIds, categoryNames), ...namesOf(t.lessonTypeIds, lessonNames)].join(" "));
       return text.includes(q) || (qDigits.length >= 3 && digits(t.phone).includes(qDigits));
     });
-  }, [all, query]);
+  }, [all, query, categoryNames, lessonNames]);
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Selection belongs to one result set.
@@ -158,7 +174,14 @@ export function TrainersTab() {
     }
   };
 
-  const columns: AdminDataTableColumn<ITrainer>[] = useMemo(
+  const tags = (names: string[]) =>
+    names.length ? (
+      <span className="block truncate" title={names.join(", ")}>{names.join(", ")}</span>
+    ) : (
+      <span className="text-[#94a3b8]">—</span>
+    );
+
+  const columns: AdminDataTableColumn<TrainerRow>[] = useMemo(
     () => [
       {
         id: "id",
@@ -188,13 +211,26 @@ export function TrainersTab() {
                   {initials(name)}
                 </span>
               )}
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate" title={name}>{name}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{t.profession?.name || lt.trainer}</span>
-              </span>
+              <span className="truncate" title={name}>{name}</span>
             </span>
           );
         },
+      },
+      {
+        id: "category",
+        label: lt.category,
+        defaultWidth: 160,
+        minWidth: 110,
+        maxWidth: 280,
+        render: (t) => tags(namesOf(t.categoryIds, categoryNames)),
+      },
+      {
+        id: "lessonType",
+        label: lt.lessonType,
+        defaultWidth: 180,
+        minWidth: 110,
+        maxWidth: 320,
+        render: (t) => tags(namesOf(t.lessonTypeIds, lessonNames)),
       },
       {
         id: "phone",
@@ -214,7 +250,7 @@ export function TrainersTab() {
         render: (t) => <span className="block truncate">{t.email || <span className="text-[#94a3b8]">—</span>}</span>,
       },
     ],
-    [lt],
+    [lt, categoryNames, lessonNames],
   );
 
   const ids = rows.map(trainerId);
@@ -243,7 +279,7 @@ export function TrainersTab() {
       </div>
 
       <AdminDataTable
-        storageKey="gym-trainers-v2"
+        storageKey="gym-trainers-v3"
         columns={columns}
         rows={rows}
         getRowId={trainerId}
