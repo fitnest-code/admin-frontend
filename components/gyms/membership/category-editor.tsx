@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import { PRIMARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
 import { SubscriptionBadge } from "@/components/ui/subscription-badge";
 import { cn } from "@/lib/utils";
 import {
@@ -119,7 +120,7 @@ export function CategoryEditor({
         </div>
         <button
           type="button"
-          className={styles.button}
+          className={PRIMARY_BUTTON}
           disabled={disabled}
           onClick={openNew}
         >
@@ -136,7 +137,7 @@ export function CategoryEditor({
             aria-selected={t === tier}
             onClick={() => { setTier(t); setRenaming(null); }}
             className={cn(
-              "cursor-pointer rounded-full transition-[opacity,box-shadow] duration-200",
+              "cursor-pointer rounded-[5px] transition-[opacity,box-shadow] duration-200",
               t === tier ? "opacity-100 ring-2 ring-[#00b4cc]/40 ring-offset-2" : "opacity-45 hover:opacity-80",
             )}
           >
@@ -146,7 +147,10 @@ export function CategoryEditor({
       </div>
       <div className={styles.chips}>
         {categories.map((category, i) => (
-          <div className={styles.chip} key={`${category}-${i}`}>
+          <div
+            key={`${category}-${i}`}
+            className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-[#e6ebf0] bg-[#f8fafc] pl-3 pr-1 text-[13px] text-[#14234b] animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none"
+          >
             {renaming?.index === i ? (
               <input
                 autoFocus
@@ -178,11 +182,12 @@ export function CategoryEditor({
               type="button"
               aria-label={`${c.remove}: ${category}`}
               disabled={disabled}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] transition-colors hover:bg-[#fef2f2] hover:text-[#c62a2f] disabled:cursor-not-allowed disabled:opacity-40"
               onClick={() =>
                 update(categories.filter((_, index) => index !== i))
               }
             >
-              <Trash2 size={12} />
+              <X size={14} />
             </button>
           </div>
         ))}

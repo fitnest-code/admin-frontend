@@ -56,7 +56,10 @@ export function AdminDataTable<T>({
   selectedLabel,
   selectionActions,
   onClearSelection,
+  fixed = false,
 }: {
+  /** Small fixed tables (a few rows, inline inputs): no view menu, column drag or resize. */
+  fixed?: boolean
   storageKey: string
   columns: AdminDataTableColumn<T>[]
   rows: T[]
@@ -150,7 +153,7 @@ export function AdminDataTable<T>({
           </div>
         </div>
       ) : null}
-      <TableViewControls
+      {fixed ? null : <TableViewControls
         columns={labeledForControls}
         visibility={visibility}
         onVisibilityChange={setVisibility}
@@ -163,7 +166,7 @@ export function AdminDataTable<T>({
         visibleLabel={(count) => t.lists.tableVisible.replace('{count}', String(count))}
         moveLeftLabel={(column) => t.lists.tableMoveLeft.replace('{column}', column)}
         moveRightLabel={(column) => t.lists.tableMoveRight.replace('{column}', column)}
-      />
+      />}
       <div ref={scrollRef} className="fn-table-scroll">
         <table className="w-full border-separate border-spacing-0" style={{ tableLayout: 'fixed' }}>
           <colgroup>
@@ -223,10 +226,10 @@ export function AdminDataTable<T>({
                       active && '!text-[#14234b]',
                       draggingColumnId === column.id && 'is-dragging',
                     )}
-                    title={`${column.label}: drag edge to resize, grip to reorder`}
+                    title={fixed ? undefined : `${column.label}: drag edge to resize, grip to reorder`}
                   >
                     <div className="flex min-w-0 items-center gap-1 pr-2">
-                      {column.reorderable !== false ? (
+                      {!fixed && column.reorderable !== false ? (
                         <span
                           draggable
                           aria-label={`Reorder ${column.label}`}
@@ -266,7 +269,7 @@ export function AdminDataTable<T>({
                         <span className="min-w-0 flex-1 truncate">{column.label}</span>
                       )}
                     </div>
-                    {columnResizeHandles({
+                    {fixed ? null : columnResizeHandles({
                       column,
                       columns: visibleDefs,
                       index,

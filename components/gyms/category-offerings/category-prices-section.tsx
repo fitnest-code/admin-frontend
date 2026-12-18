@@ -141,7 +141,7 @@ export function CategoryPricesSection({
         ) : includedPackages.length === 0 ? (
           <p className={styles.muted}>{copy.noIncludedPackages}</p>
         ) : (
-          <AdminDataTable storageKey="gym-category-prices-v1" rows={rows} getRowId={(c) => c.categoryId} columns={columns} />
+          <AdminDataTable fixed storageKey="gym-category-prices-v1" rows={rows} getRowId={(c) => c.categoryId} columns={columns} />
         )}
         {hasSubs && includedPackages.length > 0 ? (
           <StepFooter

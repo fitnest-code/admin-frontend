@@ -39,6 +39,8 @@ import { DisablePrimaryDialog } from "./disable-primary-dialog";
 import styles from "./membership.module.css";
 import { AdminDataTable } from "@/components/ui/admin-data-table";
 import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
+import { TableCheckbox } from "@/components/ui/table-checkbox";
+import { SWITCH_CLASS } from "@/components/ui/status-switch";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 export function MembershipPolicyEditor({
@@ -260,6 +262,7 @@ export function MembershipPolicyEditor({
           </span>
         </div>
         <AdminDataTable
+          fixed
           storageKey="gym-package-prices-v1"
           rows={draft.packages}
           getRowId={(p) => p.tier}
@@ -280,16 +283,14 @@ export function MembershipPolicyEditor({
               maxWidth: 200,
               render: (p) => (
                 <label className={styles.inline}>
-                  <input
-                    className={styles.check}
-                    type="checkbox"
+                  <TableCheckbox
                     aria-label={`${tierName(p.tier)} ${c.included}`}
                     checked={p.included}
                     disabled={save.isPending}
-                    onChange={(e) =>
+                    onChange={() =>
                       patch(p.tier, {
-                        included: e.target.checked,
-                        primaryEnabled: e.target.checked && p.primaryEnabled,
+                        included: !p.included,
+                        primaryEnabled: !p.included && p.primaryEnabled,
                       })
                     }
                   />
@@ -306,6 +307,7 @@ export function MembershipPolicyEditor({
               render: (p) => (
                 <label className={styles.inline}>
                   <Switch
+                    className={SWITCH_CLASS}
                     aria-label={`${tierName(p.tier)} ${c.primary}`}
                     checked={p.primaryEnabled}
                     disabled={!p.included || save.isPending}
