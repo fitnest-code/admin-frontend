@@ -32,7 +32,7 @@ export function StepHeader({ title, hint, action }: { title: string; hint?: stri
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#eef1f4] pb-4">
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-[18px] leading-7 font-semibold text-[#14234b]">{title}</h2>
-        {hint ? <p className="text-[13px] leading-5 text-[#64748b]">{hint}</p> : null}
+        {hint ? <p className="animate-in fade-in text-[13px] leading-5 text-[#64748b] duration-300 motion-reduce:animate-none">{hint}</p> : null}
       </div>
       {action}
     </div>

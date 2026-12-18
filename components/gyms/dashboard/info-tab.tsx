@@ -140,9 +140,12 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
 const INPUT = "h-10 w-full rounded-lg border border-[#e2e8f0] bg-white px-3 text-sm text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
 const TEXTAREA = "w-full resize-y rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-sm leading-6 text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
 
-function FormSection({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+function FormSection({ title, aside, children, index = 0 }: { title: string; aside?: React.ReactNode; children: React.ReactNode; index?: number }) {
   return (
-    <section className="flex w-full flex-col gap-4 border-t border-[#f1f5f9] pt-5 first-of-type:border-t-0 first-of-type:pt-0">
+    <section
+      style={{ animationDelay: `${index * 70}ms` }}
+      className="flex w-full flex-col gap-4 border-t border-[#f1f5f9] pt-5 first-of-type:border-t-0 first-of-type:pt-0 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
+    >
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-[15px] font-semibold text-[#0f172a]">{title}</h3>
         {aside}
@@ -863,6 +866,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
       </FormSection>
 
       <FormSection
+        index={1}
         title={lt.about}
         aside={<Segmented options={languages.map((l) => ({ value: l, label: l }))} value={infoLangTab} onChange={(v) => setInfoLangTab(v as typeof infoLangTab)} />}
       >
@@ -893,7 +897,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
         )}
       </FormSection>
 
-      <FormSection title={lt.address}>
+      <FormSection title={lt.address} index={2}>
         <div className={cn("grid w-full gap-4", isBakiCity(formData.city) ? "md:grid-cols-3" : "md:grid-cols-2")}>
           <Field label={lt.city}>
             <SelectBox
@@ -974,7 +978,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
       {/* Action Buttons */}
       {isEditing && (
-        <div className="self-stretch flex items-center justify-end border-t border-[#f1f5f9] pt-4">
+        <div style={{ animationDelay: "200ms" }} className="self-stretch flex items-center justify-end border-t border-[#f1f5f9] pt-4 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none">
           <div className="flex items-center gap-2">
             <button 
               type="button"

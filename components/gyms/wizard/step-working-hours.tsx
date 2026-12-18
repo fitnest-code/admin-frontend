@@ -86,6 +86,10 @@ const resolveDayKey = (period: string): string => {
   return normalized;
 };
 
+// Entrance motion for edit-only controls; staggered per day row, off for reduced motion.
+const ENTER = "animate-in fade-in fill-mode-both duration-300 ease-out motion-reduce:animate-none";
+const stagger = (i: number) => ({ animationDelay: `${60 + i * 35}ms` });
+
 type HoursData = Partial<Pick<IGymWorkHoursPayload, "generalWorkHours" | "workHoursMan" | "workHoursWoman">>;
 
 /**
@@ -322,7 +326,7 @@ export function StepWorkingHours({
       </div>
 
       {readOnly ? null : (
-      <div className="flex flex-col gap-3 rounded-[6px] border border-[#e6ebf0] bg-[#fafbfc] p-4">
+      <div className={cn("flex flex-col gap-3 rounded-[6px] border border-[#e6ebf0] bg-[#fafbfc] p-4", ENTER, "slide-in-from-top-2")}>
         <span className="text-[13px] font-semibold text-[#14234b]">Bir neçə günə eyni saat</span>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Günlər">
@@ -372,7 +376,7 @@ export function StepWorkingHours({
       )}
 
       <ul role="tabpanel" className="divide-y divide-[#eef1f4] overflow-hidden rounded-[6px] border border-[#e6ebf0]">
-        {DAYS_ORDER.map((day) => {
+        {DAYS_ORDER.map((day, dayIndex) => {
           const ranges = rangesOf(day);
           const open = ranges.length > 0;
           const error = dayRangeError(ranges);
@@ -380,14 +384,29 @@ export function StepWorkingHours({
           return (
             <li key={day} className={cn("flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start", error && "bg-[#e5484d]/[0.03]")}>
               <label className={cn("flex h-9 w-[190px] shrink-0 items-center gap-3", !readOnly && "cursor-pointer")}>
-                {readOnly ? null : (
-                  <Switch checked={open} onCheckedChange={(on) => setDayOpen(day, on)} aria-label={`${DAY_FULL_LABELS[day]} açıqdır`} className={SWITCH_CLASS} />
-                )}
+                {/* The switch slot grows from 0 so the day name slides over instead of jumping. */}
+                <span
+                  aria-hidden={readOnly || undefined}
+                  style={stagger(dayIndex)}
+                  className={cn(
+                    "-mr-3 flex shrink-0 overflow-hidden transition-[width,margin,opacity] duration-300 ease-out motion-reduce:transition-none",
+                    readOnly ? "w-0 opacity-0" : "mr-0 w-10 opacity-100",
+                  )}
+                >
+                  <Switch
+                    checked={open}
+                    disabled={readOnly}
+                    tabIndex={readOnly ? -1 : undefined}
+                    onCheckedChange={(on) => setDayOpen(day, on)}
+                    aria-label={`${DAY_FULL_LABELS[day]} açıqdır`}
+                    className={SWITCH_CLASS}
+                  />
+                </span>
                 <span className={cn("text-[14px] font-medium", open ? "text-[#14234b]" : "text-[#94a3b8]")}>{DAY_FULL_LABELS[day]}</span>
               </label>
 
               {open && readOnly ? (
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                <div className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-1.5", ENTER)}>
                   {ranges.map((slot) => (
                     <span key={slot.id} className="inline-flex h-9 items-center rounded-[6px] bg-[#f1f5f9] px-3 text-[14px] tabular-nums text-[#14234b]">
                       {slot.startTime} – {slot.endTime}
@@ -395,7 +414,7 @@ export function StepWorkingHours({
                   ))}
                 </div>
               ) : open ? (
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className={cn("flex min-w-0 flex-1 flex-col gap-2", ENTER)} style={stagger(dayIndex)}>
                   {ranges.map((slot) => (
                     <div key={slot.id} className="flex items-center gap-2">
                       {timeSelect(slot, "startTime", Boolean(error))}
@@ -413,7 +432,7 @@ export function StepWorkingHours({
               )}
 
               {open && !readOnly ? (
-                <div className="flex shrink-0 items-center gap-1 sm:ml-auto">
+                <div className={cn("flex shrink-0 items-center gap-1 sm:ml-auto", ENTER, "slide-in-from-right-3")} style={stagger(dayIndex)}>
                   <button type="button" onClick={() => addRange(day)} disabled={toMinutes(lastEnd) >= 23 * 60} title="Fasilədən sonra ikinci saat əlavə et" className={cn(ICON_BUTTON, "w-auto gap-1.5 px-2.5 text-[13px] font-medium")}>
                     <Plus size={15} /> Saat
                   </button>
@@ -429,6 +448,7 @@ export function StepWorkingHours({
 
 
       {readOnly ? null : (
+      <div className={cn(ENTER, "slide-in-from-bottom-2")} style={{ animationDelay: "200ms" }}>
       <StepFooter
         onReset={onCancel ?? resetAll}
         resetLabel={onCancel ? "Ləğv et" : undefined}
@@ -437,6 +457,7 @@ export function StepWorkingHours({
         busy={isSubmitting}
         idle={Boolean(onSubmit) && unchanged}
       />
+      </div>
       )}
     </div>
   );
