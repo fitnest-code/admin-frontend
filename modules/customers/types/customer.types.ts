@@ -12,6 +12,11 @@ export interface CustomerListItem {
   role?: string | null
   gymName?: string | null
   paymentMethod?: string | null
+  /** The current or last subscription's plan; null when the customer never had one. */
+  packageId?: number | null
+  packageName?: string | null
+  /** That subscription's paid months (gift months excluded). */
+  durationMonths?: number | null
 }
 
 export interface CustomerDetailApiResponse {

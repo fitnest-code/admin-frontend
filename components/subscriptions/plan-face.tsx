@@ -55,6 +55,30 @@ const FACE: Record<PlanTier, { name: string; figure: string; emblem: string }> =
   platinum: { name: 'text-[#26262b]', figure: 'bg-[linear-gradient(160deg,#a9a9af,#7a7a81)]', emblem: '[mask:url(/images/plans/platinum-card.webp)_center/contain_no-repeat]' },
 }
 
+/** The landing site's membership badge (features/home/components/MembershipBadge.tsx), squared off for the admin. */
+export function PlanBadge({ id, name, muted, className }: { id: string | number; name: string; muted?: boolean; className?: string }) {
+  const tier = planTier(String(id), name)
+  if (!tier) {
+    return <span className={cn('inline-flex h-7 items-center rounded-[4px] bg-[#eef3f6] px-2 text-[13px] font-medium whitespace-nowrap text-[#14234b]', muted && 'opacity-50', className)}>{name}</span>
+  }
+  return (
+    <span
+      title={name}
+      className={cn('inline-flex h-7 w-fit shrink-0 items-center gap-1 rounded-[4px] pr-2.5 pl-1 text-[13px] font-medium whitespace-nowrap', PLAN_SURFACE[tier], FACE[tier].name, muted && 'opacity-50 grayscale-[40%]', className)}
+    >
+      <span aria-hidden className={cn('inline-block size-[22px] shrink-0 bg-current', MARK[tier])} />
+      {tier[0].toUpperCase() + tier.slice(1)}
+    </span>
+  )
+}
+
+const MARK: Record<PlanTier, string> = {
+  bronze: '[mask:url(/images/plans/bronze-mark.webp)_center/contain_no-repeat]',
+  silver: '[mask:url(/images/plans/silver-mark.webp)_center/contain_no-repeat]',
+  gold: '[mask:url(/images/plans/gold-mark.webp)_center/contain_no-repeat]',
+  platinum: '[mask:url(/images/plans/platinum-mark.webp)_center/contain_no-repeat]',
+}
+
 /** The plan as a membership card: brushed metal, its emblem pressed in, its name. */
 export function PlanFace({ tier, name, children }: { tier: PlanTier | null; name: string; children?: React.ReactNode }) {
   return (

@@ -9,6 +9,7 @@ import { TrendLine } from '@/components/ui/trend-line'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import type { CustomerSubscriptionType, SubscriptionPackageName } from '@/modules/customers'
+import { useI18nStore } from '@/lib/i18n'
 import { getDurationOptions, getSortOptions, getSubscriptionStatusOptions } from './customer-list-constants'
 import type { CustomerSortValue } from './customer-list-utils'
 
@@ -307,6 +308,7 @@ export function CustomerFilters({
   onSortChange: (value: CustomerSortValue | null) => void
 }) {
   const t = useT()
+  const locale = useI18nStore((state) => state.locale)
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 w-full">
       <div className="relative flex-1 min-w-[280px]">
@@ -330,7 +332,7 @@ export function CustomerFilters({
         />
         <FilterDropdown
           label={t.lists.filterDuration}
-          options={getDurationOptions(t.lists)}
+          options={getDurationOptions(t.lists, locale)}
           selected={duration}
           onChange={(value) => onDurationChange(value as number | null)}
         />

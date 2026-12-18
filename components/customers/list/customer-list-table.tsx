@@ -1,12 +1,13 @@
 'use client'
 
-import { useT } from '@/lib/i18n'
+import { useI18nStore, useT } from '@/lib/i18n'
+import { PlanBadge } from '@/components/subscriptions/plan-face'
+import { monthsLabel } from './customer-list-constants'
 import type { CustomerListItem } from '@/modules/customers'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
   CUSTOMER_STATUS_TONE,
   getCustomerStatusLabel,
-  getPaymentMethodLabel,
   getSubscriptionStatusLabel,
   normalizeCustomerStatus,
   normalizeSubscriptionStatus,
@@ -15,7 +16,7 @@ import {
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { TablePagination } from '@/components/ui/table-pagination'
 
-type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'subscription'
+type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'package' | 'duration' | 'subscription'
 
 /** Column header click cycles these API sort pairs (server-paginated). */
 const COLUMN_SORT: Partial<Record<ColumnId, [CustomerSortValue, CustomerSortValue]>> = {
@@ -69,6 +70,7 @@ export function CustomerTable({
   onClearSelection?: () => void
 }) {
   const t = useT()
+  const locale = useI18nStore((state) => state.locale)
   const allOnPage = customers.length > 0 && customers.every((customer) => selected.has(customer.id))
   const someOnPage = customers.some((customer) => selected.has(customer.id))
 
@@ -140,6 +142,32 @@ export function CustomerTable({
       },
     },
     {
+      id: 'package',
+      label: t.lists.colPackage,
+      defaultWidth: 130,
+      minWidth: 110,
+      maxWidth: 200,
+      render: (row) => {
+        if (!row.packageName) return <span className="text-[#94a3b8]">—</span>
+        // An ended plan stays visible but faded; the subscription column says why.
+        const current = ['active', 'frozen', 'last7days'].includes(normalizeSubscriptionStatus(row.subscriptionStatus))
+        return <PlanBadge id={row.packageId ?? ''} name={row.packageName} muted={!current} />
+      },
+    },
+    {
+      id: 'duration',
+      label: t.lists.filterDuration,
+      defaultWidth: 110,
+      minWidth: 90,
+      maxWidth: 160,
+      render: (row) =>
+        row.durationMonths ? (
+          <span className="whitespace-nowrap tabular-nums">{monthsLabel(row.durationMonths, t.lists, locale)}</span>
+        ) : (
+          <span className="text-[#94a3b8]">—</span>
+        ),
+    },
+    {
       id: 'subscription',
       label: t.lists.colSubscription,
       defaultWidth: 140,
@@ -156,16 +184,6 @@ export function CustomerTable({
           </StatusBadge>
         )
       },
-    },
-    {
-      id: 'paymentMethod',
-      label: t.lists.colPaymentMethod,
-      defaultWidth: 150,
-      minWidth: 110,
-      maxWidth: 260,
-      render: (row) => (
-        <span className="block truncate">{getPaymentMethodLabel(row.paymentMethod)}</span>
-      ),
     },
   ]
 

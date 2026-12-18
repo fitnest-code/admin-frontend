@@ -807,18 +807,21 @@ const SWITCH_CLASS =
   'h-6 w-10 cursor-pointer rounded-[6px] border-0 [&>span]:rounded-[4px] data-[state=checked]:bg-[#00b4cc] data-[state=unchecked]:bg-slate-300 [&>span]:size-5 [&>span]:bg-white [&>span]:shadow [&>span]:data-[state=checked]:translate-x-[18px] [&>span]:data-[state=unchecked]:translate-x-0.5'
 
 // ── Status switch ─────────────────────────────────────────────────────────────
-function StatusSwitch({ pkg, onToggle, withLabel = false }: { pkg: SubPackage; onToggle: (p: SubPackage) => void; withLabel?: boolean }) {
+function StatusSwitch({ pkg, onToggle, busy = false, withLabel = false }: { pkg: SubPackage; onToggle: (p: SubPackage) => void; busy?: boolean; withLabel?: boolean }) {
   const t = useT()
   const active = pkg.status === 'active'
   const label = active ? t.subscriptions.active : t.subscriptions.deactive
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-[#476c8c]">
+    <label className={cn('inline-flex items-center gap-2 text-[13px] font-medium text-[#476c8c]', busy ? 'cursor-wait' : 'cursor-pointer')}>
       <Switch
         checked={active}
+        disabled={busy}
+        aria-busy={busy || undefined}
         onCheckedChange={() => onToggle(pkg)}
         aria-label={`${t.subscriptions.statusChangeTitle}: ${pkg.name}`}
-        className={SWITCH_CLASS}
+        className={cn(SWITCH_CLASS, 'disabled:cursor-wait disabled:opacity-60')}
       />
+      {busy && <Loader2 aria-hidden size={14} className="animate-spin text-[#94a3b8]" />}
       {withLabel ? label : <span className="sr-only">{label}</span>}
     </label>
   )
@@ -850,11 +853,13 @@ function PackageCard({
   onEdit,
   onDelete,
   onToggleStatus,
+  statusBusy,
 }: {
   pkg: SubPackage
   onEdit: (p: SubPackage) => void
   onDelete: (id: string) => void
   onToggleStatus: (p: SubPackage) => void
+  statusBusy: boolean
 }) {
   const t = useT()
   const [expanded, setExpanded] = useState(false)
@@ -927,7 +932,7 @@ function PackageCard({
 
       <div className="flex items-center gap-2 border-t border-[rgb(1_23_41/0.08)] px-2 pt-3">
         <div className="mr-auto">
-          <StatusSwitch pkg={pkg} onToggle={onToggleStatus} withLabel />
+          <StatusSwitch pkg={pkg} onToggle={onToggleStatus} busy={statusBusy} withLabel />
         </div>
         <button
           type="button"
@@ -968,6 +973,8 @@ export function SubscriptionList() {
   const [localPackages, setLocalPackages] = useState<SubPackage[]>([])
   // Status the admin just chose, shown at once while the server saves it.
   const [pendingStatus, setPendingStatus] = useState<Record<string, SubStatus>>({})
+  /** Plans whose status request is in flight: their switch is locked until the server answers. */
+  const [statusBusy, setStatusBusy] = useState<Record<string, true>>({})
   const [modalPkg, setModalPkg] = useState<SubPackage | 'new' | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [page, setPage] = useState(1)
@@ -983,24 +990,18 @@ export function SubscriptionList() {
   })
 
   async function handleToggleStatus(pkg: SubPackage) {
+    if (statusBusy[pkg.id]) return
     const newStatus = pkg.status === 'active' ? 'inactive' : 'active'
-    setPendingStatus((prev) => ({ ...prev, [pkg.id]: newStatus }))
-
-    if (!pkg.id.startsWith('temp') && !pkg.id.startsWith('sub-')) {
-      try {
-        await updatePackageStatus({
-          id: pkg.id,
-          isActive: newStatus === 'active',
-        })
-        toast.success(t.subscriptions.statusUpdated)
-      } catch (err: any) {
-        console.warn('Backend status toggle sync error', err)
-        setPendingStatus(({ [pkg.id]: _reverted, ...rest }) => rest)
-        const msg = err?.response?.data?.error?.message || err?.message || t.subscriptions.statusUpdateFailed
-        toast.error(msg)
-      }
-    } else {
+    // The switch only flips once the server has saved it; until then it is locked, so fast clicks cannot race.
+    setStatusBusy((prev) => ({ ...prev, [pkg.id]: true }))
+    try {
+      await updatePackageStatus({ id: pkg.id, isActive: newStatus === 'active' })
+      setPendingStatus((prev) => ({ ...prev, [pkg.id]: newStatus }))
       toast.success(t.subscriptions.statusUpdated)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message || err?.message || t.subscriptions.statusUpdateFailed)
+    } finally {
+      setStatusBusy(({ [pkg.id]: _done, ...rest }) => rest)
     }
   }
 
@@ -1159,7 +1160,7 @@ export function SubscriptionList() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {paginated.map((pkg) => (
-            <PackageCard key={pkg.id} pkg={pkg} onEdit={(p) => setModalPkg(p)} onDelete={(id) => setDeletingId(id)} onToggleStatus={handleToggleStatus} />
+            <PackageCard key={pkg.id} pkg={pkg} onEdit={(p) => setModalPkg(p)} onDelete={(id) => setDeletingId(id)} onToggleStatus={handleToggleStatus} statusBusy={!!statusBusy[pkg.id]} />
           ))}
         </div>
       )}

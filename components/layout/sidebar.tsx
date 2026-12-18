@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowDown01Icon, SidebarLeft01Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Logout03Icon, SidebarLeft01Icon } from '@hugeicons/core-free-icons'
 import { NAV_SECTIONS, SETTINGS_ITEM, activeNavItem, type NavItem, type NavSection } from '@/lib/nav-config'
 import { useGymStore } from '@/lib/store/gym-store'
 import { useUIStore } from '@/lib/store/ui-store'
@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation'
 import { ExitConfirmationModal } from '../gyms/modals/exit-confirmation-modal'
 
 import { useT } from '@/lib/i18n'
+import { useLogout } from '@/lib/auth/use-logout'
 
 interface SidebarProps {
   className?: string
@@ -37,6 +38,7 @@ export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname()
   const { gymId, resetGym } = useGymStore()
   const router = useRouter()
+  const logout = useLogout()
 
   const current = useMemo(() => activeNavItem(pathname), [pathname])
   const routeSection = sectionOf(current)
@@ -191,6 +193,15 @@ export function Sidebar({ className }: SidebarProps) {
               />
               <span className={label}>{t.nav[SETTINGS_ITEM.labelKey]}</span>
             </Link>
+            <button
+              type="button"
+              onClick={logout}
+              title={collapsed ? t.common.exit : undefined}
+              className={cn(row(false), 'hover:bg-[#dc2626]/[0.08] hover:text-[#dc2626]')}
+            >
+              <HugeiconsIcon icon={Logout03Icon} size={20} strokeWidth={1.7} className="shrink-0 text-[#476c8c]/85 group-hover:text-[#dc2626]" />
+              <span className={label}>{t.common.exit}</span>
+            </button>
           </div>
         </div>
       </aside>

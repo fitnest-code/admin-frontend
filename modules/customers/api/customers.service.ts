@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api/client'
+import { PLAN_ORDER, planTier } from '@/components/subscriptions/plan-face'
 import type {
   CustomerCurrentSubscription,
   CustomerDetailApiResponse,
@@ -35,12 +36,21 @@ function normalizePackageNames(res: unknown): SubscriptionPackageName[] {
   return []
 }
 
+/** Bronze, Silver, Gold, Platinum, then any other package by name; tier comes from the id, so it holds in every language. */
+function sortByPlanTier(names: SubscriptionPackageName[]) {
+  const rank = (p: SubscriptionPackageName) => {
+    const tier = planTier(String(p.id), p.name)
+    return tier ? PLAN_ORDER.indexOf(tier) : PLAN_ORDER.length
+  }
+  return [...names].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+}
+
 export async function getSubscriptionPackageNames() {
   const res = await apiGet<unknown>(
     '/api/v1/admin/subscription-packages/names',
   )
   // Guard: empty gateway bodies / wrapped payloads must not reach .map in the UI.
-  return normalizePackageNames(res)
+  return sortByPlanTier(normalizePackageNames(res))
 }
 
 export function getUserStatistics(refresh = false) {
