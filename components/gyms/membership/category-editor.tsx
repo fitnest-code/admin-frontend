@@ -22,15 +22,16 @@ function sameName(a: string, b: string) {
 const iconSrc = (stored?: string) =>
   !stored ? undefined : /^(https?:|blob:|\/)/.test(stored) ? stored : `/api/v1/media/stream/${stored}`;
 
-/** Services per package, in the create-gym wizard's design: tick a card to include it, "Yeni xidmət" adds one with an icon. */
+/**
+ * Services per package, in the create-gym wizard's design: tick a card to include it, "Yeni xidmət" adds one with an icon.
+ * Services are shared by all gyms (catalog keeps one row per name), so an edit applies everywhere.
+ */
 export function CategoryEditor({
-  gymId,
   draft,
   onChange,
   services,
   disabled,
 }: {
-  gymId: number;
   draft: PolicyDraft;
   onChange: (draft: PolicyDraft) => void;
   services: SupportedServiceResponse[];
@@ -60,14 +61,12 @@ export function CategoryEditor({
       name: s.name,
       icon: iconSrc(s.iconImageUrl || s.iconUrl),
       own: false,
-      // Shared services (no gymId) are used by every gym, so only this gym's own rows are editable.
-      id: s.gymId === gymId ? s.id : undefined,
-      editable: s.gymId === gymId,
+      id: s.id as number | undefined,
     })),
     ...draft.packages
       .flatMap((p) => p.categories)
       .filter((n, i, all) => all.findIndex((m) => sameName(m, n)) === i && !services.some((s) => sameName(s.name, n)))
-      .map((n) => ({ name: n, icon: undefined as string | undefined, own: true, id: undefined as number | undefined, editable: true })),
+      .map((n) => ({ name: n, icon: undefined as string | undefined, own: true, id: undefined as number | undefined })),
   ];
   const update = (next: string[]) =>
     onChange({
@@ -123,9 +122,9 @@ export function CategoryEditor({
       }
     }
     try {
-      if (before?.id) await edit.mutateAsync({ id: before.id, payload: { name: trimmed, gymId }, icon: file });
+      if (before?.id) await edit.mutateAsync({ id: before.id, payload: { name: trimmed }, icon: file });
       // A new service, or an old name on the policy that has no service row yet: create the row.
-      else await create.mutateAsync({ payload: { name: trimmed, gymId }, icon: file });
+      else await create.mutateAsync({ payload: { name: trimmed }, icon: file });
     } catch {
       toast.error(before ? "Xidmət yenilənmədi" : "Xidmət yaradılmadı");
       return;
@@ -189,7 +188,7 @@ export function CategoryEditor({
               </span>
               <ServiceIcon text={svc.name} picked={svc.icon} size={20} className="rounded-[4px]" />
               <span className="min-w-0 flex-1 truncate">{svc.name}</span>
-              {svc.editable ? (
+              {(
                 <button
                   type="button"
                   disabled={disabled}
@@ -203,7 +202,7 @@ export function CategoryEditor({
                 >
                   <PencilLine size={14} />
                 </button>
-              ) : null}
+              )}
               {svc.own ? (
                 <button
                   type="button"
@@ -253,7 +252,9 @@ export function CategoryEditor({
               />
             </div>
             {creating.mode === "edit" ? (
-              <p className="-mt-1 text-[12px] font-medium text-[#14234b]">{c.edit}: {creating.name}</p>
+              <p className="-mt-1 text-[12px] font-medium text-[#14234b]">
+                {c.edit}: {creating.name}. <span className="font-normal text-[#b45309]">Ad və ikon bu xidməti seçən bütün zallarda dəyişəcək.</span>
+              </p>
             ) : null}
             <p className="-mt-1 text-[12px] text-[#64748b]">Soldakı ikona klikləyib ikon seçin və ya öz ikonunuzu yükləyin. Seçməsəniz, ad üzrə avtomatik seçilir.</p>
             <div className="flex justify-end gap-2">
