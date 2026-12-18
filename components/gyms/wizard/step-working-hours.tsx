@@ -86,8 +86,25 @@ const resolveDayKey = (period: string): string => {
   return normalized;
 };
 
-export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
-  const { step3Data, setStep3Data } = useGymStore();
+type HoursData = Partial<Pick<IGymWorkHoursPayload, "generalWorkHours" | "workHoursMan" | "workHoursWoman">>;
+
+/**
+ * Working-hours editor. In the create wizard it validates and stores step 3; on an existing gym
+ * (Zal > İş saatları > Düzəliş et) it starts from `initial` and hands the payload to `onSubmit`.
+ */
+export function StepWorkingHours({
+  onNext,
+  initial,
+  onSubmit,
+  onCancel,
+}: {
+  onNext?: () => void;
+  initial?: HoursData | null;
+  onSubmit?: (payload: IGymWorkHoursPayload) => Promise<void>;
+  onCancel?: () => void;
+}) {
+  const { step3Data: storedStep3, setStep3Data } = useGymStore();
+  const step3Data = onSubmit ? initial : storedStep3;
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<GenderTab>("generalWorkHours");
   // Quick fill: one set of hours for several days at once (weekdays preselected).
@@ -96,9 +113,9 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
 
   // Map backend data back to frontend structure if exists
   const initialSlots = step3Data ? {
-    generalWorkHours: step3Data.generalWorkHours.map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
-    workHoursMan: step3Data.workHoursMan.map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
-    workHoursWoman: step3Data.workHoursWoman.map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
+    generalWorkHours: (step3Data.generalWorkHours ?? []).map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
+    workHoursMan: (step3Data.workHoursMan ?? []).map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
+    workHoursWoman: (step3Data.workHoursWoman ?? []).map((s: any) => ({ ...s, day: resolveDayKey(s.period), startTime: formatToHHmm(s.from), endTime: formatToHHmm(s.to), id: Math.random().toString() })),
   } : {
     generalWorkHours: [],
     workHoursMan: [],
@@ -108,6 +125,7 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
   const [slots, setSlots] = useState<Record<GenderTab, SavedSlot[]>>(initialSlots);
 
   const validateStep3 = useValidateGymStep3();
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -126,6 +144,15 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
 
     try {
       const payload = buildPayload(activeTabs);
+      if (onSubmit) {
+        setSaving(true);
+        try {
+          await onSubmit(payload);
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
       await validateStep3.mutateAsync(payload);
       setStep3Data(payload);
       onNext?.();
@@ -134,7 +161,7 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
     }
   };
 
-  const isSubmitting = validateStep3.isPending;
+  const isSubmitting = validateStep3.isPending || saving;
 
   const ALL_DAY_KEYS = DAY_SHORT_LABELS.map(d => d.key);
 
@@ -371,7 +398,13 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
       </ul>
 
 
-      <StepFooter onReset={resetAll} onNext={handleNext} busy={isSubmitting} />
+      <StepFooter
+        onReset={onCancel ?? resetAll}
+        resetLabel={onCancel ? "Ləğv et" : undefined}
+        nextLabel={onSubmit ? "Yadda saxla" : undefined}
+        onNext={handleNext}
+        busy={isSubmitting}
+      />
     </div>
   );
 }
