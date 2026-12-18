@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { useGymStore } from './gym-store'
 
 export interface AuthUser {
   id: string
@@ -16,10 +17,17 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
-      setSession: ({ user = null }) => set({ user }),
-      clearSession: () => set({ user: null }),
+      // The gym draft lives in localStorage: it belongs to one admin and must not outlive their session.
+      setSession: ({ user = null }) => {
+        if (get().user?.id !== user?.id) useGymStore.getState().resetGym()
+        set({ user })
+      },
+      clearSession: () => {
+        useGymStore.getState().resetGym()
+        set({ user: null })
+      },
     }),
     {
       name: 'fitnest-admin-auth',

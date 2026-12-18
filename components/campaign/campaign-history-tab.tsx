@@ -15,13 +15,9 @@ import {
   type CoinTransactionCategory,
   type CoinTransactionHistoryItem,
 } from '@/lib/query/use-coin-history'
+import { csvCell } from '@/lib/csv'
 
 const FILTERS: CoinTransactionCategory[] = ['ALL', 'EARNED', 'SPENT', 'EXPIRED']
-
-function csvCell(value: string | number | null | undefined): string {
-  const text = value === null || value === undefined ? '' : String(value)
-  return `"${text.replace(/"/g, '""')}"`
-}
 
 export function CampaignHistoryTab() {
   const t = useT()

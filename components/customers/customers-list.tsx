@@ -23,6 +23,7 @@ import {
   getCustomerStatusLabel,
   getSubscriptionStatusLabel,
 } from './list/customer-list-utils'
+import { toCsv } from '@/lib/csv'
 
 const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'LAST_7_DAYS'] as const
 
@@ -182,9 +183,7 @@ export function CustomersList() {
       ]),
     ]
 
-    const csvContent = csvRows
-      .map((row) => row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(','))
-      .join('\n')
+    const csvContent = toCsv(csvRows)
 
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)

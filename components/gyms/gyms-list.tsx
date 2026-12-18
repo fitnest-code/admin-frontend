@@ -15,6 +15,7 @@ import { hasGymDraft, useGymStore } from '@/lib/store/gym-store'
 import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { toCsv } from '@/lib/csv'
 
 const PER_PAGE = 10
 
@@ -286,9 +287,7 @@ export function GymsList() {
           g.status === 'ACTIVE' ? 'Aktiv' : 'Deaktiv',
         ]
       })
-      const csvContent = [headers, ...rows]
-        .map((row) => row.map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','))
-        .join('\n')
+      const csvContent = toCsv([headers, ...rows])
       const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')

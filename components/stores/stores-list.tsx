@@ -13,6 +13,7 @@ import { useDeleteStore } from '@/lib/query/store-query'
 import { RowActionsMenu } from '@/components/ui/row-actions-menu'
 import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { toCsv } from '@/lib/csv'
 
 const PAGE_SIZE = 10
 
@@ -81,9 +82,8 @@ export function StoresList() {
   }
 
   function exportSelected() {
-    const cell = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`
     const rows = [['Mağaza adı', 'Ünvan', 'Telefon nömrəsi'], ...Array.from(selected.values(), (s) => [s.name, s.fullAddress, s.phone])]
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' }))
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8;' }))
     const link = Object.assign(document.createElement('a'), { href: url, download: `stores_${new Date().toISOString().slice(0, 10)}.csv` })
     link.click()
     URL.revokeObjectURL(url)
