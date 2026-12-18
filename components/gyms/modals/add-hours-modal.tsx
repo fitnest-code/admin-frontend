@@ -114,18 +114,18 @@ export function AddClassTimeModal({
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200" />
       
       {/* Modal */}
-      <div className="relative w-full max-w-[500px] bg-white rounded-2xl border border-[#ECECED] shadow-2xl animate-in fade-in zoom-in-95 duration-300">
+      <div className="relative w-full max-w-[500px] bg-white rounded-[6px] border border-[#e6ebf0] shadow-xl animate-in fade-in zoom-in-95 duration-300">
         <div className="p-6 flex flex-col gap-5">
           
           {/* Header */}
           <div className="flex items-center justify-between">
-            <h2 className="text-[18px] font-semibold text-[#101828] leading-7">
+            <h2 className="text-[18px] font-semibold text-[#14234b] leading-7">
               İş saatı əlavə et
             </h2>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-all"
+              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-[4px] transition-all"
             >
               <X size={18} strokeWidth={2.5} />
             </button>
@@ -133,7 +133,7 @@ export function AddClassTimeModal({
 
           {/* Week Day Selector */}
           <div className="flex flex-col gap-2">
-            <label className="text-[14px] font-semibold text-black/60">Həftənin günləri</label>
+            <label className="text-[13px] font-medium text-[#476c8c]">Həftənin günləri</label>
             <div className="flex items-center gap-2 sm:gap-[9px]">
               {DAY_BUTTONS.map((day) => {
                 const isSelected = selectedDays.has(day.key);
@@ -143,19 +143,19 @@ export function AddClassTimeModal({
                     type="button"
                     onClick={() => toggleDay(day.key)}
                     className={cn(
-                      "flex-1 h-9 rounded-lg text-[13px] font-medium border transition-all duration-200 flex items-center justify-center gap-1.5",
-                      "bg-[#F9FAFB] text-[#101828] border-[#E5E7EB] hover:border-[#00B4CC80]"
+                      "flex-1 h-9 rounded-[6px] text-[13px] font-medium border transition-colors flex items-center justify-center gap-1.5 cursor-pointer",
+                      isSelected ? "border-[#00b4cc] bg-[#00b4cc]/10 text-[#006b79]" : "bg-white text-[#14234b] border-[#dfe5eb] hover:border-[#00b4cc]/60"
                     )}
                   >
                     {/* Always-visible checkbox */}
                     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" className="shrink-0">
                       {isSelected ? (
                         <>
-                          <rect x="0.5" y="0.5" width="17" height="17" rx="4" fill="#00B4CC" stroke="#00B4CC"/>
+                          <rect x="0.5" y="0.5" width="17" height="17" rx="3" fill="#00B4CC" stroke="#00B4CC"/>
                           <path d="M5 9L8 12L13 6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                         </>
                       ) : (
-                        <rect x="0.5" y="0.5" width="17" height="17" rx="4" fill="white" stroke="#E5E7EB"/>
+                        <rect x="0.5" y="0.5" width="17" height="17" rx="3" fill="white" stroke="#E5E7EB"/>
                       )}
                     </svg>
                     {day.label}
@@ -167,14 +167,14 @@ export function AddClassTimeModal({
 
           {/* Time Picker Row */}
           <div className="flex flex-col gap-2">
-            <label className="text-[14px] font-semibold text-black/60">Saat</label>
+            <label className="text-[13px] font-medium text-[#476c8c]">Saat</label>
             <div className="flex items-center gap-0">
               {/* Start Time */}
               <div className={cn("flex-1 relative", startDropdown ? "z-30" : "z-10")}>
                 <button
                   type="button"
                   onClick={() => { setStartDropdown(!startDropdown); setEndDropdown(false); }}
-                  className="w-full h-[40px] px-3 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between text-sm font-medium text-[#161515] hover:border-[#00B4CC80] transition-colors"
+                  className="w-full h-[40px] px-3 rounded-[6px] bg-white border border-[#dfe5eb] flex items-center justify-between text-sm font-medium text-[#161515] hover:border-[#00B4CC80] transition-colors"
                 >
                   <div className="flex items-center gap-2">
                     <Clock size={14} className="text-[#00B4CC]" />
@@ -185,7 +185,7 @@ export function AddClassTimeModal({
                 {startDropdown && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setStartDropdown(false)} />
-                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-xl p-3 animate-in fade-in slide-in-from-top-1">
+                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-[#E5E7EB] rounded-[6px] shadow-lg p-3 animate-in fade-in slide-in-from-top-1">
                       <TimePicker 
                         value={startTime}
                         onChange={(val) => {
@@ -207,7 +207,7 @@ export function AddClassTimeModal({
                 <button
                   type="button"
                   onClick={() => { setEndDropdown(!endDropdown); setStartDropdown(false); }}
-                  className="w-full h-[40px] px-3 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between text-sm font-medium text-[#161515] hover:border-[#00B4CC80] transition-colors"
+                  className="w-full h-[40px] px-3 rounded-[6px] bg-white border border-[#dfe5eb] flex items-center justify-between text-sm font-medium text-[#161515] hover:border-[#00B4CC80] transition-colors"
                 >
                   <div className="flex items-center gap-2">
                     <Clock size={14} className="text-[#00B4CC]" />
@@ -218,7 +218,7 @@ export function AddClassTimeModal({
                 {endDropdown && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setEndDropdown(false)} />
-                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-xl p-3 animate-in fade-in slide-in-from-top-1">
+                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-[#E5E7EB] rounded-[6px] shadow-lg p-3 animate-in fade-in slide-in-from-top-1">
                       <TimePicker 
                         value={endTime}
                         onChange={(val) => {
@@ -237,7 +237,7 @@ export function AddClassTimeModal({
           <button
             type="button"
             onClick={handleSubmit}
-            className="w-[240px] h-[40px] mx-auto rounded-lg bg-[#00B4CC] text-white text-[14px] font-medium hover:bg-[#009DB3] active:scale-[0.98] transition-all shadow-md shadow-cyan-50"
+            className="w-[240px] h-10 mx-auto rounded-[6px] bg-[#00b4cc] text-white text-[13px] font-semibold hover:bg-[#00a3b8] active:scale-[0.98] transition-colors cursor-pointer"
           >
             Yadda saxla
           </button>
@@ -294,7 +294,7 @@ function TimePickerList({ items, selectedValue, onChange }: { items: string[], s
               className={cn(
                 "w-full h-6 flex items-center justify-center text-[12px] border-none bg-transparent cursor-pointer p-1 box-border transition-all duration-150 shrink-0",
                 isSelected 
-                  ? "text-[#00B4CC] border-[0.5px] border-[#00B4CC] rounded-[2px] font-semibold bg-[#00B4CC]/[0.04]"
+                  ? "text-[#00B4CC] border-[0.5px] border-[#00B4CC] rounded-[4px] font-semibold bg-[#00B4CC]/[0.04]"
                   : "text-black hover:bg-[#F9FAFB]"
               )}
             >

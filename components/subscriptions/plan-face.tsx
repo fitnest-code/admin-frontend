@@ -153,6 +153,16 @@ const FEATURES: { words: RegExp; icon: IconSvgElement }[] = [
   { words: /geyim|cloth|sportswear|одежд/i, icon: TShirtIcon },
   { words: /tur agent|tour|турфирм|турагент/i, icon: Airplane01Icon },
   { words: /klinika|clinic|клиник|hospital|reabilitasiya|rehab|реабилит/i, icon: StethoscopeIcon },
+  // Gym facilities (zal xidmətləri); after the plan features so plan ordering is unchanged.
+  { words: /duş|shower|душ/i, icon: DropletIcon },
+  { words: /hovuz|pool|swim|бассейн|плаван/i, icon: SwimmingIcon },
+  { words: /sauna|hamam|spa\b|сауна|баня|хамам|masaj|massage|массаж/i, icon: SparklesIcon },
+  { words: /park(inq|ing|овк)|dayanacaq|car\b|авто/i, icon: Car01Icon },
+  { words: /wi-?fi|internet|интернет/i, icon: Wifi01Icon },
+  { words: /soyunma|locker|раздевал|şkaf|шкаф/i, icon: TShirtIcon },
+  { words: /\bfen(i)?\b|hair ?dryer|фен/i, icon: SparklesIcon },
+  { words: /qrup|group|групп/i, icon: UserGroupIcon },
+  { words: /kardio|cardio|кардио|trenajor|тренажер/i, icon: WorkoutRunIcon },
 ]
 
 /** A service's icon: the admin's pick, else one from its words, else a tick. */
@@ -171,10 +181,14 @@ export const planFeatures = (texts: string[], picked: Record<string, string> = {
 /** An icon the admin uploaded: catalog's stream address, the only form order-backend keeps. */
 export const isUploadedIcon = (value?: string): value is string => !!value && /^\/api\/v1\/media\/stream\/\d{1,19}$/.test(value)
 
+/** A picture rather than a built-in icon key: an uploaded address, a stored file's URL, or a local preview before saving. */
+export const isCustomIcon = (value?: string): value is string =>
+  isUploadedIcon(value) || (!!value && /^(blob:|https?:\/\/|\/)/.test(value))
+
 /** A service's icon: the uploaded picture, the picked built-in one, or one from its words. */
 export function ServiceIcon({ text, picked, size = 18, className }: { text: string; picked?: string; size?: number; className?: string }) {
-  if (isUploadedIcon(picked)) {
-    // eslint-disable-next-line @next/next/no-img-element -- served by our API through the admin proxy, not a static asset
+  if (isCustomIcon(picked)) {
+    // eslint-disable-next-line @next/next/no-img-element -- our API's or a local preview, not a static asset
     return <img src={picked} alt="" width={size} height={size} className={cn('shrink-0 object-contain', className)} />
   }
   return <HugeiconsIcon aria-hidden icon={serviceIcon(text, picked)} size={size} className={cn('shrink-0 text-[#00a3b8]', className)} />

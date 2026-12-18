@@ -106,6 +106,7 @@ const az = {
     searchPlaceholder: "Zal axtar...",
     searchToolbarPlaceholder: "Zal adı, Şəhər, Ünvan axtar...",
     sort: "Sırala",
+    selectedCount: "{count} zal seçildi",
     newGym: "Yeni zal",
     addNewGym: "Yeni Zal Əlavə et",
     gymName: "Zal adı",

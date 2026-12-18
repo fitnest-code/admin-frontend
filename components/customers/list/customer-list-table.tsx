@@ -3,6 +3,7 @@
 import { useI18nStore, useT } from '@/lib/i18n'
 import { PlanBadge } from '@/components/subscriptions/plan-face'
 import { monthsLabel } from './customer-list-constants'
+import { DurationChip } from './duration-chip'
 import type { CustomerListItem } from '@/modules/customers'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
@@ -162,7 +163,7 @@ export function CustomerTable({
       maxWidth: 160,
       render: (row) =>
         row.durationMonths ? (
-          <span className="whitespace-nowrap tabular-nums">{monthsLabel(row.durationMonths, t.lists, locale)}</span>
+          <DurationChip months={row.durationMonths} label={monthsLabel(row.durationMonths, t.lists, locale)} />
         ) : (
           <span className="text-[#94a3b8]">—</span>
         ),

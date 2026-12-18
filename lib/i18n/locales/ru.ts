@@ -104,6 +104,7 @@ const ru: TranslationKeys = {
     searchPlaceholder: "Найти зал...",
     searchToolbarPlaceholder: "Поиск по названию, городу, адресу...",
     sort: "Сортировать",
+    selectedCount: "Выбрано залов: {count}",
     newGym: "Новый зал",
     addNewGym: "Добавить Новый Зал",
     gymName: "Название зала",

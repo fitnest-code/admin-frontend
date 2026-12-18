@@ -104,6 +104,7 @@ const en: TranslationKeys = {
     searchPlaceholder: "Search gym...",
     searchToolbarPlaceholder: "Search gym name, city, address...",
     sort: "Sort",
+    selectedCount: "{count} gyms selected",
     newGym: "New gym",
     addNewGym: "Add New Gym",
     gymName: "Gym name",

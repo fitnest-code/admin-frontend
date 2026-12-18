@@ -1,19 +1,29 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Trash2, Pencil, Plus, Loader2, Clock, Check } from "lucide-react";
+import { Copy, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useValidateGymStep3 } from "@/lib/query/gym-query";
-import { AddClassTimeModal, ClassTimeData } from "../modals/add-hours-modal";
 import { IGymWorkHoursPayload, IWorkHour, IRestDay } from "@/lib/types/working-hours";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
+import { SWITCH_CLASS } from "@/components/ui/status-switch";
+import { dayRangeError, fromMinutes, toMinutes } from "@/lib/working-hours";
+import { TimeField } from "@/components/ui/time-field";
+import { StepHeader, StepFooter, CHOICE, CHOICE_ON } from "./wizard-ui";
 
 type GenderTab = "generalWorkHours" | "workHoursMan" | "workHoursWoman";
 
-interface SavedSlot extends ClassTimeData {
+interface SavedSlot {
   id: string;
+  day: string;
+  startTime: string;
+  endTime: string;
 }
+
+const newId = () => Math.random().toString(36).slice(2);
+const DEFAULT_RANGE = { startTime: "09:00", endTime: "22:00" };
 
 const BACKEND_DAY_MAP: Record<string, string> = {
   monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday",
@@ -59,27 +69,6 @@ const formatToHHmm = (timeVal: any): string => {
   return timeStr;
 };
 
-const formatDayGroup = (days: string[]) => {
-  const sorted = [...days].sort((a, b) => DAYS_ORDER.indexOf(a) - DAYS_ORDER.indexOf(b));
-  if (sorted.length === 0) return "";
-  if (sorted.length === 1) return DAY_FULL_LABELS[sorted[0]];
-  
-  const indices = sorted.map(d => DAYS_ORDER.indexOf(d));
-  let isConsecutive = true;
-  for (let i = 1; i < indices.length; i++) {
-    if (indices[i] !== indices[i - 1] + 1) {
-      isConsecutive = false;
-      break;
-    }
-  }
-  
-  if (isConsecutive) {
-    return `${DAY_FULL_LABELS[sorted[0]]} — ${DAY_FULL_LABELS[sorted[sorted.length - 1]]}`;
-  }
-  
-  return sorted.map(d => DAY_FULL_LABELS[d]).join(", ");
-};
-
 const resolveDayKey = (period: string): string => {
   if (!period) return "";
   const normalized = period.trim().toLowerCase();
@@ -98,11 +87,12 @@ const resolveDayKey = (period: string): string => {
 };
 
 export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
-  const { gymId, step3Data, setStep3Data } = useGymStore();
+  const { step3Data, setStep3Data } = useGymStore();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<GenderTab>("generalWorkHours");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingGroup, setEditingGroup] = useState<{ days: string[]; startTime: string; endTime: string } | null>(null);
+  // Quick fill: one set of hours for several days at once (weekdays preselected).
+  const [bulkDays, setBulkDays] = useState<Set<string>>(() => new Set(DAYS_ORDER.slice(0, 5)));
+  const [bulkRange, setBulkRange] = useState(DEFAULT_RANGE);
 
   // Map backend data back to frontend structure if exists
   const initialSlots = step3Data ? {
@@ -128,6 +118,11 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
     }
 
     const activeTabs = (["generalWorkHours", "workHoursMan", "workHoursWoman"] as GenderTab[]).filter(t => slots[t].length > 0);
+    const broken = activeTabs.find((tab) => DAYS_ORDER.some((day) => dayRangeError(slots[tab].filter((s) => s.day === day))));
+    if (broken) {
+      setActiveTab(broken);
+      return toast.error("Saatlarda xəta var, qırmızı ilə işarələnən günləri düzəldin");
+    }
 
     try {
       const payload = buildPayload(activeTabs);
@@ -172,7 +167,7 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
     };
 
     return {
-      gymId: gymId ? Number(gymId) : 0,
+      gymId: 0, // a new gym has no id until it is created
       generalWorkHours: mapToWorkHour("generalWorkHours"),
       workHoursMan: mapToWorkHour("workHoursMan"),
       workHoursWoman: mapToWorkHour("workHoursWoman"),
@@ -182,372 +177,201 @@ export function StepWorkingHours({ onNext }: { onNext?: () => void }) {
 
   if (!mounted) return null;
 
-  const activeDays = new Set(slots[activeTab].map(s => s.day));
-  
-  // Compute rest days for UI display
-  const activeTabsForDisplay = (["generalWorkHours", "workHoursMan", "workHoursWoman"] as GenderTab[]).filter(t => slots[t].length > 0);
-  const computedRestDays = new Set<string>();
-  if (activeTabsForDisplay.length > 0) {
-    for (const dayKey of ALL_DAY_KEYS) {
-      const hasSlot = activeTabsForDisplay.some(tab => slots[tab].some(s => s.day === dayKey));
-      if (!hasSlot) computedRestDays.add(dayKey);
-    }
-  } else {
-    ALL_DAY_KEYS.forEach(d => computedRestDays.add(d));
-  }
+  const tabSlots = slots[activeTab];
+  const rangesOf = (day: string) =>
+    tabSlots.filter((s) => s.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const updateTab = (next: (current: SavedSlot[]) => SavedSlot[]) =>
+    setSlots((prev) => ({ ...prev, [activeTab]: next(prev[activeTab]) }));
 
-  // 1. Group active slots by day
-  const slotsByDay: Record<string, SavedSlot[]> = {};
-  DAYS_ORDER.forEach(d => {
-    slotsByDay[d] = [];
-  });
-  slots[activeTab].forEach(s => {
-    if (s.day && slotsByDay[s.day]) {
-      slotsByDay[s.day].push(s);
-    }
-  });
-  DAYS_ORDER.forEach(d => {
-    slotsByDay[d].sort((a, b) => a.startTime.localeCompare(b.startTime));
-  });
-
-  // 2. Group days with identical slot configurations
-  interface GroupedDayConfig {
-    days: string[];
-    slots: SavedSlot[];
-  }
-  const groupedConfigs: GroupedDayConfig[] = [];
-  DAYS_ORDER.forEach(day => {
-    const daySlots = slotsByDay[day];
-    if (daySlots.length === 0) return;
-    
-    const foundGroup = groupedConfigs.find(g => {
-      if (g.slots.length !== daySlots.length) return false;
-      for (let i = 0; i < daySlots.length; i++) {
-        if (daySlots[i].startTime !== g.slots[i].startTime || daySlots[i].endTime !== g.slots[i].endTime) {
-          return false;
-        }
-      }
-      return true;
+  const setDayOpen = (day: string, open: boolean) =>
+    updateTab((current) => {
+      if (!open) return current.filter((s) => s.day !== day);
+      // A newly opened day starts with the hours of the first open day, so a week fills in a few clicks.
+      const template = DAYS_ORDER.map((d) => current.filter((s) => s.day === d)).find((r) => r.length) ?? [DEFAULT_RANGE];
+      return [...current, ...template.map((r) => ({ id: newId(), day, startTime: r.startTime, endTime: r.endTime }))];
     });
-    
-    if (foundGroup) {
-      foundGroup.days.push(day);
-    } else {
-      groupedConfigs.push({
-        days: [day],
-        slots: daySlots
-      });
-    }
-  });
+
+  const addRange = (day: string) => {
+    const last = rangesOf(day).at(-1);
+    const start = last ? Math.min(toMinutes(last.endTime) + 60, 23 * 60) : 9 * 60;
+    updateTab((current) => [...current, { id: newId(), day, startTime: fromMinutes(start), endTime: fromMinutes(Math.min(start + 120, 23 * 60 + 59)) }]);
+  };
+
+  const updateRange = (id: string, field: "startTime" | "endTime", value: string) =>
+    updateTab((current) => current.map((s) => (s.id === id ? { ...s, [field]: value } : s)));
+
+  const removeRange = (id: string) => updateTab((current) => current.filter((s) => s.id !== id));
+
+  const copyToAllDays = (day: string) => {
+    const source = rangesOf(day);
+    updateTab(() => DAYS_ORDER.flatMap((d) => source.map((r) => ({ id: newId(), day: d, startTime: r.startTime, endTime: r.endTime }))));
+    toast.success(`${DAY_FULL_LABELS[day]} saatları bütün günlərə tətbiq edildi`);
+  };
+
+  const bulkError = dayRangeError([bulkRange]);
+  const applyBulk = () => {
+    if (bulkError || bulkDays.size === 0) return;
+    updateTab((current) => [
+      ...current.filter((s) => !bulkDays.has(s.day)),
+      ...[...bulkDays].map((day) => ({ id: newId(), day, ...bulkRange })),
+    ]);
+    toast.success(`${bulkDays.size} günə ${bulkRange.startTime} – ${bulkRange.endTime} tətbiq edildi`);
+  };
+  const toggleBulkDay = (day: string) =>
+    setBulkDays((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(day)) next.add(day);
+      return next;
+    });
+
+  const openDayCount = (tab: GenderTab) => new Set(slots[tab].map((s) => s.day)).size;
+
+  const timeSelect = (slot: SavedSlot, field: "startTime" | "endTime", invalid: boolean) => (
+    <TimeField
+      value={slot[field]}
+      onChange={(value) => updateRange(slot.id, field, value)}
+      aria-label={`${DAY_FULL_LABELS[slot.day]} ${field === "startTime" ? "açılış" : "bağlanış"}`}
+      invalid={invalid}
+    />
+  );
+
+  const ICON_BUTTON =
+    "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#64748b] transition-colors hover:bg-[#f0f3f6] hover:text-[#14234b] disabled:cursor-not-allowed disabled:opacity-40";
+
+  const resetAll = () => {
+    const { resetStep3Data } = useGymStore.getState();
+    resetStep3Data();
+    setSlots({ generalWorkHours: [], workHoursMan: [], workHoursWoman: [] });
+  };
 
   return (
-    <div className="w-full bg-white rounded-[12px] border border-[#ECECED] p-5 sm:p-7 flex flex-col gap-9 font-sans animate-in fade-in duration-500">
-      <div className="flex flex-col gap-10">
-        
-        {/* Header & Languages */}
-        <div className="border-b border-[#ECECED] flex items-center justify-between pb-1">
-          <h2 className="text-[20px] font-semibold text-black leading-[30px]">Zal məlumatları</h2>
-          <div className="flex items-center gap-[34px] text-base text-center">
-            <div className="w-[26px] border-b border-[#00B4CC] flex flex-col items-center justify-center p-[2px]">
-              <span className="leading-[24px]">Az</span>
-            </div>
-            <div className="w-[26px] flex flex-col items-center justify-center p-[2px] cursor-pointer hover:opacity-70 transition-opacity text-slate-400">
-              <span className="leading-[24px]">Ru</span>
-            </div>
-            <div className="w-[26px] flex flex-col items-center justify-center p-[2px] cursor-pointer hover:opacity-70 transition-opacity text-slate-400">
-              <span className="leading-[24px]">En</span>
-            </div>
-          </div>
-        </div>
+    <div className="flex w-full flex-col gap-6 font-sans">
+      <StepHeader
+        title="İş saatları"
+        hint="Açıq olduğu günləri yandırın və saatları seçin. Kişi və ya qadınlar üçün ayrıca saatlar varsa, onları uyğun bölmədə qeyd edin."
+      />
 
-        {/* Main Content Area */}
-        <div className="flex flex-col gap-7 text-base">
-          
-          {/* Gender Tabs */}
-          <div className="flex w-full items-center justify-between gap-3 sm:gap-5 overflow-x-auto pb-2 sm:pb-0">
-            {[
-              { id: "generalWorkHours" as GenderTab, label: "Ümumi zal" },
-              { id: "workHoursMan" as GenderTab, label: "Yalnız kişilər" },
-              { id: "workHoursWoman" as GenderTab, label: "Yalnız qadınlar" },
-            ].map((tab) => {
-              const isActive = activeTab === tab.id;
+      <div role="tablist" aria-label="Kimlər üçün" className="grid w-full grid-cols-3 gap-2">
+        {[
+          { id: "generalWorkHours" as GenderTab, label: "Hamı üçün" },
+          { id: "workHoursMan" as GenderTab, label: "Kişilər" },
+          { id: "workHoursWoman" as GenderTab, label: "Qadınlar" },
+        ].map((tab) => {
+          const days = openDayCount(tab.id);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(CHOICE, "w-full gap-2 whitespace-nowrap", activeTab === tab.id && CHOICE_ON)}
+            >
+              {tab.label}
+              <span className={cn("rounded-[4px] px-1.5 py-0.5 text-[11.5px] font-medium tabular-nums", days ? "bg-[#00b4cc]/12 text-[#00808f]" : "bg-[#f0f3f6] text-[#94a3b8]")}>
+                {days ? `${days} gün` : "boş"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-[6px] border border-[#e6ebf0] bg-[#fafbfc] p-4">
+        <span className="text-[13px] font-semibold text-[#14234b]">Bir neçə günə eyni saat</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Günlər">
+            {DAY_SHORT_LABELS.map((d) => {
+              const on = bulkDays.has(d.key);
               return (
                 <button
-                  key={tab.id}
+                  key={d.key}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  aria-pressed={on}
+                  title={DAY_FULL_LABELS[d.key]}
+                  onClick={() => toggleBulkDay(d.key)}
                   className={cn(
-                    "flex-1 min-w-[120px] h-[48px] rounded-[32px] flex items-center justify-center px-4 sm:px-[28px] py-[8px] transition-all font-medium leading-[24px] whitespace-nowrap",
-                    isActive 
-                      ? "bg-[#00B4CC] text-white" 
-                      : "bg-white border border-[#00B4CC] text-black hover:bg-slate-50"
+                    "h-9 min-w-11 cursor-pointer rounded-[4px] border px-2 text-[13px] font-medium transition-colors",
+                    on ? "border-[#00b4cc] bg-[#00b4cc] text-white hover:bg-[#00a3b9]" : "border-[#dfe5eb] bg-white text-[#476c8c] hover:border-[#00b4cc]/60 hover:text-[#14234b]",
                   )}
                 >
-                  {tab.label}
+                  {d.label}
                 </button>
-              )
-            })}
-          </div>
-
-          {/* Week Days Indicators (with checkboxes) */}
-          <div className="flex w-full items-center justify-between gap-2 sm:gap-[18.5px] text-[14px] text-center overflow-x-auto pb-2 sm:pb-0">
-            {DAY_SHORT_LABELS.map((day) => {
-              const hasSlot = activeDays.has(day.key);
-              return (
-                <div 
-                  key={day.key}
-                  className="flex-1 min-w-[50px] h-[40px] rounded-[12px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col items-center justify-center py-[11px]"
-                >
-                  <div className="flex items-center gap-1 sm:gap-[9px]">
-                    <div className="w-4 h-4 sm:w-6 sm:h-6 flex items-center justify-center">
-                      <div className={cn(
-                        "w-4 h-4 sm:w-[18px] sm:h-[18px] rounded flex items-center justify-center border transition-colors",
-                        hasSlot ? "bg-[#00B4CC] border-[#00B4CC]" : "bg-white border-[#D1D5DB]"
-                      )}>
-                        {hasSlot && <Check size={12} strokeWidth={3} className="text-white" />}
-                      </div>
-                    </div>
-                    <span className="leading-[18px]">{day.label}</span>
-                  </div>
-                </div>
               );
             })}
           </div>
-
-          {/* Working Hours Header & Add Button */}
-          <div className="flex items-center justify-between h-[47px] mt-2">
-            <div className="flex flex-col items-start">
-              <h3 className="text-[18px] font-semibold tracking-[-0.44px] leading-[27px]">İş saatları</h3>
-            </div>
-            <button 
-              type="button"
-              onClick={() => { setEditingGroup(null); setModalOpen(true); }} 
-              className="h-[35px] w-[140px] sm:w-[176px] rounded-[4px] bg-[#00B4CC] flex items-center justify-center px-2 py-1 gap-2 sm:gap-3 text-[14px] font-medium text-white hover:bg-[#009DB3] transition-colors shadow-sm"
-            >
-              <Plus size={16} />
-              <span className="tracking-[-0.15px] leading-[20px]">Əlavə et</span>
-            </button>
+          <div className="flex items-center gap-2">
+            {(["startTime", "endTime"] as const).map((field, i) => (
+              <span key={field} className="flex items-center gap-2">
+                {i === 1 && <span className="text-[#94a3b8]">–</span>}
+                <TimeField
+                  value={bulkRange[field]}
+                  onChange={(value) => setBulkRange((r) => ({ ...r, [field]: value }))}
+                  aria-label={field === "startTime" ? "Açılış" : "Bağlanış"}
+                  invalid={Boolean(bulkError)}
+                />
+              </span>
+            ))}
           </div>
- 
-          {/* Time Slots List */}
-          <div className="flex flex-col gap-4">
-            {groupedConfigs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-slate-300 border-2 border-dashed border-slate-100 rounded-[24px] bg-slate-50/50">
-                <Clock size={32} className="mb-3 opacity-20" />
-                <p className="text-sm font-medium italic text-slate-400">Bu zal üçün hələ iş saatı əlavə edilməyib</p>
-              </div>
-            ) : (
-              groupedConfigs.map((group, groupIdx) => (
-                <div key={groupIdx} className="flex flex-col gap-4 pt-4 sm:pt-6">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-[18px] font-semibold tracking-[-0.44px] leading-[27px]">
-                      {formatDayGroup(group.days)}
-                    </h4>
-                  </div>
-                  <div className="flex flex-col gap-[16px] text-[14px] text-[#4A5565]">
-                    {group.slots.map((slot, index) => (
-                      <div key={slot.id} className="min-h-[73px] bg-[#F9FAFB] rounded-[14px] border border-[#E5E7EB] flex flex-wrap items-center justify-between p-3 sm:px-4 gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-[38px] h-[38px] rounded-[10px] bg-white border border-[#E5E7EB] flex items-center justify-center shrink-0">
-                            <span className="font-medium tracking-[-0.15px] leading-[20px]">{index + 1}</span>
-                          </div>
-                          <div className="flex items-center gap-2 h-[38.7px] text-[16px] text-[#161515]">
-                            <div className="w-[98px] rounded-[10px] bg-white border border-[#E5E7EB] flex flex-col items-start px-[15px] py-[8px]">
-                              <div className="w-full flex items-center gap-[9px]">
-                                <Clock size={13} className="text-[#00B4CC]" />
-                                <span className="font-medium tracking-[-0.31px] leading-[24px]">{slot.startTime}</span>
-                              </div>
-                            </div>
-                            <span className="text-[#99A1AF] font-medium tracking-[-0.31px] leading-[24px]">—</span>
-                            <div className="w-[98px] rounded-[10px] bg-white border border-[#E5E7EB] flex flex-col items-start px-[15px] py-[8px]">
-                              <div className="w-full flex items-center gap-[9px]">
-                                <Clock size={13} className="text-[#00B4CC]" />
-                                <span className="font-medium tracking-[-0.31px] leading-[24px]">{slot.endTime}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="w-[94px] flex items-center justify-end gap-3 ml-auto">
-                          <button 
-                            type="button"
-                            onClick={() => {
-                              setEditingGroup({ days: group.days, startTime: slot.startTime, endTime: slot.endTime });
-                              setModalOpen(true);
-                            }}
-                            className="w-[30px] h-[30px] rounded bg-[#EEE1FB] flex items-center justify-center text-[#9035E9] hover:opacity-80 transition-opacity"
-                          >
-                            <Pencil size={18} />
-                          </button>
-                          <button 
-                            type="button"
-                            onClick={() => {
-                              setSlots(prev => ({
-                                ...prev,
-                                [activeTab]: prev[activeTab].filter(s => 
-                                  !(s.day && group.days.includes(s.day) && s.startTime === slot.startTime && s.endTime === slot.endTime)
-                                )
-                              }));
-                            }}
-                            className="w-[30px] h-[30px] rounded bg-[#F103031A] flex items-center justify-center text-[#F10303] hover:opacity-80 transition-opacity"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+          <button
+            type="button"
+            onClick={applyBulk}
+            disabled={Boolean(bulkError) || bulkDays.size === 0}
+            className="h-9 cursor-pointer rounded-[6px] bg-[#00b4cc] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#00a3b9] disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
+          >
+            Tətbiq et
+          </button>
+        </div>
+        {bulkError ? <p role="alert" className="text-[12px] font-medium text-[#c62a2f]">{bulkError}</p> : null}
+      </div>
+
+      <ul role="tabpanel" className="divide-y divide-[#eef1f4] overflow-hidden rounded-[6px] border border-[#e6ebf0]">
+        {DAYS_ORDER.map((day) => {
+          const ranges = rangesOf(day);
+          const open = ranges.length > 0;
+          const error = dayRangeError(ranges);
+          const lastEnd = ranges.at(-1)?.endTime ?? "";
+          return (
+            <li key={day} className={cn("flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start", error && "bg-[#e5484d]/[0.03]")}>
+              <label className="flex h-9 w-[190px] shrink-0 cursor-pointer items-center gap-3">
+                <Switch checked={open} onCheckedChange={(on) => setDayOpen(day, on)} aria-label={`${DAY_FULL_LABELS[day]} açıqdır`} className={SWITCH_CLASS} />
+                <span className={cn("text-[14px] font-medium", open ? "text-[#14234b]" : "text-[#94a3b8]")}>{DAY_FULL_LABELS[day]}</span>
+              </label>
+
+              {open ? (
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  {ranges.map((slot) => (
+                    <div key={slot.id} className="flex items-center gap-2">
+                      {timeSelect(slot, "startTime", Boolean(error))}
+                      <span className="text-[#94a3b8]">–</span>
+                      {timeSelect(slot, "endTime", Boolean(error))}
+                      <button type="button" onClick={() => removeRange(slot.id)} aria-label="Saatı sil" className={ICON_BUTTON}>
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ))}
+                  {error ? <p role="alert" className="text-[12px] font-medium text-[#c62a2f]">{error}</p> : null}
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+              ) : (
+                <span className="flex h-9 flex-1 items-center text-[13px] text-[#94a3b8]">Bağlı</span>
+              )}
 
-      {/* Rest Days Section */}
-      <div className="bg-white rounded-[14px] pt-[25px] pb-[1px] flex flex-col gap-4 font-sans text-[14px]">
-        <h3 className="text-[18px] font-semibold tracking-[-0.44px] leading-[28px]">İstirahət günü</h3>
-        
-        <div className="flex w-full items-center justify-between gap-2 sm:gap-3 relative overflow-x-auto pb-2 sm:pb-0 pointer-events-none">
-          {DAY_SHORT_LABELS.map((day) => {
-            const isRest = computedRestDays.has(day.key);
-            return (
-              <div
-                key={day.key}
-                className={cn(
-                  "flex-1 min-w-[50px] h-[48px] rounded-[10px] border-[2px] flex items-center justify-center px-2 py-3 transition-colors",
-                  isRest 
-                    ? "border-[#F10303] text-[#F10303] bg-[#F9FAFB]" 
-                    : "bg-[#F9FAFB] border-[#E5E7EB] text-[#364153]"
-                )}
-              >
-                <span className="font-medium leading-[20px] tracking-[-0.15px]">{day.label}</span>
-              </div>
-            );
-          })}
-        </div>
+              {open ? (
+                <div className="flex shrink-0 items-center gap-1 sm:ml-auto">
+                  <button type="button" onClick={() => addRange(day)} disabled={toMinutes(lastEnd) >= 23 * 60} title="Fasilədən sonra ikinci saat əlavə et" className={cn(ICON_BUTTON, "w-auto gap-1.5 px-2.5 text-[13px] font-medium")}>
+                    <Plus size={15} /> Saat
+                  </button>
+                  <button type="button" onClick={() => copyToAllDays(day)} title="Bu saatları bütün günlərə tətbiq et" aria-label="Bütün günlərə tətbiq et" className={ICON_BUTTON}>
+                    <Copy size={15} />
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
 
-        <p className="text-[#6A7282] leading-[20px] tracking-[-0.15px]">İstirahət günündə dərs saatları əlavə edilə bilməz</p>
-      </div>
 
-      {/* Footer Buttons */}
-      <div className="flex flex-col sm:flex-row items-center justify-end gap-3 sm:gap-5 text-center text-[16px] mt-2">
-        <button
-          type="button"
-          onClick={() => {
-            const { resetStep3Data } = useGymStore.getState();
-            resetStep3Data();
-            setSlots({
-              generalWorkHours: [],
-              workHoursMan: [],
-              workHoursWoman: [],
-            });
-          }}
-          className="w-full sm:w-[280px] h-[48px] rounded-[10px] bg-white border border-[#00B4CC] flex items-center justify-center px-4 py-2 text-black hover:bg-slate-50 transition-colors"
-        >
-          <span className="font-medium leading-[24px]">Sıfırla</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          disabled={isSubmitting}
-          className="w-full sm:w-[280px] h-[48px] rounded-[10px] bg-[#00B4CC] text-white flex items-center justify-center px-4 py-2 hover:bg-[#009DB3] transition-colors disabled:opacity-50"
-        >
-          {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : <span className="font-medium leading-[24px]">Növbəti</span>}
-        </button>
-      </div>
-
-      <AddClassTimeModal
-        open={modalOpen}
-        onOpenChange={(val) => {
-          setModalOpen(val);
-          if (!val) setEditingGroup(null);
-        }}
-        editData={editingGroup ? { days: editingGroup.days, startTime: editingGroup.startTime, endTime: editingGroup.endTime } : null}
-        onSubmit={(data) => {
-          const timeToMin = (t: string) => {
-            const [h, m] = t.split(':').map(Number);
-            return h * 60 + m;
-          };
-
-          const newStart = timeToMin(data.startTime);
-          const newEnd = timeToMin(data.endTime);
-          const targetDays = data.days || (data.day ? [data.day] : []);
-
-          if (editingGroup) {
-            // Check conflicts for each day in the NEW selection (excluding the slot we are editing)
-            let hasConflict = false;
-            for (const day of targetDays) {
-              const conflict = slots[activeTab].find(s => {
-                if (s.day !== day) return false;
-                if (editingGroup.days.includes(s.day) && s.startTime === editingGroup.startTime && s.endTime === editingGroup.endTime) {
-                  return false;
-                }
-                const sStart = timeToMin(s.startTime);
-                const sEnd = timeToMin(s.endTime);
-                return (newStart < sEnd) && (sStart < newEnd);
-              });
-              if (conflict) {
-                hasConflict = true;
-                break;
-              }
-            }
-
-            if (hasConflict) {
-              return toast.error("Bu zaman intervalı digəri ilə kəsişir və ya artıq mövcuddur");
-            }
-
-            // Remove the old slots matching editingGroup.days and old time
-            const filteredSlots = slots[activeTab].filter(s => 
-              !(s.day && editingGroup.days.includes(s.day) && s.startTime === editingGroup.startTime && s.endTime === editingGroup.endTime)
-            );
-
-            // Add the new slots for each day in targetDays
-            const newSlotsForGroup = targetDays.map(day => ({
-              day,
-              startTime: data.startTime,
-              endTime: data.endTime,
-              id: Math.random().toString()
-            }));
-
-            setSlots(prev => ({
-              ...prev,
-              [activeTab]: [...filteredSlots, ...newSlotsForGroup]
-            }));
-            setEditingGroup(null);
-          } else {
-            // Check conflict for each of the target days we are adding to
-            let hasConflict = false;
-            for (const day of targetDays) {
-              const conflict = slots[activeTab].find(s => {
-                if (s.day !== day) return false;
-                const sStart = timeToMin(s.startTime);
-                const sEnd = timeToMin(s.endTime);
-                return (newStart < sEnd) && (sStart < newEnd);
-              });
-              if (conflict) {
-                hasConflict = true;
-                break;
-              }
-            }
-
-            if (hasConflict) {
-              return toast.error("Bu zaman intervalı digəri ilə kəsişir və ya artıq mövcuddur");
-            }
-
-            const newSlots = targetDays.map(day => ({
-              day,
-              startTime: data.startTime,
-              endTime: data.endTime,
-              id: Math.random().toString()
-            }));
-
-            setSlots(prev => ({
-              ...prev,
-              [activeTab]: [...prev[activeTab], ...newSlots]
-            }));
-          }
-        }}
-      />
+      <StepFooter onReset={resetAll} onNext={handleNext} busy={isSubmitting} />
     </div>
   );
 }

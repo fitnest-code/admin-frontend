@@ -13,6 +13,7 @@ import { SuccessAnimationModal } from "@/components/ui/success-animation-modal";
 
 import { useT } from "@/lib/i18n";
 import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
+import { PhoneInput } from "@/components/ui/phone-input";
 
 export function AdminsTab() {
   const t = useT();
@@ -204,7 +205,7 @@ export function AdminsTab() {
         defaultWidth: 160,
         minWidth: 120,
         maxWidth: 220,
-        render: (admin) => <span className="block truncate">{admin.phone || "+994 00 000 00 00"}</span>,
+        render: (admin) => <span className="block truncate">{admin.phone || "—"}</span>,
       },
       {
         id: "email",
@@ -367,12 +368,11 @@ export function AdminsTab() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-medium text-[#364153]">{t.common.phone}</label>
-                <input 
-                  type="text"
+                <PhoneInput
                   value={form.phoneNumber}
-                  onChange={e => {setForm({...form, phoneNumber: e.target.value}); setFormErrors({...formErrors, phoneNumber: ""});}}
-                  className={cn("w-full h-11 px-4 bg-white border rounded-xl outline-none text-[14px] transition-all", formErrors.phoneNumber ? "border-red-500 focus:border-red-500" : "border-[#dddcdc] focus:border-[#00b4cc]")}
-                  placeholder={t.placeholder.phone}
+                  onChange={(value) => { setForm({ ...form, phoneNumber: value }); setFormErrors({ ...formErrors, phoneNumber: "" }); }}
+                  invalid={Boolean(formErrors.phoneNumber)}
+                  aria-label={t.common.phone}
                 />
                 {formErrors.phoneNumber && <span className="text-[12px] text-red-500">{formErrors.phoneNumber}</span>}
               </div>

@@ -7,10 +7,7 @@ import { cn } from '@/lib/utils'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowDown01Icon, Logout03Icon, SidebarLeft01Icon } from '@hugeicons/core-free-icons'
 import { NAV_SECTIONS, SETTINGS_ITEM, activeNavItem, type NavItem, type NavSection } from '@/lib/nav-config'
-import { useGymStore } from '@/lib/store/gym-store'
 import { useUIStore } from '@/lib/store/ui-store'
-import { useRouter } from 'next/navigation'
-import { ExitConfirmationModal } from '../gyms/modals/exit-confirmation-modal'
 
 import { useT } from '@/lib/i18n'
 import { useLogout } from '@/lib/auth/use-logout'
@@ -33,11 +30,7 @@ const sectionOf = (item: NavItem | undefined): NavSection | undefined =>
 export function Sidebar({ className }: SidebarProps) {
   const t = useT()
   const { sidebarCollapsed: collapsed, toggleSidebar } = useUIStore()
-  const [showExitConfirm, setShowExitConfirm] = useState(false)
-  const [pendingHref, setPendingHref] = useState<string | null>(null)
   const pathname = usePathname()
-  const { gymId, resetGym } = useGymStore()
-  const router = useRouter()
   const logout = useLogout()
 
   const current = useMemo(() => activeNavItem(pathname), [pathname])
@@ -47,20 +40,6 @@ export function Sidebar({ className }: SidebarProps) {
   useEffect(() => {
     if (routeSection) setOpen((prev) => (prev.has(routeSection.key) ? prev : new Set(prev).add(routeSection.key)))
   }, [routeSection])
-
-  const handleLinkClick = (e: React.MouseEvent, href: string) => {
-    if (pathname === '/gyms/new' && gymId && href !== '/gyms/new') {
-      e.preventDefault()
-      setPendingHref(href)
-      setShowExitConfirm(true)
-    }
-  }
-
-  const handleConfirmExit = () => {
-    resetGym()
-    setShowExitConfirm(false)
-    if (pendingHref) router.push(pendingHref)
-  }
 
   const onSection = (section: NavSection) => {
     if (collapsed) {
@@ -97,7 +76,7 @@ export function Sidebar({ className }: SidebarProps) {
         aria-label="Main navigation"
       >
         <div className="flex h-[68px] shrink-0 items-center justify-between pr-3 pl-[18px]" style={{ width: SIDEBAR_WIDTH }}>
-          <Link href="/" onClick={(e) => handleLinkClick(e, '/')} aria-label="FitNest" className="flex items-center gap-2.5">
+          <Link href="/" aria-label="FitNest" className="flex items-center gap-2.5">
             <img src="/brand/fitnest-mark.svg" alt="" width={28} height={28} />
             <span className={cn(label, 'text-[17px] font-semibold tracking-[-0.02em] text-[#14234b]')}>FitNest</span>
           </Link>
@@ -154,7 +133,6 @@ export function Sidebar({ className }: SidebarProps) {
                           <li key={item.key}>
                             <Link
                               href={item.href}
-                              onClick={(e) => handleLinkClick(e, item.href)}
                               aria-current={active ? 'page' : undefined}
                               className={cn(row(active), '!h-9 !px-2.5')}
                             >
@@ -180,7 +158,6 @@ export function Sidebar({ className }: SidebarProps) {
             )}
             <Link
               href={SETTINGS_ITEM.href}
-              onClick={(e) => handleLinkClick(e, SETTINGS_ITEM.href)}
               title={collapsed ? t.nav[SETTINGS_ITEM.labelKey] : undefined}
               aria-current={current === SETTINGS_ITEM ? 'page' : undefined}
               className={row(current === SETTINGS_ITEM)}
@@ -206,12 +183,6 @@ export function Sidebar({ className }: SidebarProps) {
         </div>
       </aside>
 
-      {showExitConfirm && (
-        <ExitConfirmationModal
-          onConfirm={handleConfirmExit}
-          onCancel={() => setShowExitConfirm(false)}
-        />
-      )}
     </>
   )
 }

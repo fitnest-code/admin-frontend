@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import '@/styles/leaflet-setup.css'
 import { AppProviders } from './providers'
 // Same icon as the landing site.
 import Logo from '@/public/favicon-fitnest.png'

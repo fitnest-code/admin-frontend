@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react'
-import { Loader2, Copy } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useGymDetailsAdmin, useUpdateGymDetails } from '@/lib/query/gym-query'
 import { GymDescriptionResponse, CategoryDetail } from '@/lib/types/gym'
 import { toast } from 'sonner'
 import { useGymStore } from '@/lib/store/gym-store'
 import styles from './info-tab.module.css'
+import { PhoneInput } from "@/components/ui/phone-input";
 
 export function ContactTab() {
   const gymId = useGymStore((s) => s.gymId)
@@ -154,16 +155,11 @@ export function ContactTab() {
 
           {activeCategoryId !== null && (
             <div className="w-full max-w-md mt-2 flex flex-col items-start gap-3">
-              <div className="self-stretch h-[44px] rounded-lg bg-white border border-[#ececed] flex items-center p-[0px_12px] text-sm focus-within:border-[#00B4CC] transition-colors relative">
-                <input
-                  type="text"
-                  value={catPhones[activeCategoryId] || ''}
-                  onChange={(e) => setCatPhones(prev => ({ ...prev, [activeCategoryId!]: e.target.value }))}
-                  placeholder="+994 XX XXX XX XX"
-                  className="bg-transparent text-foreground outline-none w-full h-full"
-                />
-                <Copy size={18} className="absolute right-4 text-[#94979c] cursor-pointer hover:text-[#00B4CC]" />
-              </div>
+              <PhoneInput
+                value={catPhones[activeCategoryId] || ''}
+                onChange={(value) => setCatPhones(prev => ({ ...prev, [activeCategoryId!]: value }))}
+                aria-label="Telefon nömrəsi"
+              />
             </div>
           )}
         </div>

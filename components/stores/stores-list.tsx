@@ -1,21 +1,17 @@
 'use client'
 
 import { TablePagination } from '@/components/ui/table-pagination'
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, ChevronDown, Check, MoreVertical, Plus, Loader2, Eye, Trash2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import Image from 'next/image'
+import { Plus, Loader2, Eye, Trash2 } from 'lucide-react'
 import { STORE_SORT_OPTIONS } from '@/lib/stores-data'
 import { useAdminStoresQuery, type AdminStoreSort, type AdminStoreListItem } from '@/modules/stores'
 import { ConfirmDeleteModal } from '../gyms/modals/confirm-delete-modal'
 import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
 import { useDeleteStore } from '@/lib/query/store-query'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
+import { RowActionsMenu } from '@/components/ui/row-actions-menu'
+import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 
 const PAGE_SIZE = 10
@@ -31,6 +27,7 @@ export function StoresList() {
   const [sortBy, setSortBy] = useState<AdminStoreSort>('newest')
   const [page, setPage] = useState(1)
   const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [selected, setSelected] = useState<Map<number, AdminStoreListItem>>(new Map())
 
   const [modalConfig, setModalConfig] = useState<{ isOpen: boolean; message: string; type: "success" | "error" }>({
     isOpen: false,
@@ -58,6 +55,39 @@ export function StoresList() {
   // Backend-dən gələn data
   const stores = data?.items ?? []
   const total = data?.total ?? 0
+
+  // A new search or sort is a new list: start the selection over.
+  useEffect(() => setSelected(new Map()), [debouncedSearch, sortBy])
+
+  const allOnPage = stores.length > 0 && stores.every((s) => selected.has(s.id))
+  const someOnPage = stores.some((s) => selected.has(s.id))
+
+  function toggleAll() {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      stores.forEach((s) => (allOnPage ? next.delete(s.id) : next.set(s.id, s)))
+      return next
+    })
+  }
+
+  function toggleOne(id: number) {
+    const store = stores.find((s) => s.id === id)
+    if (!store) return
+    setSelected((prev) => {
+      const next = new Map(prev)
+      if (!next.delete(id)) next.set(id, store)
+      return next
+    })
+  }
+
+  function exportSelected() {
+    const cell = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const rows = [['Mağaza adı', 'Ünvan', 'Telefon nömrəsi'], ...Array.from(selected.values(), (s) => [s.name, s.fullAddress, s.phone])]
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' }))
+    const link = Object.assign(document.createElement('a'), { href: url, download: `stores_${new Date().toISOString().slice(0, 10)}.csv` })
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   const columns: AdminDataTableColumn<AdminStoreListItem>[] = useMemo(
     () => [
@@ -108,35 +138,13 @@ export function StoresList() {
         reorderable: false,
         hideable: false,
         render: (store) => (
-          <div className="relative flex justify-center" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground transition-all duration-200 outline-none"
-                  aria-label="Ətraflı seçimlər"
-                >
-                  <MoreVertical size={20} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[180px] flex flex-col gap-3 rounded-[12px] border border-[#ECECED] bg-white p-3 shadow-lg">
-                <DropdownMenuItem
-                  onClick={() => router.push(`/stores/${store.id}`)}
-                  className="flex w-full items-center gap-2 border-b border-[#ECECED] pb-3 text-base font-normal text-black hover:opacity-70 transition-opacity cursor-pointer focus:bg-transparent px-0 py-0 rounded-none"
-                >
-                  <Eye size={16} className="text-[#333333]" />
-                  <span className="leading-none">Detallı bax</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setDeleteId(store.id)}
-                  className="flex w-full items-center gap-2 text-base font-normal text-[#F10303] hover:opacity-70 transition-opacity cursor-pointer focus:bg-transparent px-0 py-0"
-                >
-                  <Trash2 size={16} />
-                  <span className="leading-none">Sil</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <RowActionsMenu
+            label="Ətraflı seçimlər"
+            actions={[
+              { label: 'Detallı bax', icon: Eye, onSelect: () => router.push(`/stores/${store.id}`) },
+              { label: 'Sil', icon: Trash2, onSelect: () => setDeleteId(store.id), danger: true },
+            ]}
+          />
         ),
       },
     ],
@@ -165,22 +173,21 @@ export function StoresList() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Mağaza adı, Şəhər, Ünvan axtar..."
-            className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none focus:border-[#00B4CC] transition-colors"
-          />
-        </div>
-        
-        <SortDropdown value={sortBy} onChange={(v) => { setSortBy(v); setPage(1) }} />
-        
+      <div className="flex flex-wrap items-center gap-3">
+        <ListSearch value={search} onChange={setSearch} placeholder="Mağaza adı, Şəhər, Ünvan axtar..." />
+        <SortMenu
+          title="Sırala"
+          value={sortBy}
+          options={STORE_SORT_OPTIONS as { value: AdminStoreSort; label: string }[]}
+          onChange={(v) => {
+            setSortBy(v)
+            setPage(1)
+          }}
+        />
+
         <button
           onClick={() => router.push(`/stores/new`)}
-          className="flex items-center gap-1.5 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white hover:bg-[#008799] transition-colors"
+          className="flex h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-[#00B4CC] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#008799]"
         >
           <Plus size={15} /> Mağaza yarat
         </button>
@@ -194,6 +201,22 @@ export function StoresList() {
         isLoading={isLoading}
         emptyTitle={debouncedSearch ? 'Axtarışa uyğun mağaza tapılmadı.' : 'Siyahı boşdur.'}
         onRowClick={(store) => router.push(`/stores/${store.id}`)}
+        selectedCount={selected.size}
+        selectedLabel={`${selected.size} mağaza seçildi`}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <button type="button" onClick={exportSelected} className="fn-control">
+            <Image src="/export-icon.svg" width={15} height={15} alt="" />
+            <span>Export</span>
+          </button>
+        }
+        selection={{
+          headerChecked: allOnPage,
+          headerIndeterminate: someOnPage && !allOnPage,
+          onToggleAll: toggleAll,
+          isRowSelected: (id) => selected.has(Number(id)),
+          onToggleRow: (id) => toggleOne(Number(id)),
+        }}
       />
 
       {!isLoading && <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />}
@@ -219,36 +242,6 @@ export function StoresList() {
         message={modalConfig.message}
         type={modalConfig.type}
       />
-    </div>
-  )
-}
-
-// ── Köməkçi Komponentlər (Sort) ───────────────────────────────────
-
-function SortDropdown({ value, onChange }: { value: AdminStoreSort; onChange: (v: AdminStoreSort) => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
-  }, [])
-
-  return (
-    <div className="relative" ref={ref}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="fn-select">
-        {STORE_SORT_OPTIONS.find(o => o.value === value)?.label || 'Sırala'}
-        <ChevronDown size={14} />
-      </button>
-      {open && (
-        <div role="listbox" className="fn-menu is-right right-0 w-56">
-          {STORE_SORT_OPTIONS.map(o => (
-            <button key={o.value} onClick={() => { onChange(o.value as AdminStoreSort); setOpen(false) }} role="option" aria-selected={value === o.value} className="fn-menu-item">
-              <Check size={14} className={cn('fn-menu-check', value !== o.value && 'opacity-0')} />
-              <span>{o.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

@@ -2,7 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
-import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
+import { StatusSwitch } from '@/components/ui/status-switch'
+import { useToggleGymStatus } from '@/modules/gyms'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { GYM_TABS, type Gym } from '@/lib/gyms-data'
@@ -62,7 +66,36 @@ interface GymDetailProps {
 export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const t = useT()
   const { gymId, currentTab, setCurrentTab, resetGym, setGymId, markStepCompleted, completedSteps } = useGymStore()
-  const { mutate: deleteGymMutate } = useDeleteGym()
+  const { mutate: deleteGymMutate, isPending: isDeleting } = useDeleteGym()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const toggleStatus = useToggleGymStatus()
+  const gymStatus = gym.status?.toUpperCase()
+
+  function handleToggleStatus() {
+    if (toggleStatus.isPending) return
+    toggleStatus.mutate(
+      { id: String(gym.id), enabled: gymStatus !== 'ACTIVE' },
+      {
+        onSuccess: () => toast.success(t.gyms.statusUpdated),
+        onError: () => toast.error(t.gyms.statusUpdateFailed),
+      },
+    )
+  }
+
+  function handleDelete() {
+    deleteGymMutate(Number(gym.id), {
+      onSuccess: () => {
+        setDeleteOpen(false)
+        toast.success(t.gyms.deleted)
+        router.push('/gyms')
+      },
+      onError: (error: any) => {
+        const data = error?.response?.data?.error
+        const deps = data?.details?.dependencies
+        toast.error(deps?.length ? `${t.gyms.cannotDeletePrefix}${deps.map((d: any) => d.reason).join(', ')}` : data?.message || error?.message || t.gyms.deleteFailed)
+      },
+    })
+  }
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
   const roleUpper = user?.role?.toUpperCase()
@@ -155,33 +188,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
     }
   }, [gym?.id, gymId, setGymId])
 
-  const isCompletedRef = useRef(false)
-
-  const gymIdRef = useRef(gymId)
-  useEffect(() => {
-    gymIdRef.current = gymId
-  }, [gymId])
-
-  useEffect(() => {
-    return () => {
-      // Cleanup: delete draft gym if user leaves the page/unmounts
-      if (isNew && gymIdRef.current && !isCompletedRef.current) {
-        deleteGymMutate(gymIdRef.current)
-      }
-    }
-  }, [isNew, deleteGymMutate])
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isNew && gymIdRef.current && !isCompletedRef.current) {
-        e.preventDefault()
-        e.returnValue = ''
-      }
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isNew])
-
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const tabParam = searchParams.get('tab')
@@ -225,10 +231,9 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
     }
   }, [isGymAdmin, activeTab, isYogaOrPilates])
 
-  const handleConfirmExit = () => {
-    if (isNew && gymId) {
-      deleteGymMutate(gymId)
-    }
+  // The wizard never creates anything on the server before "Zalı yarat", so leaving only decides what happens to the local draft.
+  const handleKeepDraft = () => router.push('/gyms')
+  const handleDiscardDraft = () => {
     resetGym()
     router.push('/gyms')
   }
@@ -291,7 +296,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         case 'plans':
           return <StepPlans onNext={goToNext} />
         case 'admins':
-          return <StepAdmins onComplete={() => { isCompletedRef.current = true; }} />
+          return <StepAdmins onComplete={() => {}} />
         default:
           return <StepInfo onNext={goToNext} />
       }
@@ -328,92 +333,92 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   }
 
   if (isNew) {
+    const stepIndex = Math.max(0, WIZARD_TABS.findIndex((tab) => tab.key === activeTab))
     return (
       <div className="flex flex-col w-full font-sans">
-        {/* Page Header */}
-        <div className="mb-5 flex items-center justify-between border-b border-[#ececed] pb-4">
-           <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                 <button
-                   onClick={() => activeTab === 'info' ? setShowExitConfirm(true) : goToPrevious()}
-                   className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-[#00B4CC] transition-colors flex items-center gap-1.5"
-                 >
-                   <ArrowLeft size={12} strokeWidth={3} />
-                   {t.gyms.goBack}
-                 </button>
-              </div>
-           </div>
-           
-           <div className="flex items-center gap-4">
-              <button className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 rounded-md">
-                 <Image src="/Sidebar/X.svg" width={18} height={18} alt="Delete" className="opacity-40" />
-              </button>
-           </div>
+        {/* Page Header: one row */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (activeTab === 'info' ? setShowExitConfirm(true) : goToPrevious())}
+              aria-label={t.gyms.goBack}
+              title={t.gyms.goBack}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <h1 className="text-lg font-semibold text-[#14234b]">{t.gyms.newGym}</h1>
+            <span title="Məlumatlar bu cihazda saxlanılır. Zal yalnız son addımda «Zalı yarat» basıldıqda yaradılır." className="rounded-[4px] bg-[#f59e0b]/12 px-2 py-0.5 text-[12px] font-semibold text-[#b45309]">
+              Qaralama
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[13px] font-medium text-[#476c8c] tabular-nums">
+              {stepIndex + 1} / {WIZARD_TABS.length}
+            </span>
+            <span className="h-1.5 w-32 overflow-hidden rounded-[2px] bg-[#e6ebf0]" aria-hidden>
+              <span className="block h-full bg-[#00b4cc] transition-[width] duration-300" style={{ width: `${((stepIndex + 1) / WIZARD_TABS.length) * 100}%` }} />
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowExitConfirm(true)}
+              aria-label={t.common.close}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          {/* Left Side: Vertical Stepper */}
-          <aside className="w-full lg:w-[220px] shrink-0 bg-white rounded-xl p-4 shadow-sm border border-[#ececed]/50">
-            <div className="flex flex-col items-start px-2">
+        <div className="flex flex-col items-start gap-5 lg:flex-row">
+          {/* Left Side: Steps */}
+          <nav aria-label={t.gyms.newGym} className="w-full shrink-0 overflow-x-auto rounded-[6px] border border-[#e6ebf0] bg-white p-2 lg:sticky lg:top-4 lg:w-[232px]">
+            <ol className="flex gap-1 lg:flex-col">
               {WIZARD_TABS.map((tab, index) => {
                 const isActive = activeTab === tab.key
                 const isCompleted = completedSteps.includes(tab.key)
                 const isAccessible = index === 0 || completedSteps.includes(WIZARD_TABS[index - 1].key)
-
                 return (
-                  <div 
-                    key={tab.key} 
-                    className={cn(
-                      "w-full group",
-                      isAccessible && !isActive ? "cursor-pointer" : "cursor-default"
-                    )}
-                    onClick={() => {
-                      if (isAccessible && !isActive) {
+                  <li key={tab.key} className="shrink-0">
+                    <button
+                      type="button"
+                      disabled={!isAccessible || isActive}
+                      aria-current={isActive ? 'step' : undefined}
+                      onClick={() => {
                         setActiveTab(tab.key)
                         setCurrentTab(tab.key)
-                      }
-                    }}
-                  >
-                    {/* Step Row */}
-                    <div className="flex items-center gap-3 w-full">
-                      <div className={cn(
-                        "w-9 h-9 rounded-full flex items-center justify-center text-[15px] font-semibold transition-all duration-300 shrink-0",
-                        isActive 
-                          ? "bg-[#00B4CC] text-white shadow-md scale-105" 
-                          : isCompleted ? "bg-[#00B4CC] text-white" : "bg-[#F3F4F6] text-[#9CA3AF]"
-                      )}>
-                        {isCompleted && !isActive ? <Check size={16} strokeWidth={3} /> : index + 1}
-                      </div>
-                      <span className={cn(
-                        "text-[15px] font-medium leading-6 transition-colors duration-300",
-                        isActive ? "text-black" : isCompleted ? "text-black" : "text-[#C9C9C9]"
-                      )}>
-                        {getTabLabel(tab.key)}
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-3 rounded-[4px] px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors',
+                        isActive && 'bg-[#00b4cc]/10 text-[#14234b]',
+                        !isActive && isAccessible && 'cursor-pointer text-[#14234b] hover:bg-[#f4f8fa]',
+                        !isAccessible && 'cursor-not-allowed text-[#94a3b8]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex size-7 shrink-0 items-center justify-center rounded-[4px] text-[12px] font-semibold tabular-nums transition-colors',
+                          isActive ? 'bg-[#00b4cc] text-white' : isCompleted ? 'bg-[#00b4cc]/15 text-[#007a8a]' : 'bg-[#eef1f4] text-[#94a3b8]',
+                        )}
+                      >
+                        {isCompleted && !isActive ? <Check size={14} strokeWidth={3} /> : index + 1}
                       </span>
-                    </div>
-
-                    {/* Connector Line */}
-                    {index < WIZARD_TABS.length - 1 && (
-                      <div className="w-9 flex justify-center py-1">
-                        <div className={cn(
-                          "w-[3px] h-[20px] rounded-full",
-                          isCompleted ? "bg-[#00B4CC]" : "bg-[#E8E8E8]"
-                        )} />
-                      </div>
-                    )}
-                  </div>
+                      <span className="whitespace-nowrap lg:whitespace-normal">{getTabLabel(tab.key)}</span>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
-          </aside>
+            </ol>
+          </nav>
 
           {/* Right Side: Form Content */}
-          <div className="flex-1 w-full bg-white rounded-[12px] border border-[#ececed] shadow-sm overflow-hidden p-4 md:p-6">
+          <div className="w-full min-w-0 flex-1 rounded-[6px] border border-[#e6ebf0] bg-white p-5 md:p-7">
             {renderTab()}
           </div>
         </div>
 
-        {showExitConfirm && <ExitConfirmationModal onConfirm={handleConfirmExit} onCancel={() => setShowExitConfirm(false)} />}
+        {showExitConfirm && <ExitConfirmationModal onKeep={handleKeepDraft} onDiscard={handleDiscardDraft} onCancel={() => setShowExitConfirm(false)} />}
         {showWarning && <StepNavigationWarningModal onClose={() => setShowWarning(false)} />}
       </div>
     )
@@ -486,6 +491,24 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
             </div>
           )}
 
+          {!isGymAdmin && (
+            <button type="button" onClick={() => setDeleteOpen(true)} className="fn-control is-danger">
+              <Trash2 size={15} />
+              <span>{t.common.delete}</span>
+            </button>
+          )}
+
+          {!isGymAdmin && (gymStatus === 'ACTIVE' || gymStatus === 'INACTIVE') ? (
+            <StatusSwitch
+              checked={gymStatus === 'ACTIVE'}
+              onToggle={handleToggleStatus}
+              busy={toggleStatus.isPending}
+              label={gymStatus === 'ACTIVE' ? t.gyms.active : t.gyms.inactive}
+              ariaLabel={`${t.gyms.status}: ${gym.name}`}
+              showLabel
+            />
+          ) : (
+            <>
           {(gym.status?.toUpperCase() === 'ACTIVE' || !gym.status) && (
             <div className="h-[28px] rounded-full bg-[#166728] flex items-center px-4 gap-2 shadow-sm border border-green-600/20">
               <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
@@ -504,8 +527,14 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
               <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.draft}</span>
             </div>
           )}
+            </>
+          )}
         </div>
       </div>
+
+      {deleteOpen && (
+        <ConfirmDeleteModal name={gym.name} onConfirm={handleDelete} onCancel={() => setDeleteOpen(false)} isLoading={isDeleting} />
+      )}
 
       {/* STRETCHED TABS */}
       {(!isGymAdmin || (isGymAdmin && isYogaOrPilates)) && (

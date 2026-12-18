@@ -1,0 +1,82 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Search } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+/** The list pages' search box (same look as the customers list). */
+export function ListSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  return (
+    <div className="relative min-w-[240px] flex-1">
+      <Search size={16} className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="h-[40px] w-full rounded-lg border border-border bg-card pr-4 pl-11 text-sm font-medium shadow-sm outline-none transition-all duration-200 focus:border-[#00B4CC]"
+      />
+    </div>
+  )
+}
+
+/** The list pages' sort menu. */
+export function SortMenu<T extends string>({
+  title,
+  value,
+  options,
+  onChange,
+}: {
+  title: string
+  value: T
+  options: readonly { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)} className="fn-select">
+        {options.find((o) => o.value === value)?.label ?? title}
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div role="listbox" className="fn-menu is-right right-0 w-64">
+          <p className="fn-menu-head">{title}</p>
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="option"
+              aria-selected={value === o.value}
+              onClick={() => {
+                onChange(o.value)
+                setOpen(false)
+              }}
+              className="fn-menu-item"
+            >
+              <Check size={14} className={cn('fn-menu-check', value !== o.value && 'opacity-0')} />
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
