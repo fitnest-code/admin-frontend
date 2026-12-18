@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import { SubscriptionBadge } from "@/components/ui/subscription-badge";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,17 @@ export function CategoryEditor({
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  // Inline rename: index of the chip being edited and its text.
+  const [renaming, setRenaming] = useState<{ index: number; value: string } | null>(null);
+  const commitRename = () => {
+    if (!renaming) return;
+    const value = renaming.value.trim();
+    const duplicate = categories.some((v, i) => i !== renaming.index && sameName(v, value));
+    if (value && !duplicate && value !== categories[renaming.index]) {
+      update(categories.map((v, i) => (i === renaming.index ? value : v)));
+    }
+    setRenaming(null);
+  };
   useEffect(() => {
     if (!includedTiers.includes(tier) && includedTiers[0]) {
       setTier(includedTiers[0]);
@@ -70,11 +83,6 @@ export function CategoryEditor({
     setName("");
     setSelected([]);
     setEditing("new");
-  };
-  const openEdit = (index: number, category: string) => {
-    setName(category);
-    setSelected([]);
-    setEditing(index);
   };
   const toggleSuggestion = (suggestion: string) => {
     setSelected((prev) =>
@@ -126,25 +134,46 @@ export function CategoryEditor({
             key={t}
             role="tab"
             aria-selected={t === tier}
-            className={styles.tab}
-            onClick={() => setTier(t)}
+            onClick={() => { setTier(t); setRenaming(null); }}
+            className={cn(
+              "cursor-pointer rounded-full transition-[opacity,box-shadow] duration-200",
+              t === tier ? "opacity-100 ring-2 ring-[#00b4cc]/40 ring-offset-2" : "opacity-45 hover:opacity-80",
+            )}
           >
-            {tierName(t)}
+            <SubscriptionBadge type={tierName(t)} />
           </button>
         ))}
       </div>
       <div className={styles.chips}>
         {categories.map((category, i) => (
           <div className={styles.chip} key={`${category}-${i}`}>
-            <span>{category}</span>
-            <button
-              type="button"
-              aria-label={`${c.edit}: ${category}`}
-              disabled={disabled}
-              onClick={() => openEdit(i, category)}
-            >
-              <Pencil size={12} />
-            </button>
+            {renaming?.index === i ? (
+              <input
+                autoFocus
+                aria-label={`${c.edit}: ${category}`}
+                value={renaming.value}
+                maxLength={100}
+                size={Math.max(renaming.value.length, 4)}
+                onChange={(e) => setRenaming({ index: i, value: e.target.value })}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); commitRename(); }
+                  if (e.key === "Escape") setRenaming(null);
+                }}
+                className="min-w-0 bg-transparent outline-none"
+              />
+            ) : (
+              <span
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                title={c.edit}
+                onClick={() => !disabled && setRenaming({ index: i, value: category })}
+                onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setRenaming({ index: i, value: category }); } }}
+                className={cn(!disabled && "cursor-text")}
+              >
+                {category}
+              </span>
+            )}
             <button
               type="button"
               aria-label={`${c.remove}: ${category}`}

@@ -86,11 +86,11 @@ export function EmptyBox({ icon, text, action }: { icon?: ReactNode; text: strin
 }
 
 /** Every step ends the same way: reset on the left, the next step on the right. */
-export function StepFooter({ onReset, onNext, busy = false, idle = false, nextLabel = 'Növbəti', resetLabel = 'Sıfırla' }: { onReset?: () => void; onNext: () => void; busy?: boolean; /** nothing to submit yet: the primary button is disabled */ idle?: boolean; nextLabel?: string; resetLabel?: string }) {
+export function StepFooter({ onReset, onNext, busy = false, idle = false, resetIdle = false, nextLabel = 'Növbəti', resetLabel = 'Sıfırla' }: { onReset?: () => void; onNext: () => void; busy?: boolean; /** nothing to submit yet: the primary button is disabled */ idle?: boolean; /** nothing to undo: the secondary button is disabled */ resetIdle?: boolean; nextLabel?: string; resetLabel?: string }) {
   return (
     <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#eef1f4] pt-5">
       {onReset ? (
-        <button type="button" onClick={onReset} disabled={busy} className={cn(SECONDARY_BUTTON, 'min-w-[160px]')}>
+        <button type="button" onClick={onReset} disabled={busy || resetIdle} className={cn(SECONDARY_BUTTON, 'min-w-[160px]')}>
           {resetLabel}
         </button>
       ) : (

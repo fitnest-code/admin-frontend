@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut } from "@/lib/api/client";
 import type {
   GymCategoryAnalyticsResponse,
@@ -41,6 +41,31 @@ export function useSaveCategoryPrice(gymId: number, categoryId: number) {
     mutationFn: (body: GymCategoryPriceRequest) =>
       apiPut<GymCategoryPriceRow>(`${base(gymId, categoryId)}/prices`, body),
     onSuccess: () => {
+      client.invalidateQueries({ queryKey: categoryPricesKey(gymId, categoryId) });
+    },
+  });
+}
+
+/** Prices of several categories at once (one request per category), keyed by category id. */
+export function useCategoryPricesMany(gymId: number, categoryIds: number[]) {
+  return useQueries({
+    queries: categoryIds.map((categoryId) => ({
+      queryKey: categoryPricesKey(gymId, categoryId),
+      enabled: gymId > 0 && categoryId > 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+      queryFn: () => apiGet<GymCategoryPriceRow[]>(`${base(gymId, categoryId)}/prices`),
+    })),
+  });
+}
+
+/** Saves one category/package price; categoryId travels with the body so one mutation serves a whole table. */
+export function useSaveCategoryPriceAny(gymId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, body }: { categoryId: number; body: GymCategoryPriceRequest }) =>
+      apiPut<GymCategoryPriceRow>(`${base(gymId, categoryId)}/prices`, body),
+    onSuccess: (_, { categoryId }) => {
       client.invalidateQueries({ queryKey: categoryPricesKey(gymId, categoryId) });
     },
   });

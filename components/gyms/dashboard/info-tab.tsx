@@ -3,6 +3,7 @@
 import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy, Check, X } from "lucide-react";
+import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
 import { cn } from "@/lib/utils";
 import { 
   useGymDetailsAdmin, 
@@ -978,11 +979,11 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
       {/* Action Buttons */}
       {isEditing && (
-        <div style={{ animationDelay: "200ms" }} className="self-stretch flex items-center justify-end border-t border-[#f1f5f9] pt-4 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none">
-          <div className="flex items-center gap-2">
-            <button 
-              type="button"
-              onClick={() => {
+        <div style={{ animationDelay: "200ms" }} className="self-stretch animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none">
+          <StepFooter
+            resetLabel={lt.cancel}
+            nextLabel={lt.save}
+            onReset={() => {
                 setIsEditing(false);
                 if (gymInfo) {
                   setFormData({
@@ -1007,21 +1008,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
                   }
                 }
               }}
-              className="fn-control is-lg"
-            >
-              {lt.cancel}
-            </button>
-            <button 
-              onClick={handleSave}
-              disabled={isPending || !hasChanges}
-              className={cn(
-                "h-10 min-w-32 cursor-pointer rounded-[6px] px-5 flex items-center justify-center text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed",
-                hasChanges ? "bg-[#00B4CC] hover:bg-[#008799]" : "bg-[#cbd5e1]"
-              )}
-            >
-              {isPending ? <Loader2 size={18} className="animate-spin" /> : lt.save}
-            </button>
-          </div>
+            onNext={handleSave}
+            busy={isPending}
+            idle={!hasChanges}
+          />
         </div>
       )}
 
