@@ -27,9 +27,9 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { cn } from '@/lib/utils'
-import { PLAN_ORDER, planTier, type PlanTier } from '@/modules/subscriptions/plan-tier'
+import { PLAN_ORDER, planTier, planSortRank, type PlanTier } from '@/modules/subscriptions/plan-tier'
 
-export { PLAN_ORDER, planTier, type PlanTier }
+export { PLAN_ORDER, planTier, planSortRank, type PlanTier }
 
 // Copied from landing (features/home/components/MembershipBadge.tsx), so a plan looks the same in both apps.
 export const PLAN_SURFACE: Record<PlanTier, string> = {
@@ -48,7 +48,7 @@ const FACE: Record<PlanTier, { name: string; figure: string; emblem: string }> =
 
 /** The landing site's membership badge (features/home/components/MembershipBadge.tsx), squared off for the admin. */
 export function PlanBadge({ id, name, muted, className }: { id: string | number; name: string; muted?: boolean; className?: string }) {
-  const tier = planTier(String(id), name)
+  const tier = planTier(name)
   if (!tier) {
     return <span className={cn('inline-flex h-7 items-center rounded-[4px] bg-[#eef3f6] px-2 text-[13px] font-medium whitespace-nowrap text-[#14234b]', muted && 'opacity-50', className)}>{name}</span>
   }

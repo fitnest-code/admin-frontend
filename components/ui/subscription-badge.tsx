@@ -2,13 +2,14 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { planTier } from '@/modules/subscriptions/plan-tier'
 
 interface SubscriptionBadgeProps extends React.ComponentProps<'span'> {
   type: string
 }
 
 export function SubscriptionBadge({ type, className, ...props }: SubscriptionBadgeProps) {
-  const normalizedType = type?.toLowerCase() || ''
+  const normalizedType = planTier(type) ?? ''
   
   let gradientStyle: React.CSSProperties = {}
   

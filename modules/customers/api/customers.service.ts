@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api/client'
-import { PLAN_ORDER, planTier } from '@/modules/subscriptions/plan-tier'
+import { planSortRank } from '@/modules/subscriptions/plan-tier'
 import type {
   CustomerCurrentSubscription,
   CustomerDetailApiResponse,
@@ -59,13 +59,9 @@ function normalizePackageNames(res: unknown): SubscriptionPackageName[] {
   return []
 }
 
-/** Bronze, Silver, Gold, Platinum, then any other package by name; tier comes from the id, so it holds in every language. */
+/** Bronze, Silver, Gold, Platinum, then any other package by name; tier comes from the name via planTier, in every language. */
 function sortByPlanTier(names: SubscriptionPackageName[]) {
-  const rank = (p: SubscriptionPackageName) => {
-    const tier = planTier(String(p.id), p.name)
-    return tier ? PLAN_ORDER.indexOf(tier) : PLAN_ORDER.length
-  }
-  return [...names].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+  return [...names].sort((a, b) => planSortRank(a.name) - planSortRank(b.name) || a.name.localeCompare(b.name))
 }
 
 export async function getSubscriptionPackageNames() {

@@ -18,7 +18,7 @@ import {
 } from "@/lib/gyms/multilingual";
 import { toast } from "sonner";
 import { CHOICE, CHOICE_ON, FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON, Section, StepFooter, StepHeader } from "./wizard-ui";
-import { PLAN_ORDER, PlanBadge, SERVICE_ICONS, ServiceIcon, isCustomIcon, planTier, serviceIcon } from "@/components/subscriptions/plan-face";
+import { PlanBadge, SERVICE_ICONS, ServiceIcon, isCustomIcon, planSortRank, serviceIcon } from "@/components/subscriptions/plan-face";
 import { IconPicker } from "@/components/subscriptions/icon-picker";
 import { iconToPngFile } from "@/lib/icon-to-file";
 import { Switch } from "@/components/ui/switch";
@@ -358,11 +358,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
   };
 
   // Cards in tier order (Bronze → Platinum), whatever order the API returns.
-  const tierRank = (p: { id: number; name: string }) => {
-    const tier = planTier(String(p.id), p.name);
-    return tier ? PLAN_ORDER.indexOf(tier) : PLAN_ORDER.length;
-  };
-  const packageCards = [...allPackageNames].sort((a, b) => tierRank(a) - tierRank(b));
+  const packageCards = [...allPackageNames].sort((a, b) => planSortRank(a.name) - planSortRank(b.name));
   const activePackageInfo = allPackageNames.find((p) => p.name === activePackage);
   const activeIncluded = selectedPackages.has(activePriceKey);
   const activeServices = activePriceKey ? packageServices[activePriceKey] ?? [] : [];

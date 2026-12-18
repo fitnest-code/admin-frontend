@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { Plus, Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { planTier } from "@/modules/subscriptions/plan-tier";
 import { 
   useSupportedServices, 
   useCreateSupportedService, 
@@ -291,9 +292,10 @@ export function ZalAbunelikTab({ gymId }: { gymId: string | number }) {
               const isActive = activePackage === pkg;
 
               let cardClass = styles.component20;
-              if (pkg === "Silver") cardClass = styles.component202;
-              else if (pkg === "Gold") cardClass = styles.component203;
-              else if (pkg === "Platinum") cardClass = styles.component204;
+              const tier = planTier(pkg);
+              if (tier === "silver") cardClass = styles.component202;
+              else if (tier === "gold") cardClass = styles.component203;
+              else if (tier === "platinum") cardClass = styles.component204;
 
               return (
                 <div
@@ -320,7 +322,7 @@ export function ZalAbunelikTab({ gymId }: { gymId: string | number }) {
                   <b className={cn(
                     styles.bronze,
                     "ml-3 text-[16px] tracking-tight",
-                    pkg === "Platinum" ? "text-white" : "text-white drop-shadow-md"
+                    tier === "platinum" ? "text-white" : "text-white drop-shadow-md"
                   )}>
                     {pkg}
                   </b>

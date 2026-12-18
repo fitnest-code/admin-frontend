@@ -23,6 +23,7 @@ import {
 import type { DateRange } from 'react-day-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar as DatePicker } from '@/components/ui/calendar'
+import { planTier } from '@/modules/subscriptions/plan-tier'
 import { SubscriptionBadge } from '@/components/ui/subscription-badge'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { cn } from '@/lib/utils'
@@ -222,11 +223,8 @@ export function GymPaymentsPage() {
   }
 
   const getTier = (pkgName: string) => {
-    const name = (pkgName || '').toLowerCase()
-    if (name.includes('silver')) return 'Silver'
-    if (name.includes('gold')) return 'Gold'
-    if (name.includes('platinum')) return 'Platinum'
-    return 'Bronze'
+    const tier = planTier(pkgName) ?? 'bronze'
+    return tier[0].toUpperCase() + tier.slice(1)
   }
 
   const columns: AdminDataTableColumn<any>[] = useMemo(

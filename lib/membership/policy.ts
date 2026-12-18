@@ -9,24 +9,11 @@ import {
   type TimeRule,
 } from "../types/membership";
 import { toTime24 } from "@/lib/time-24";
+import { planTier } from "@/modules/subscriptions/plan-tier";
 
 export const tierName = (tier: Tier) => tier[0] + tier.slice(1).toLowerCase();
 export function resolveTier(name: string): Tier | undefined {
-  const names: Record<string, Tier> = {
-    bronze: "BRONZE",
-    bürünc: "BRONZE",
-    бронза: "BRONZE",
-    silver: "SILVER",
-    gümüş: "SILVER",
-    серебро: "SILVER",
-    gold: "GOLD",
-    qızıl: "GOLD",
-    золото: "GOLD",
-    platinum: "PLATINUM",
-    platin: "PLATINUM",
-    платина: "PLATINUM",
-  };
-  return names[name.trim().toLocaleLowerCase()];
+  return planTier(name)?.toUpperCase() as Tier | undefined;
 }
 export function toDraft(policy: MembershipPolicy): PolicyDraft {
   const timeRules = (policy.timeRules ?? []).map((r) => ({

@@ -4,7 +4,7 @@ import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useEffect, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { PLAN_ORDER, PLAN_SURFACE, PlanFace, ServiceIcon, isUploadedIcon, planFeatures, planTier } from './plan-face'
+import { PLAN_ORDER, PLAN_SURFACE, PlanFace, ServiceIcon, isUploadedIcon, planFeatures, planSortRank, planTier } from './plan-face'
 import { IconPicker } from './icon-picker'
 import { Switch } from '@/components/ui/switch'
 import { SWITCH_CLASS, StatusSwitch } from '@/components/ui/status-switch'
@@ -320,7 +320,7 @@ function PackageFormModal({
         {/* Left: the plan as it will look, which plan it is, and whether it is on sale. */}
         <aside className="flex flex-col gap-4 border-b border-[rgb(1_23_41/0.08)] bg-[#f5f8fa] p-4 md:gap-6 md:overflow-y-auto md:border-r md:border-b-0 md:p-6">
           <div className="mx-auto w-full max-w-[260px] md:max-w-none">
-            <PlanFace tier={planTier(initial?.id ?? '', name)} name={name} />
+            <PlanFace tier={planTier(name)} name={name} />
           </div>
 
           {!initial && (
@@ -729,7 +729,7 @@ function PackageCard({
         !active && 'opacity-80',
       )}
     >
-      <PlanFace tier={planTier(pkg.id, pkg.name)} name={pkg.name} />
+      <PlanFace tier={planTier(pkg.name)} name={pkg.name} />
 
       <div className="flex flex-1 flex-col px-2">
         {/* Price per period: the discounted total, the original struck through, and the visits it gives. */}
@@ -868,13 +868,9 @@ export function SubscriptionList() {
 
   // Plan order everywhere: Bronze, Silver, Gold, Platinum, then any other package by name.
   const currentPackages = useMemo(() => {
-    const rank = (p: SubPackage) => {
-      const tier = planTier(p.id, p.name)
-      return tier ? PLAN_ORDER.indexOf(tier) : PLAN_ORDER.length
-    }
     return (backendPackages || [])
       .map((p) => (pendingStatus[p.id] ? { ...p, status: pendingStatus[p.id] } : p))
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'az'))
+      .sort((a, b) => planSortRank(a.name) - planSortRank(b.name) || a.name.localeCompare(b.name, 'az'))
   }, [backendPackages, pendingStatus])
   const paginated = currentPackages.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
