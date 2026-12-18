@@ -123,6 +123,11 @@ export function StepWorkingHours({
   };
 
   const [slots, setSlots] = useState<Record<GenderTab, SavedSlot[]>>(initialSlots);
+  // Comparable form of the schedule (no ids, sorted) to tell whether anything changed.
+  const signature = (all: Record<GenderTab, SavedSlot[]>) =>
+    JSON.stringify((Object.keys(all) as GenderTab[]).map((g) => all[g].map((x) => `${x.day} ${x.startTime}-${x.endTime}`).sort()));
+  const [baseline] = useState(() => signature(initialSlots));
+  const unchanged = signature(slots) === baseline;
 
   const validateStep3 = useValidateGymStep3();
   const [saving, setSaving] = useState(false);
@@ -404,6 +409,7 @@ export function StepWorkingHours({
         nextLabel={onSubmit ? "Yadda saxla" : undefined}
         onNext={handleNext}
         busy={isSubmitting}
+        idle={Boolean(onSubmit) && unchanged}
       />
     </div>
   );
