@@ -96,6 +96,11 @@ const az = {
     nameLabel: "Kateqoriya adı",
     lessonTypesLabel: "Növ",
     addLessonTypeBtn: "Növ əlavə et",
+    uploadImage: "Şəkil yüklə",
+    changeImage: "Şəkli dəyiş",
+    invalidImage: "Yalnız JPG, PNG, WEBP (ikon üçün SVG də) olar",
+    imageTooBig: "Fayl ölçüsü maksimum 20MB olmalıdır",
+    nameRequired: "Kateqoriya adı daxil edilməlidir",
   },
 
   // Gyms

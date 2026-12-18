@@ -95,6 +95,11 @@ const ru: TranslationKeys = {
     nameLabel: "Название категории",
     lessonTypesLabel: "Вид",
     addLessonTypeBtn: "Добавить вид",
+    uploadImage: "Загрузить изображение",
+    changeImage: "Изменить изображение",
+    invalidImage: "Только JPG, PNG, WEBP (для иконки также SVG)",
+    imageTooBig: "Размер файла не более 20MB",
+    nameRequired: "Укажите название категории",
   },
 
   gyms: {

@@ -1,13 +1,24 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
-import { X, Plus, Loader2, Pencil, Check } from "lucide-react";
+import { X, Plus, Loader2, Pencil, Check, Trash2 } from "lucide-react";
 import { useLessonTypes } from "@/lib/query/use-lesson-types";
 import { apiGet, apiPost, apiRequest } from "@/lib/api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/lib/i18n";
 import { emptyLanguageRecord, useLanguages } from "@/lib/query/use-languages";
+import { Field, FIELD, FIELD_ERROR, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
+import { cn } from "@/lib/utils";
+import { ImageField } from "../image-field";
+
+/** GET /admin/v1/categories/{id}: names by language code (AZ is the base name). */
+interface CategoryDetail {
+  names: Record<string, string>;
+  lessonTypes: { id: number; names: Record<string, string> }[];
+}
+
+type LessonTypeItem = { id: number; name: string; names?: Record<string, string> };
 
 export interface CategoryFormData {
   name: string;
@@ -23,6 +34,35 @@ interface CategoryModalProps {
   onSave: (data: CategoryFormData) => void;
   initialData?: { id?: number; name: string; image: string; iconUrl?: string; lessonTypes?: { id: number; name: string }[] };
   mode?: "create" | "edit";
+}
+
+function RowButton({ label, onClick, disabled, tone, children }: { label: string; onClick: () => void; disabled?: boolean; tone?: "ok" | "danger"; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40 disabled:pointer-events-none disabled:opacity-30",
+        tone === "danger" ? "text-[#dc2626] hover:bg-[#dc2626]/10" : tone === "ok" ? "text-[#15803d] hover:bg-[#15803d]/10" : "text-[#476c8c] hover:bg-[#eef3f6]",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Not a label: the cropper opens inside it, and a click there must not reach the file picker. */
+function PictureBox({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] leading-5 font-medium text-[#476c8c]">{label}</span>
+      {children}
+      <span className="text-[12px] text-[#94a3b8]">{hint}</span>
+    </div>
+  );
 }
 
 export default function CategoryModal({
@@ -47,9 +87,8 @@ export default function CategoryModal({
   const [iconPreview, setIconPreview] = useState<string | null>(null);
   const [selectedIconFile, setSelectedIconFile] = useState<File | null>(null);
   const [selectedLessonTypeIds, setSelectedLessonTypeIds] = useState<Set<number>>(new Set());
-  const [categoryLessonTypes, setCategoryLessonTypes] = useState<{ id: number; name: string }[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const iconInputRef = useRef<HTMLInputElement>(null);
+  const [categoryLessonTypes, setCategoryLessonTypes] = useState<LessonTypeItem[]>([]);
+  const [triedSave, setTriedSave] = useState(false);
 
   const { createLessonType, deleteLessonType } = useLessonTypes(activeTab);
 
@@ -68,6 +107,7 @@ export default function CategoryModal({
     setIconPreview(initialData?.iconUrl ?? null);
     setSelectedFile(null);
     setSelectedIconFile(null);
+    setTriedSave(false);
     if (initialData?.lessonTypes) {
       setCategoryLessonTypes(initialData.lessonTypes);
       setSelectedLessonTypeIds(new Set(initialData.lessonTypes.map((lt) => lt.id)));
@@ -77,57 +117,25 @@ export default function CategoryModal({
     }
 
     if (mode === "edit" && initialData?.id) {
-      apiGet<any>("/categories", {
-        headers: { "Accept-Language": primaryLang },
-      })
-        .then((res) => {
-          const items = Array.isArray(res)
-            ? res
-            : res?.content || res?.data || res?.items || [];
-          const match = items.find((c: any) => c.id === initialData.id);
-          if (match?.name) {
-            setNames((prev) => ({ ...prev, [primaryLang]: match.name }));
-          }
-          if (match?.lessonTypes) {
-            setCategoryLessonTypes(match.lessonTypes);
-            setSelectedLessonTypeIds(new Set(match.lessonTypes.map((lt: any) => lt.id)));
-          }
+      let stale = false;
+      // One request: the names in every language and the lesson types with theirs.
+      apiGet<CategoryDetail>(`/api/admin/v1/categories/${initialData.id}`)
+        .then((detail) => {
+          if (stale) return;
+          setNames(emptyLanguageRecord(languages, Object.fromEntries(
+            Object.entries(detail.names).filter(([lang]) => languages.includes(lang.toUpperCase())),
+          )));
+          setCategoryLessonTypes(detail.lessonTypes.map((lt) => ({ id: lt.id, name: lt.names[primaryLang] ?? "", names: lt.names })));
+          setSelectedLessonTypeIds(new Set(detail.lessonTypes.map((lt) => lt.id)));
         })
-        .catch((err) => console.error("Error fetching categories:", err));
-
-      apiGet<any[]>("/admin/translations", {
-        params: {
-          entityType: "CATEGORY",
-          entityId: String(initialData.id),
-          fieldName: "name",
-        },
-      })
-        .then((res) => {
-          const list = (res as any)?.data || res;
-          if (!Array.isArray(list)) return;
-          const newNames = emptyLanguageRecord(languages, { [primaryLang]: primaryName });
-          list.forEach((item: any) => {
-            if (item.languageCode && item.fieldName === "name") {
-              const lang = String(item.languageCode).toUpperCase();
-              if (languages.includes(lang)) {
-                newNames[lang] = item.fieldValue || "";
-              }
-            }
-          });
-          setNames((prev) => ({
-            ...newNames,
-            [primaryLang]:
-              prev[primaryLang] && prev[primaryLang] !== primaryName
-                ? prev[primaryLang]
-                : newNames[primaryLang],
-          }));
-        })
-        .catch((err) => console.error("Error fetching translations:", err));
+        .catch((err) => console.error("Error fetching category:", err));
+      return () => {
+        stale = true;
+      };
     }
   }, [open, initialData, mode, languages, primaryLang]);
 
   const handleFile = useCallback((file: File) => {
-    if (!file.type.startsWith("image/")) return;
     setSelectedFile(file);
     const reader = new FileReader();
     reader.onload = (e) => setImagePreview(e.target?.result as string);
@@ -135,8 +143,6 @@ export default function CategoryModal({
   }, []);
 
   const handleIconFile = useCallback((file: File) => {
-    // Validating for SVG or images
-    if (!file.type.startsWith("image/") && file.type !== "image/svg+xml" && !file.name.endsWith(".svg")) return;
     setSelectedIconFile(file);
     const reader = new FileReader();
     reader.onload = (e) => setIconPreview(e.target?.result as string);
@@ -144,19 +150,22 @@ export default function CategoryModal({
   }, []);
 
   const [newLessonTypeName, setNewLessonTypeName] = useState("");
-  const [isAddingLessonType, setIsAddingLessonType] = useState(false);
   const [isSubmittingLessonType, setIsSubmittingLessonType] = useState(false);
 
   const handleSave = () => {
     const primaryName = (names[primaryLang] || "").trim();
-    if (!primaryName) return;
+    setTriedSave(true);
+    if (!primaryName) {
+      setActiveTab(primaryLang);
+      return;
+    }
     onSave({
       name: primaryName,
       photo: selectedFile,
       icon: selectedIconFile,
       lessonTypeIds: Array.from(selectedLessonTypeIds),
       translations: Object.entries(names)
-        .filter(([lang, val]) => lang !== primaryLang && val.trim() !== "")
+        .filter(([lang, val]) => mode === "edit" && lang !== primaryLang && val.trim() !== "")
         .map(([lang, val]) => ({
           languageCode: lang,
           fieldValue: val.trim(),
@@ -177,7 +186,6 @@ export default function CategoryModal({
       });
       setSelectedLessonTypeIds((prev) => new Set(prev).add(result.id));
       setNewLessonTypeName("");
-      setIsAddingLessonType(false); // Hide the box on success
     } catch (err) {
       console.error("Error creating lesson type", err);
     } finally {
@@ -209,45 +217,11 @@ export default function CategoryModal({
     }
   };
 
-  const handleStartEditLessonType = async (lt: any) => {
-    setEditingLtId(lt.id);
-    setEditingLtValue(lt.name || "");
-    setIsSubmittingLessonType(true);
+  const lessonTypeName = (lt: LessonTypeItem) => lt.names?.[activeTab] ?? (activeTab === primaryLang ? lt.name : "");
 
-    try {
-      if (activeTab === primaryLang) {
-        try {
-          const ltDetails = await apiGet<any>(`/admin/lesson-types/${lt.id}`);
-          if (ltDetails?.name) {
-            setEditingLtValue(ltDetails.name);
-          }
-        } catch (e) {
-          console.warn("Failed to fetch lesson type details:", e);
-        }
-      } else {
-        try {
-          const list = await apiGet<any[]>(`/admin/translations`, {
-            params: {
-              entityType: "LessonType",
-              entityId: String(lt.id),
-              fieldName: "name",
-              languageCode: activeTab
-            }
-          });
-          const transList = Array.isArray(list) ? list : (list as any)?.data || [];
-          const item = transList.find((t: any) => t.languageCode?.toUpperCase() === activeTab && t.fieldName === "name");
-          if (item?.fieldValue) {
-            setEditingLtValue(item.fieldValue);
-          }
-        } catch (e) {
-          console.warn("Failed to fetch translations:", e);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load lesson type for editing:", err);
-    } finally {
-      setIsSubmittingLessonType(false);
-    }
+  const handleStartEditLessonType = (lt: LessonTypeItem) => {
+    setEditingLtId(lt.id);
+    setEditingLtValue(lessonTypeName(lt));
   };
 
   const handleConfirmEditLessonType = async (lt: any) => {
@@ -274,7 +248,11 @@ export default function CategoryModal({
         });
       }
       setCategoryLessonTypes((prev) =>
-        prev.map((item) => (item.id === lt.id ? { ...item, name: trimmed } : item))
+        prev.map((item) =>
+          item.id === lt.id
+            ? { ...item, name: activeTab === primaryLang ? trimmed : item.name, names: { ...item.names, [activeTab]: trimmed } }
+            : item,
+        ),
       );
       setEditingLtId(null);
       setEditingLtValue("");
@@ -297,280 +275,162 @@ export default function CategoryModal({
     <div className="fixed inset-0 z-[60] flex items-center justify-center font-sans p-4 sm:py-10">
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
       
-      <div className="relative z-10 w-full max-w-[500px] max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-[#ececed] flex flex-col items-center justify-center p-4 sm:p-6 gap-5 shadow-2xl">
+      <div className="relative z-10 w-full max-w-[520px] max-h-[90vh] overflow-hidden rounded-[6px] bg-white border border-[#ececed] flex flex-col p-4 sm:p-6 gap-4 shadow-2xl">
         
         {/* Header */}
         <div className="w-full flex items-center justify-between gap-5 text-[#101828] border-b border-[#ececed] pb-2.5">
           <h2 className="text-[16px] sm:text-[18px] font-semibold leading-tight">
             {mode === "create" ? t.categories.createHeader : t.categories.editHeader}
           </h2>
+          {mode === "edit" && (
+          <div role="tablist" className="ml-auto mr-3 flex rounded-[4px] bg-[#eef3f6] p-0.5">
+            {languages.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === lang}
+                onClick={() => setActiveTab(lang)}
+                className={cn(
+                  "h-8 min-w-11 cursor-pointer rounded-[4px] px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40",
+                  activeTab === lang ? "bg-white text-[#14234b] shadow-sm" : "text-[#476c8c] hover:text-[#14234b]",
+                )}
+              >
+                {lang}
+              </button>
+            ))}
+          </div>
+          )}
           <button onClick={() => onOpenChange(false)} className="w-6 h-6 text-[#101828] hover:text-gray-600 transition-colors flex items-center justify-center">
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="w-full flex flex-col items-start gap-4 sm:gap-5 text-[#000]">
+        <div className="w-full min-h-0 flex-1 overflow-y-auto pr-1 flex flex-col items-start gap-4 sm:gap-5 text-[#000]">
           
-          {/* Kateqoriya şəkli */}
-          <div className="w-full flex flex-col items-start gap-2">
-            <label className="text-[12px] sm:text-[13px] leading-[20px] font-medium text-black/60">{t.categories.photoLabel}</label>
-            <div className="w-full flex flex-col items-start gap-2 text-center text-[13px] text-[#4a5565] font-inter">
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full h-[120px] relative rounded-2xl border border-dashed border-[#99a1af] bg-[#fafafa] flex flex-col items-center justify-center cursor-pointer overflow-hidden transition-colors hover:bg-gray-50"
-              >
-                {imagePreview ? (
-                  <img src={imagePreview} alt="preview" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="flex flex-col items-center gap-2">
-                    <Image src="/upload.svg" width={32} height={32} alt="upload" className="w-8 h-8 opacity-70" />
-                    <span className="text-[12px] sm:text-[13px] font-medium leading-[20px] tracking-[-0.15px] text-[#101828]">Upload</span>
-                  </div>
-                )}
-              </div>
-              <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
-              <div className="w-full text-left text-[11px] sm:text-[12px] leading-[18px] tracking-[-0.15px] text-[#6a7282]">
-                JPG or PNG • Max size 20MB
-              </div>
-            </div>
+          {/* Photo and icon side by side */}
+          <div className="grid w-full grid-cols-[1fr_120px] gap-4">
+            <PictureBox label={t.categories.photoLabel} hint="JPG, PNG, WEBP · 20MB">
+              <ImageField preview={imagePreview} onFile={handleFile} aspectRatio={1.08} className="aspect-[1.08]" />
+            </PictureBox>
+            <PictureBox label={t.categories.iconLabel} hint="JPG, PNG, WEBP, SVG">
+              <ImageField preview={iconPreview} onFile={handleIconFile} allowSvg contain className="aspect-square" />
+            </PictureBox>
           </div>
 
-          {/* Language Tabs */}
-          <div className="w-full flex items-center border-b border-[#ececed] gap-1">
-            {languages.map((lang) => (
-              <button
-                key={lang}
-                type="button"
-                onClick={() => setActiveTab(lang)}
-                className={`px-4 py-2 text-[13px] font-semibold transition-all border-b-2 ${
-                  activeTab === lang
-                    ? "border-[#00b4cc] text-[#00b4cc]"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {lang}
-              </button>
-            ))}
-          </div>
-
-          {/* Kateqoriya adı */}
-          <div className="w-full flex flex-col items-start gap-2">
-            <label className="text-[12px] sm:text-[13px] leading-[20px] font-medium text-black/60">
-              {t.categories.nameLabel} ({activeTab})
-            </label>
+          <Field
+            label={t.categories.nameLabel}
+            required={activeTab === primaryLang}
+            error={triedSave && !(names[primaryLang] || "").trim() ? t.categories.nameRequired : undefined}
+            className="w-full"
+          >
             <input
               type="text"
               value={names[activeTab] || ""}
               onChange={(e) => setNames((prev) => ({ ...prev, [activeTab]: e.target.value }))}
               placeholder={activeTab === primaryLang ? "Məs: Fitness" : `Name (${activeTab})`}
-              className="w-full h-[40px] rounded-lg bg-[#fafafa] border border-[#ececed] px-3 text-[13px] sm:text-[14px] font-medium outline-none focus:border-[#00b4cc] transition-colors"
+              className={cn(FIELD, triedSave && !(names[primaryLang] || "").trim() && FIELD_ERROR)}
             />
-          </div>
+          </Field>
 
-
-
-          {/* Kateqoriya Icon */}
-          <div className="w-full flex flex-col items-start gap-2">
-            <label className="text-[12px] sm:text-[13px] leading-[20px] font-medium text-black/60">{t.categories.iconLabel}</label>
-            <div className="w-full flex flex-col items-start gap-2 text-center text-[13px] text-[#4a5565] font-inter">
-              <div 
-                onClick={() => iconInputRef.current?.click()}
-                className="w-full h-[60px] relative rounded-2xl border border-dashed border-[#99a1af] bg-[#fafafa] flex flex-col items-center justify-center cursor-pointer overflow-hidden transition-colors hover:bg-gray-50"
-              >
-                {iconPreview ? (
-                  <div className="w-full h-full flex items-center justify-center p-2 bg-[#ececed]/10">
-                    <img src={iconPreview} alt="icon preview" className="h-8 w-8 object-contain" />
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-2">
-                    <Image src="/upload.svg" width={20} height={20} alt="upload" className="w-5 h-5 opacity-70" />
-                    <span className="text-[12px] sm:text-[13px] font-medium leading-[20px] tracking-[-0.15px] text-[#101828]">Upload</span>
-                  </div>
-                )}
-              </div>
-              <input ref={iconInputRef} type="file" className="hidden" accept="image/*,image/svg+xml,.svg" onChange={(e) => e.target.files?.[0] && handleIconFile(e.target.files[0])} />
-              <div className="w-full text-left text-[11px] sm:text-[12px] leading-[18px] tracking-[-0.15px] text-[#6a7282]">
-                JPG, PNG or SVG • Max size 20MB
-              </div>
+          {/* Lesson types: same list layout as the services of a subscription plan */}
+          <div className="flex w-full flex-col gap-3">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-sm font-semibold text-[#14234b]">{t.categories.lessonTypesLabel}</h3>
+              <span className="text-xs text-[#94a3b8] tabular-nums">{selectedLessonTypeIds.size}/{categoryLessonTypes.length}</span>
             </div>
-          </div>
-
-          {/* Unified Növ Section */}
-          <div className="w-full rounded-xl bg-white border border-[#ececed] flex flex-col items-start p-3 sm:p-5 gap-4 text-[13px]">
-            {/* Header */}
-            <div className="w-full border-b border-[#ececed] pb-2 flex items-center justify-between text-[14px] sm:text-[16px] font-semibold text-[#000] gap-2">
-              <span className="leading-tight">{t.categories.lessonTypesLabel} ({selectedLessonTypeIds.size}/{categoryLessonTypes?.length || 0})</span>
-              {!isAddingLessonType && (
-                <button
-                  type="button"
-                  onClick={() => setIsAddingLessonType(true)}
-                  className="h-[32px] rounded-lg bg-[#00b4cc] flex items-center justify-center px-3 gap-1.5 text-[12px] sm:text-[13px] text-[#fafafa] font-medium hover:bg-[#00a4bd] transition-colors shrink-0"
-                >
-                  <span className="leading-none">{t.categories.addLessonTypeBtn}</span>
-                  <Plus size={14} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Addition Form Box */}
-            {isAddingLessonType && (
-              <div className="w-full rounded-xl bg-white border border-[#ececed] flex flex-col items-end p-3 sm:p-5 gap-4 shadow-sm animate-in fade-in duration-200">
-                <div className="w-full border-b border-[#ececed] pb-2 flex items-center justify-between text-[14px] sm:text-[16px] font-semibold text-[#000]">
-                  <span className="leading-tight">{t.categories.addLessonTypeBtn}</span>
-                  <button
-                    type="button"
-                    onClick={() => { setIsAddingLessonType(false); setNewLessonTypeName(""); }}
-                    className="text-gray-400 hover:text-gray-600 transition-colors p-1"
-                  >
-                    <X size={16} className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="w-full flex flex-col items-start gap-2">
-                  <label className="text-[12px] sm:text-[13px] text-[#000] leading-tight font-medium">{t.categories.lessonTypesLabel} {t.common.name.toLowerCase()}</label>
-                  <div className="w-full h-[40px] rounded-lg bg-[#fafafa] border border-[#ececed] flex items-center justify-between px-3 gap-3 text-[13px] sm:text-[14px] focus-within:border-[#00b4cc] transition-colors">
-                    <input
-                      type="text"
-                      value={newLessonTypeName}
-                      onChange={(e) => setNewLessonTypeName(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleAddLessonTypeSubmit()}
-                      placeholder="Məs: Pilates"
-                      autoFocus
-                      className="w-full h-full bg-transparent outline-none text-[#000] text-[13px] sm:text-[14px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setNewLessonTypeName("")}
-                      className="w-5 h-5 rounded-[4px] bg-[#ececed] flex items-center justify-center text-[#000] hover:bg-gray-200 transition-colors shrink-0"
-                    >
-                      <X size={10} className="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddLessonTypeSubmit}
-                  disabled={!newLessonTypeName.trim() || isSubmittingLessonType}
-                  className="w-full sm:w-[120px] h-[36px] rounded-lg bg-[#00b4cc] flex items-center justify-center text-[#fafafa] font-medium text-[13px] hover:bg-[#00a4bd] disabled:opacity-50 transition-colors gap-2"
-                >
-                  {isSubmittingLessonType ? (
-                    <Loader2 className="animate-spin" size={16} />
-                  ) : (
-                    <span className="leading-none">{t.common.add}</span>
-                  )}
-                </button>
-              </div>
-            )}
-
-            {/* List of Items Grid */}
-            <div className="w-full flex flex-wrap items-center gap-2 pt-1 max-h-[160px] overflow-y-auto pr-1">
-              {categoryLessonTypes?.map((lt) => {
-                const isSelected = selectedLessonTypeIds.has(lt.id);
-                const isEditing = editingLtId === lt.id;
-
-                if (isEditing) {
+            {categoryLessonTypes.length > 0 && (
+              <ul className="flex flex-col divide-y divide-[rgb(1_23_41/0.06)] rounded-[6px] border border-[rgb(1_23_41/0.08)]">
+                {categoryLessonTypes.map((lt) => {
+                  const isSelected = selectedLessonTypeIds.has(lt.id);
                   return (
-                    <div
-                      key={lt.id}
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex-none h-[36px] rounded-lg flex items-center justify-between px-2 gap-1.5 bg-[#fafafa] border border-[#00b4cc]"
-                    >
-                      <input
-                        type="text"
-                        value={editingLtValue}
-                        onChange={(e) => setEditingLtValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.stopPropagation();
-                            handleConfirmEditLessonType(lt);
-                          } else if (e.key === "Escape") {
-                            e.stopPropagation();
-                            handleCancelEditLessonType();
-                          }
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        autoFocus
-                        style={{ width: `${Math.max(editingLtValue.length || 6, 6) + 2}ch` }}
-                        className="bg-transparent outline-none text-[#101828] text-[12px] sm:text-[13px] font-medium min-w-[60px] max-w-[180px]"
-                      />
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleConfirmEditLessonType(lt);
-                          }}
-                          disabled={!editingLtValue.trim() || isSubmittingLessonType}
-                          className="p-1 text-green-600 hover:text-green-800 disabled:opacity-50 transition-colors flex items-center justify-center"
-                        >
-                          <Check size={14} className="stroke-[3]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCancelEditLessonType();
-                          }}
-                          className="p-1 text-gray-400 hover:text-gray-600 transition-colors flex items-center justify-center"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    </div>
+                    <li key={lt.id} className="group flex min-h-11 items-center gap-3 px-2">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={isSelected}
+                        aria-label={lt.name}
+                        onClick={() => toggleLessonType(lt.id)}
+                        className={cn(
+                          "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40",
+                          isSelected ? "border-[#00b4cc] bg-[#00b4cc] text-white" : "border-[rgb(1_23_41/0.18)] bg-white hover:border-[#00b4cc]",
+                        )}
+                      >
+                        {isSelected && <Check size={13} className="stroke-[3]" />}
+                      </button>
+                      {editingLtId === lt.id ? (
+                        <>
+                          <input
+                            autoFocus
+                            value={editingLtValue}
+                            onChange={(e) => setEditingLtValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleConfirmEditLessonType(lt);
+                              } else if (e.key === "Escape") {
+                                e.stopPropagation();
+                                handleCancelEditLessonType();
+                              }
+                            }}
+                            className="h-8 min-w-0 flex-1 rounded-[4px] border border-[#00b4cc] px-2 text-[13px] text-[#14234b] outline-none"
+                          />
+                          <RowButton label={t.common.save} tone="ok" disabled={!editingLtValue.trim() || isSubmittingLessonType} onClick={() => handleConfirmEditLessonType(lt)}>
+                            <Check size={15} />
+                          </RowButton>
+                          <RowButton label={t.common.cancel} onClick={handleCancelEditLessonType}>
+                            <X size={15} />
+                          </RowButton>
+                        </>
+                      ) : (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-[13px] text-[#14234b]">{lessonTypeName(lt) || lt.name}</span>
+                          <span className="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                            <RowButton label={t.common.edit} onClick={() => handleStartEditLessonType(lt)}>
+                              <Pencil size={14} />
+                            </RowButton>
+                            <RowButton label={t.common.delete} tone="danger" onClick={() => handleDeleteLessonType(lt.id)}>
+                              <Trash2 size={14} />
+                            </RowButton>
+                          </span>
+                        </>
+                      )}
+                    </li>
                   );
-                }
-
-                return (
-                  <div
-                    key={lt.id}
-                    onClick={() => toggleLessonType(lt.id)}
-                    className={`flex-[1_1_calc(50%-4px)] sm:flex-none min-w-[100px] sm:min-w-[120px] h-[36px] rounded-lg flex items-center justify-between px-2 sm:px-2.5 gap-2 cursor-pointer select-none transition-colors ${
-                      isSelected 
-                        ? "bg-[#00b4cc]/[0.04] border border-[#00b4cc]" 
-                        : "bg-[#fafafa] border border-[#ececed]"
-                    }`}
-                  >
-                    <span className="text-[#101828] text-[12px] sm:text-[13px] font-medium truncate">{lt.name}</span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleStartEditLessonType(lt);
-                        }}
-                        className="p-1 hover:opacity-75 transition-opacity flex items-center justify-center"
-                      >
-                        <Pencil size={13} className="text-gray-500 hover:text-[#00b4cc]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteLessonType(lt.id);
-                        }}
-                        className="p-1 hover:opacity-70 transition-opacity flex items-center justify-center"
-                      >
-                        <Image src="/trash.png" width={16} height={16} alt="delete" className="w-4 h-4 shrink-0" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                })}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={newLessonTypeName}
+                onChange={(e) => setNewLessonTypeName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddLessonTypeSubmit())}
+                placeholder="Məs: Pilates"
+                className="h-10 min-w-0 flex-1 rounded-[4px] border border-[rgb(1_23_41/0.12)] px-3 text-[13px] text-[#14234b] outline-none transition-[border-color,box-shadow] focus:border-[#00b4cc] focus:shadow-[0_0_0_3px_rgb(0_180_204/0.15)]"
+              />
+              <button
+                type="button"
+                onClick={handleAddLessonTypeSubmit}
+                disabled={!newLessonTypeName.trim() || isSubmittingLessonType}
+                className="flex h-10 cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#14234b] px-4 text-[13px] font-medium text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40 hover:bg-[#22356a] disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                {isSubmittingLessonType ? <Loader2 className="animate-spin" size={15} /> : <Plus size={15} />} {t.common.add}
+              </button>
             </div>
           </div>
 
         </div>
 
         {/* Footer */}
-        <button
-          onClick={handleSave}
-          disabled={!(names[primaryLang] || "").trim()}
-          className="w-full max-w-[280px] h-[48px] rounded-xl bg-[#00b4cc] text-white flex items-center justify-center px-4 py-2 font-medium text-[14px] disabled:opacity-50 hover:bg-[#00a4bd] transition-all shadow-md shadow-cyan-50"
-        >
-          {t.common.save}
-        </button>
+        <div className="flex w-full shrink-0 items-center justify-end gap-2 border-t border-[#ececed] pt-4">
+          <button type="button" onClick={() => onOpenChange(false)} className={SECONDARY_BUTTON}>
+            {t.common.cancel}
+          </button>
+          <button type="button" onClick={handleSave} className={cn(PRIMARY_BUTTON, "min-w-[120px]")}>
+            {t.common.save}
+          </button>
+        </div>
 
       </div>
     </div>

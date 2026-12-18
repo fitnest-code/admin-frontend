@@ -11,6 +11,7 @@ import { CustomerPagination as Pagination } from "../customers/list/customer-lis
 import { apiPost } from "@/lib/api/client";
 
 import { useT, useI18nStore } from "@/lib/i18n";
+import { PRIMARY_BUTTON } from "../gyms/wizard/wizard-ui";
 
 export default function CategoriesPage() {
   const t = useT();
@@ -89,7 +90,7 @@ export default function CategoriesPage() {
   return (
     <div className="w-full p-4 font-sans">
 
-      <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start px-5 py-4">
+      <div className="w-full rounded-[6px] bg-white border border-[#ececed] flex flex-col items-start px-5 py-4">
         <div className="w-full border-b border-[#ececed] flex items-center justify-between pb-3 gap-5">
           <h2 className="text-[16px] font-semibold leading-[24px] text-black">{t.categories.existing}</h2>
           <button
@@ -97,7 +98,7 @@ export default function CategoriesPage() {
               setEditTarget(null);
               setModalOpen(true);
             }}
-            className="h-[40px] w-[130px] rounded-lg bg-[#00b4cc] flex items-center justify-center px-3 py-2 gap-2 text-[13px] font-medium text-white hover:opacity-90 transition-all shadow-md shadow-cyan-50"
+            className={PRIMARY_BUTTON}
           >
             <Plus size={16} /> {t.categories.addCategory}
           </button>
@@ -105,36 +106,48 @@ export default function CategoriesPage() {
 
         <div className="w-full flex flex-col items-start gap-6 mt-4">
 
-          <div className="w-full grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
+          <div className="w-full grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
             {categoryItems?.map((cat: any) => (
-              <div key={cat.id} className="h-[170px] flex flex-col items-start gap-2 group">
-                <div 
-                  className="w-full h-[130px] rounded-lg flex items-start justify-end p-2 bg-cover bg-center bg-no-repeat bg-gray-100 border border-[#ececed]"
-                  style={{ backgroundImage: `url(${cat.photoUrl})` }}
+              <div key={cat.id} className="group flex flex-col overflow-hidden rounded-[6px] border border-[#e6ebf0] bg-white transition-shadow hover:shadow-md">
+                <button
+                  type="button"
+                  onClick={() => { setEditTarget(cat); setModalOpen(true); }}
+                  className="relative aspect-[1.08] w-full cursor-pointer bg-[#f3f6f8]"
+                  aria-label={`${t.common.edit}: ${cat.name}`}
                 >
-                  <div className="flex items-center gap-[6px]">
-                    <button 
-                      onClick={() => { setEditTarget(cat); setModalOpen(true); }}
-                      className="rounded-[50px] bg-white flex items-center justify-center p-1.5 shadow-sm hover:bg-gray-50 transition-colors"
-                    >
-                      <Pencil size={14} className="text-gray-700" />
-                    </button>
-                    <button 
-                      onClick={() => setDeleteTarget(cat)}
-                      className="rounded-[50px] bg-white flex items-center justify-center p-1.5 shadow-sm hover:bg-red-50 transition-colors"
-                    >
-                      <Trash2 size={14} className="text-red-500" />
-                    </button>
-                  </div>
-                </div>
-                
-                <div className="w-full h-7 rounded-lg bg-[#f9fafb] border border-[#e5e7eb] flex items-center px-2 py-1">
-                  <span className="text-[12px] text-[#717182] font-medium truncate tracking-[-0.15px]">{cat.name}</span>
+                  {cat.photoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cat.photoUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                  )}
+                  <span className="absolute inset-0 bg-[#0b1a2b]/0 transition-colors group-hover:bg-[#0b1a2b]/25" />
+                </button>
+                <div className="flex items-center gap-2 px-3 py-2.5">
+                  {cat.iconUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cat.iconUrl} alt="" loading="lazy" className="size-5 shrink-0 object-contain" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#14234b]">{cat.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setEditTarget(cat); setModalOpen(true); }}
+                    title={t.common.edit}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#6a7282] transition-colors hover:bg-[#00b4cc]/10 hover:text-[#00a3b8]"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(cat)}
+                    title={t.common.delete}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#6a7282] transition-colors hover:bg-[#e5484d]/10 hover:text-[#e5484d]"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             ))}
           </div>
-          
+
           <div className="w-full border-t border-[#ececed] pt-4 mt-2">
             <Pagination 
               total={(categories as any)?.total || categoryItems.length} 

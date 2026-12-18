@@ -95,6 +95,11 @@ const en: TranslationKeys = {
     nameLabel: "Category Name",
     lessonTypesLabel: "Types",
     addLessonTypeBtn: "Add Type",
+    uploadImage: "Upload image",
+    changeImage: "Change image",
+    invalidImage: "Only JPG, PNG, WEBP (SVG too for the icon)",
+    imageTooBig: "File size must be 20MB or less",
+    nameRequired: "Category name is required",
   },
 
   gyms: {
