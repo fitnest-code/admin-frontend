@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { ZAL_TABS, type Zal } from '@/lib/zallar-data'
 import { ZalMelumatlarTab } from './tabs/zal-melumatlar-tab'
 import { MesqcilerTab } from './tabs/mesqciler-tab'
@@ -76,10 +77,7 @@ export function ZalDetail({ gymId, gymDetails, zal, isNew = false }: ZalDetailPr
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground tracking-tight">{isNew ? 'Yeni Zal' : gymName}</h1>
           {!isNew && (
-            <span className="flex items-center gap-1 rounded-full bg-green-500 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm shadow-green-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-              Aktiv
-            </span>
+            <StatusBadge tone="success">Aktiv</StatusBadge>
           )}
         </div>
       </div>

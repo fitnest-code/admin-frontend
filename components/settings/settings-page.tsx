@@ -855,7 +855,7 @@ function RolesTab() {
       ) : isError ? (
         <div className="text-sm text-red-500 py-4">Rollar yüklənərkən xəta baş verdi.</div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border mt-4">
+        <div className="fn-table mt-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-secondary">

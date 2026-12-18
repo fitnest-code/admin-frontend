@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useCustomerQrHistoryQuery } from '@/modules/customers/hooks/use-customers-query'
 import type { QrHistoryItem } from '@/modules/customers/types/customer.types'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { StatusBadge } from '@/components/ui/status-badge'
 
 const PAGE_SIZE = 5
 
@@ -111,14 +112,9 @@ export function AccessTab({ userId }: { userId: string }) {
         minWidth: 100,
         maxWidth: 180,
         render: (row) => (
-          <span
-            className={cn(
-              'inline-flex w-fit max-w-full truncate rounded-full px-3 py-1 text-xs font-semibold',
-              row.status === 'Uğurlu' ? 'bg-green-600 text-white' : 'bg-red-500 text-white',
-            )}
-          >
-            • {row.status === 'Uğurlu' ? 'Təsdiqləndı' : 'Rədd edildi'}
-          </span>
+          <StatusBadge tone={row.status === 'Uğurlu' ? 'success' : 'danger'}>
+            {row.status === 'Uğurlu' ? 'Təsdiqləndi' : 'Rədd edildi'}
+          </StatusBadge>
         ),
       },
       {

@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n'
 import type { CustomerListItem } from '@/modules/customers'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
-  CUSTOMER_STATUS_STYLES,
+  CUSTOMER_STATUS_TONE,
   getCustomerStatusLabel,
   getPaymentMethodLabel,
   getSubscriptionStatusLabel,
@@ -15,6 +15,7 @@ import {
   normalizeSubscriptionStatus,
   type CustomerSortValue,
 } from './customer-list-utils'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
 type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'subscription'
 
@@ -88,6 +89,14 @@ function Pagination({
   )
 }
 
+const SUBSCRIPTION_TONE: Partial<Record<string, StatusTone>> = {
+  active: 'success',
+  changed: 'brand',
+  last7days: 'warning',
+  frozen: 'info',
+  expired: 'danger',
+}
+
 export function CustomerTable({
   customers,
   isLoading,
@@ -98,6 +107,8 @@ export function CustomerTable({
   isSelectingAll = false,
   sortBy = null,
   onSortChange,
+  selectionActions,
+  onClearSelection,
 }: {
   customers: CustomerListItem[]
   isLoading: boolean
@@ -108,6 +119,8 @@ export function CustomerTable({
   isSelectingAll?: boolean
   sortBy?: CustomerSortValue | null
   onSortChange?: (value: CustomerSortValue | null) => void
+  selectionActions?: React.ReactNode
+  onClearSelection?: () => void
 }) {
   const t = useT()
   const allOnPage = customers.length > 0 && customers.every((customer) => selected.has(customer.id))
@@ -174,15 +187,9 @@ export function CustomerTable({
         const status = normalizeCustomerStatus(row.userStatus)
         const badgeText = getCustomerStatusLabel(status, t.lists)
         return (
-          <span
-            title={badgeText}
-            className={cn(
-              'inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-5',
-              CUSTOMER_STATUS_STYLES[status],
-            )}
-          >
+          <StatusBadge tone={CUSTOMER_STATUS_TONE[status]} title={badgeText}>
             {badgeText}
-          </span>
+          </StatusBadge>
         )
       },
     },
@@ -198,22 +205,9 @@ export function CustomerTable({
       render: (row) => {
         const subscriptionStatus = normalizeSubscriptionStatus(row.subscriptionStatus)
         return (
-          <div className="flex min-w-0 items-center gap-1.5">
-            {subscriptionStatus === 'expired' ? (
-              <Image src="/bitmis-status.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'last7days' ? (
-              <Image src="/abunelikde-7-gun.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'frozen' ? (
-              <Image src="/dondurulmus-status.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'active' || subscriptionStatus === 'changed' ? (
-              <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/10 text-[#00B4CC]">
-                <Check size={10} strokeWidth={2.5} />
-              </div>
-            ) : null}
-            <span className="truncate">
-              {getSubscriptionStatusLabel(subscriptionStatus, t.lists)}
-            </span>
-          </div>
+          <StatusBadge tone={SUBSCRIPTION_TONE[subscriptionStatus] ?? 'neutral'}>
+            {getSubscriptionStatusLabel(subscriptionStatus, t.lists)}
+          </StatusBadge>
         )
       },
     },
@@ -239,6 +233,9 @@ export function CustomerTable({
       emptyTitle={t.lists.customersEmpty}
       emptyDescription={t.lists.customersEmptyDesc}
       onRowClick={(row) => onView(row.id)}
+      selectedCount={selected.size}
+      selectionActions={selectionActions}
+      onClearSelection={onClearSelection}
       selection={{
         headerChecked: allOnPage,
         headerIndeterminate: someOnPage && !allOnPage,

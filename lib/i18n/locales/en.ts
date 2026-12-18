@@ -32,6 +32,16 @@ const en: TranslationKeys = {
     cancellationReasons: "Cancellation Reasons",
   },
 
+  navSection: {
+    main: "Main",
+    partners: "Partners",
+    content: "Content",
+    team: "Team",
+    payments: "Payments",
+    reports: "Reports",
+    partnerships: "Partner accounts",
+  },
+
   common: {
     save: "Save",
     cancel: "Cancel",

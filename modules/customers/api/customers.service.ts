@@ -4,6 +4,7 @@ import type {
   CustomerDetailApiResponse,
   CustomerProfile,
   CustomersResponse,
+  CustomersSummary,
   GetCustomersParams,
   QrHistoryItem,
   SubscriptionPackageName,
@@ -13,6 +14,15 @@ import type {
 
 export function getCustomers(params?: GetCustomersParams) {
   return apiGet<CustomersResponse>('/api/v1/admin/users', { params })
+}
+
+/** Customers page list (customers only; `roles` is ignored by the endpoint). */
+export function getCustomerList(params?: Omit<GetCustomersParams, 'roles'>) {
+  return apiGet<CustomersResponse>('/api/admin/v1/customers', { params })
+}
+
+export function getCustomersSummary() {
+  return apiGet<CustomersSummary>('/api/admin/v1/customers/summary')
 }
 
 function normalizePackageNames(res: unknown): SubscriptionPackageName[] {

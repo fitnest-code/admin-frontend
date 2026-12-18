@@ -11,6 +11,9 @@ import {
 } from '@/lib/query/gym-query'
 import { useParams } from 'next/navigation'
 import { cn, formatTo24h } from '@/lib/utils'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
+
+const RESERVATION_TONE: Record<string, StatusTone> = { PENDING: 'warning', APPROVED: 'success', CANCELLED: 'danger', REJECTED: 'violet' }
 import { ChevronDown, ArrowLeft } from 'lucide-react'
 import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -129,18 +132,7 @@ const ReservationsTab = () => {
                 maxWidth: 280,
                 render: (res) => (
                     <div className="flex min-w-0 flex-col gap-1">
-                        <div
-                            className={cn(
-                                'flex h-[26px] w-fit min-w-[90px] items-center justify-center gap-1.5 rounded-[20px] px-3 text-[10px] font-bold uppercase tracking-tight text-white shadow-xs',
-                                res.status === 'PENDING' && 'bg-[#ec972f]',
-                                res.status === 'APPROVED' && 'bg-[#166728]',
-                                res.status === 'CANCELLED' && 'bg-[#c9373a]',
-                                res.status === 'REJECTED' && 'bg-[#8a38f5]',
-                            )}
-                        >
-                            <div className="h-1.5 w-1.5 rounded-full bg-white shadow-sm" />
-                            <span>{getStatusText(res.status)}</span>
-                        </div>
+                        <StatusBadge tone={RESERVATION_TONE[res.status] ?? 'neutral'}>{getStatusText(res.status)}</StatusBadge>
                         {(res.status === 'REJECTED' || res.status === 'CANCELLED') && res.reason ? (
                             <span className="truncate text-xs text-slate-500" title={res.reason}>
                                 {res.reason}

@@ -12,14 +12,15 @@ import type {
 } from '@/modules/dashboard/types'
 import { formatCount, formatDateTime, formatDay, formatMoney } from '../format'
 import { ALL, chosen, Customer, Facts, Filter, ListPage, PROVIDER_OPTIONS, Tabs, useDashboardList, useUrlRange } from './list-page'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
 const TYPE_LABEL: Record<RefundType, string> = { FULL: 'Tam', PARTIAL: 'Qismən', REVERSAL: 'Ləğv (eyni gün)' }
 
-const BANK_STATUS: Record<RefundBankStatus, { label: string; className: string }> = {
-  SUCCESS: { label: 'Təsdiqlənib', className: 'bg-emerald-50 text-emerald-700' },
-  PENDING: { label: 'Gözləyir', className: 'bg-amber-50 text-amber-800' },
-  BANK_NEGOTIATION: { label: 'Bankla danışıqda', className: 'bg-amber-50 text-amber-800' },
-  FAILED: { label: 'Uğursuz', className: 'bg-red-50 text-red-700' },
+const BANK_STATUS: Record<RefundBankStatus, { label: string; tone: StatusTone }> = {
+  SUCCESS: { label: 'Təsdiqlənib', tone: 'success' },
+  PENDING: { label: 'Gözləyir', tone: 'warning' },
+  BANK_NEGOTIATION: { label: 'Bankla danışıqda', tone: 'warning' },
+  FAILED: { label: 'Uğursuz', tone: 'danger' },
 }
 
 const EFFECT_LABEL: Record<SubscriptionEffect, string> = {
@@ -132,9 +133,7 @@ export function RefundsPage() {
         {
           id: 'bank', label: 'Bank statusu', defaultWidth: 150,
           render: (row) => (
-            <span className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-medium', BANK_STATUS[row.bankStatus].className)}>
-              {BANK_STATUS[row.bankStatus].label}
-            </span>
+            <StatusBadge tone={BANK_STATUS[row.bankStatus].tone}>{BANK_STATUS[row.bankStatus].label}</StatusBadge>
           ),
         },
         {

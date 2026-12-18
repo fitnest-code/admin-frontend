@@ -95,7 +95,7 @@ function Change({
     <span
       title="Əvvəlki eyni uzunluqda dövrlə müqayisə"
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex h-[22px] items-center gap-1 rounded-[6px] px-[7px] text-xs font-medium',
         value === 0
           ? 'bg-secondary text-muted-foreground'
           : good
@@ -459,7 +459,7 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
           </Link>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="fn-table">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-secondary/40 text-left text-xs text-muted-foreground">
             <tr>

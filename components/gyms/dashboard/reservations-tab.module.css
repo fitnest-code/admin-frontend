@@ -124,7 +124,7 @@
   	text-align: left;
   	font-size: 16px;
   	color: #000;
-  	font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  	font-family: var(--font-sans);
 }
 .musteri {
   	width: 100%;
@@ -566,7 +566,7 @@
   	text-align: center;
   	font-size: 14px;
   	color: #364153;
-  	font-family: 'SF Pro', sans-serif;
+  	font-family: var(--font-sans);
     z-index: 50;
 }
 .popoverMenuShort {
@@ -713,7 +713,7 @@
     text-align: left;
     font-size: 16px;
     color: #000;
-    font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: var(--font-sans);
     padding: 24px 0;
     box-sizing: border-box;
 }

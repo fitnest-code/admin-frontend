@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { REFRESH_TOKEN_COOKIE } from '@/lib/auth/cookies'
+import { REFRESH_TOKEN_COOKIE, SESSION_ONLY_COOKIE } from '@/lib/auth/cookies'
 import {
   applyAuthCookies,
   assertAuthEnv,
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 },
     )
-    applyAuthCookies(response, refreshResult.payload)
+    applyAuthCookies(response, refreshResult.payload, request.cookies.get(SESSION_ONLY_COOKIE)?.value === '1')
     return response
   } catch (error) {
     return NextResponse.json(

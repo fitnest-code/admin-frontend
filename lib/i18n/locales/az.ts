@@ -31,6 +31,16 @@ const az = {
     cancellationReasons: "Ləğv Səbəbləri",
   },
 
+  navSection: {
+    main: "Əsas",
+    partners: "Tərəfdaşlar",
+    content: "Məzmun",
+    team: "Komanda",
+    payments: "Ödənişlər",
+    reports: "Hesabatlar",
+    partnerships: "Partnyorlar",
+  },
+
   // Common / Shared
   common: {
     save: "Yadda saxla",

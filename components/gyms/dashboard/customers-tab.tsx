@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
 import { ChevronDown, Check, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type EntryResult = 'success' | 'error'
@@ -175,13 +176,7 @@ export function CustomersTab() {
                   </div>
                   <div className="w-[120px] shrink-0 font-bold text-[#101828] text-center">60 AZN</div>
                   <div className="w-[73px] shrink-0 flex justify-center">
-                    <div className={cn(
-                      "h-[26px] w-[73px] rounded-[20px] flex items-center justify-center gap-1.5 px-3 text-[12px] font-bold text-white shadow-xs",
-                      isSuccess ? "bg-[#166728]" : "bg-[#c9373a]"
-                    )}>
-                      <div className="h-1.5 w-1.5 rounded-full bg-white shadow-sm" />
-                      <span className="uppercase tracking-tight text-[10px]">{isSuccess ? 'Uğurlu' : 'Xəta'}</span>
-                    </div>
+                    <StatusBadge tone={isSuccess ? 'success' : 'danger'}>{isSuccess ? 'Uğurlu' : 'Xəta'}</StatusBadge>
                   </div>
                   <div className="w-[60px] shrink-0 text-center text-slate-400 font-medium truncate">
                     {isSuccess ? (

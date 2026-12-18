@@ -32,6 +32,16 @@ const ru: TranslationKeys = {
     cancellationReasons: "Причины Отмены",
   },
 
+  navSection: {
+    main: "Основное",
+    partners: "Партнёры",
+    content: "Контент",
+    team: "Команда",
+    payments: "Платежи",
+    reports: "Отчёты",
+    partnerships: "Партнёры",
+  },
+
   common: {
     save: "Сохранить",
     cancel: "Отмена",

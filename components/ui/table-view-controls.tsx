@@ -60,18 +60,14 @@ export function TableViewControls({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative flex items-center justify-between gap-3 px-0.5">
-      <span className="text-[11px] text-muted-foreground">{hint}</span>
+    <div ref={rootRef} className="fn-view-bar">
+      <span className="text-[12px] text-[#476c8c] dark:text-[#8fb1c6]">{hint}</span>
       <div className="relative">
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground/80 shadow-sm transition-colors',
-            'hover:bg-secondary',
-            open && 'border-[#00B4CC]/40 bg-[#00B4CC]/5 text-foreground',
-          )}
+          className="fn-control"
         >
           <Columns3 className="h-3.5 w-3.5" aria-hidden />
           {viewLabel}
@@ -80,7 +76,7 @@ export function TableViewControls({
           <div
             role="dialog"
             aria-label={viewLabel}
-            className="absolute right-0 top-[calc(100%+6px)] z-40 w-72 overflow-hidden rounded-lg border border-border bg-card shadow-lg"
+            className="fn-pop-in absolute right-0 top-[calc(100%+6px)] z-40 w-72 overflow-hidden rounded-[12px] border border-[#011729]/10 bg-card shadow-[0_12px_32px_-12px_rgb(1_23_41/0.25)]"
           >
             <header className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
               <strong className="text-sm font-semibold text-foreground">{viewLabel}</strong>

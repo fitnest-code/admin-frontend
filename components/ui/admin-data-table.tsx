@@ -2,7 +2,9 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Loader2 } from 'lucide-react'
+import { dragHeaderCell, passedMiddle, useColumnMotion, useRowMotion } from '@/lib/column-motion'
 import { cn } from '@/lib/utils'
+import { TableCheckbox } from '@/components/ui/table-checkbox'
 import { useT } from '@/lib/i18n'
 import { columnResizeHandles } from '@/components/ui/column-resize-handle'
 import { TableViewControls } from '@/components/ui/table-view-controls'
@@ -18,7 +20,11 @@ export type AdminDataTableColumn<T> = Omit<AdminTableColumnDef, 'label'> & {
   /** When set, header shows sort affordance; parent owns server/client sort. */
   sortState?: 'asc' | 'desc' | 'none'
   onSort?: () => void
+  /** Loading placeholder shape; status-like column ids default to 'badge'. */
+  skeleton?: 'text' | 'badge'
 }
+
+const BADGE_COLUMN = /status|subscription|role|result|bank/i
 
 type SelectionConfig = {
   headerChecked: boolean
@@ -45,6 +51,10 @@ export function AdminDataTable<T>({
   emptyTitle,
   emptyDescription,
   className,
+  selectedCount = 0,
+  selectedLabel,
+  selectionActions,
+  onClearSelection,
 }: {
   storageKey: string
   columns: AdminDataTableColumn<T>[]
@@ -58,10 +68,15 @@ export function AdminDataTable<T>({
   emptyTitle?: string
   emptyDescription?: string
   className?: string
+  /** Bulk-action bar inside the card; slides open while rows are selected. */
+  selectedCount?: number
+  selectedLabel?: string
+  selectionActions?: ReactNode
+  onClearSelection?: () => void
 }) {
   const t = useT()
   const viewColumns: AdminTableColumnDef[] = columns.map(
-    ({ render: _r, sortState: _s, onSort: _o, ...rest }) => rest,
+    ({ render: _r, sortState: _s, onSort: _o, skeleton: _k, ...rest }) => rest,
   )
 
   const {
@@ -76,17 +91,18 @@ export function AdminDataTable<T>({
     resetTableView,
     draggingColumnId,
     setDraggingColumnId,
-    dropTargetColumnId,
-    setDropTargetColumnId,
   } = useAdminTableView(storageKey, viewColumns, {
     checkboxWidth: selection ? CHECKBOX_COL : 0,
   })
 
-  const headerCheckboxRef = (el: HTMLInputElement | null) => {
-    if (el && selection) {
-      el.indeterminate = Boolean(selection.headerIndeterminate)
-    }
+  const orderedIds = orderedColumns.map((col) => col.id)
+  const columnMotion = useColumnMotion(scrollRef, orderedIds.join())
+  useRowMotion(scrollRef, rows.map(getRowId).join('\n'))
+  const moveWithMotion = (fromId: string, toId: string) => {
+    columnMotion.capture()
+    moveColumn(fromId, toId)
   }
+  const selectionOpen = Boolean(selectionActions) && selectedCount > 0
 
   const visibleDefs = orderedColumns
     .map((col) => columns.find((c) => c.id === col.id))
@@ -99,18 +115,12 @@ export function AdminDataTable<T>({
     hideable: col.hideable,
   }))
 
-  if (isLoading) {
-    return (
-      <div className="overflow-hidden rounded-xl border border-border bg-card px-4 py-16 text-center text-sm text-muted-foreground">
-        <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-[#00B4CC]" />
-        Loading…
-      </div>
-    )
-  }
+  // First load shows grey rows inside the real table; later loads keep the old rows.
+  const showSkeleton = Boolean(isLoading) && !rows.length
 
-  if (!rows.length) {
+  if (!rows.length && !showSkeleton) {
     return (
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="fn-table">
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <p className="text-base font-semibold text-foreground">{emptyTitle || 'No results'}</p>
           {emptyDescription ? (
@@ -122,12 +132,31 @@ export function AdminDataTable<T>({
   }
 
   return (
-    <div className={cn('flex w-full flex-col gap-2', className)}>
+    <div className={cn('fn-table fn-table-card w-full', className)}>
+      {selectionActions ? (
+        <div className="fn-selection-shell" data-open={selectionOpen} inert={!selectionOpen}>
+          <div>
+            <div className="fn-selection-bar">
+              <strong aria-live="polite">
+                {selectionOpen ? selectedLabel ?? t.modals.selectedCount.replace('{count}', String(selectedCount)) : '\u00a0'}
+              </strong>
+              <div className="flex flex-wrap items-center gap-2">
+                {onClearSelection ? (
+                  <button type="button" onClick={onClearSelection} className="fn-control is-ghost">
+                    {t.reports.clear}
+                  </button>
+                ) : null}
+                {selectionActions}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <TableViewControls
         columns={labeledForControls}
         visibility={visibility}
         onVisibilityChange={setVisibility}
-        onMove={moveColumn}
+        onMove={moveWithMotion}
         onReset={resetTableView}
         hint={t.lists.tableColumnHint}
         viewLabel={t.lists.tableView}
@@ -137,7 +166,7 @@ export function AdminDataTable<T>({
         moveLeftLabel={(column) => t.lists.tableMoveLeft.replace('{column}', column)}
         moveRightLabel={(column) => t.lists.tableMoveRight.replace('{column}', column)}
       />
-      <div ref={scrollRef} className="w-full overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
+      <div ref={scrollRef} className="fn-table-scroll">
         <table className="w-full border-separate border-spacing-0" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             {selection ? <col style={{ width: `${CHECKBOX_COL}px` }} /> : null}
@@ -149,19 +178,19 @@ export function AdminDataTable<T>({
             ))}
           </colgroup>
           <thead>
-            <tr className="border-b border-[#cecfd2]/60 bg-[#00B4CC]/[0.08] text-left dark:border-border dark:bg-[#00B4CC]/10">
+            <tr>
               {selection ? (
                 <th className="px-3 py-3">
                   <div className="flex justify-center">
                     {selection.isSelectingAll ? (
                       <Loader2 className="h-4 w-4 animate-spin text-[#00B4CC]" />
                     ) : (
-                      <input
-                        ref={headerCheckboxRef}
-                        type="checkbox"
+                      <TableCheckbox
+                        aria-label="Select all rows on this page"
                         checked={selection.headerChecked}
+                        indeterminate={selection.headerIndeterminate}
+                        disabled={showSkeleton}
                         onChange={selection.onToggleAll}
-                        className="h-4 w-4 cursor-pointer rounded accent-[#00B4CC]"
                       />
                     )}
                   </div>
@@ -172,27 +201,29 @@ export function AdminDataTable<T>({
                 return (
                   <th
                     key={column.id}
+                    data-column={column.id}
                     onDragOver={(event) => {
+                      if (!draggingColumnId) return
                       event.preventDefault()
                       event.dataTransfer.dropEffect = 'move'
-                      if (dropTargetColumnId !== column.id) setDropTargetColumnId(column.id)
-                    }}
-                    onDragLeave={() => {
-                      if (dropTargetColumnId === column.id) setDropTargetColumnId('')
+                      // Swap live once the pointer passes the middle, as in crnet-aspm.
+                      if (
+                        draggingColumnId !== column.id &&
+                        column.reorderable !== false &&
+                        !columnMotion.moving() &&
+                        passedMiddle(event, orderedIds, draggingColumnId, column.id)
+                      ) {
+                        moveWithMotion(draggingColumnId, column.id)
+                      }
                     }}
                     onDrop={(event) => {
                       event.preventDefault()
-                      const fromId = event.dataTransfer.getData('text/plain') || draggingColumnId
-                      moveColumn(fromId, column.id)
                       setDraggingColumnId('')
-                      setDropTargetColumnId('')
                     }}
                     className={cn(
-                      'relative px-2 py-2.5 text-[11px] font-medium uppercase tracking-wide text-foreground/65',
-                      active && 'bg-[#00B4CC]/10 text-foreground/80',
-                      draggingColumnId === column.id && 'opacity-60',
-                      dropTargetColumnId === column.id &&
-                        'bg-[#00B4CC]/15 ring-1 ring-inset ring-[#00B4CC]/40',
+                      'relative',
+                      active && '!text-[#14234b]',
+                      draggingColumnId === column.id && 'is-dragging',
                     )}
                     title={`${column.label}: drag edge to resize, grip to reorder`}
                   >
@@ -205,13 +236,11 @@ export function AdminDataTable<T>({
                             event.stopPropagation()
                             event.dataTransfer.effectAllowed = 'move'
                             event.dataTransfer.setData('text/plain', column.id)
+                            dragHeaderCell(event)
                             setDraggingColumnId(column.id)
                           }}
-                          onDragEnd={() => {
-                            setDraggingColumnId('')
-                            setDropTargetColumnId('')
-                          }}
-                          className="flex shrink-0 cursor-grab text-foreground/35 active:cursor-grabbing"
+                          onDragEnd={() => setDraggingColumnId('')}
+                          className="flex shrink-0 cursor-grab rounded-[4px] text-[#476c8c]/50 transition-colors hover:text-[#14234b] active:cursor-grabbing"
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => e.stopPropagation()}
                           title="Drag to reorder"
@@ -224,7 +253,7 @@ export function AdminDataTable<T>({
                           type="button"
                           aria-pressed={active}
                           onClick={column.onSort}
-                          className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-0.5 text-left uppercase tracking-wide hover:text-foreground"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md px-0.5 text-left hover:text-[#14234b]"
                         >
                           <span className="truncate">{column.label}</span>
                           {column.sortState === 'asc' ? (
@@ -252,48 +281,62 @@ export function AdminDataTable<T>({
             </tr>
           </thead>
           <tbody>
+            {showSkeleton
+              ? Array.from({ length: 8 }, (_, i) => (
+                  <tr key={`skeleton-${i}`} aria-hidden="true">
+                    {selection ? (
+                      <td>
+                        <span className="fn-skeleton mx-auto !h-4 !w-4 !rounded-[5px]" />
+                      </td>
+                    ) : null}
+                    {visibleDefs.map((column, c) => (
+                      <td key={column.id} data-column={column.id}>
+                        {(column.skeleton ?? (BADGE_COLUMN.test(column.id) ? 'badge' : 'text')) === 'badge' ? (
+                          // Same box as StatusBadge: 26px high, 6px corners.
+                          <span className="fn-skeleton !h-[26px] !rounded-[6px]" style={{ width: `${56 + ((i * 11 + c * 7) % 3) * 14}px` }} />
+                        ) : (
+                          <span className="fn-skeleton" style={{ width: `${45 + ((i * 7 + c * 13) % 40)}%` }} />
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : null}
             {rows.map((row) => {
               const rowId = getRowId(row)
               const note = rowNote?.(row)
               return (
                 <Fragment key={rowId}>
                 <tr
+                  data-row-id={rowId}
                   onClick={(event) => {
                     const target = event.target as HTMLElement
                     if (target.closest('button, a, input, select, label')) return
                     onRowClick?.(row)
                   }}
-                  className={cn(
-                    'border-b border-border transition-colors last:border-0 hover:bg-slate-50/80',
-                    onRowClick && 'cursor-pointer',
-                    'bg-card',
-                  )}
+                  className={cn(onRowClick && 'cursor-pointer')}
                 >
                   {selection ? (
                     <td className="px-3 py-3">
                       <div className="flex justify-center">
-                        <input
-                          type="checkbox"
+                        <TableCheckbox
+                          aria-label="Select row"
                           checked={selection.isRowSelected(rowId)}
                           onChange={() => selection.onToggleRow(rowId)}
                           onClick={(event) => event.stopPropagation()}
-                          className="h-4 w-4 cursor-pointer rounded accent-[#00B4CC]"
                         />
                       </div>
                     </td>
                   ) : null}
                   {visibleDefs.map((column) => (
-                    <td
-                      key={column.id}
-                      className="px-3 py-3 text-sm font-normal leading-5 text-foreground"
-                    >
+                    <td key={column.id} data-column={column.id}>
                       {column.render(row)}
                     </td>
                   ))}
                 </tr>
                 {note ? (
-                  <tr className="bg-amber-50 text-xs font-medium text-amber-800">
-                    <td colSpan={visibleDefs.length + (selection ? 1 : 0)} className="px-3 py-1.5">
+                  <tr className="!bg-[#f5a524]/10">
+                    <td colSpan={visibleDefs.length + (selection ? 1 : 0)} className="!h-auto !py-1.5 text-xs font-medium !text-[#a15c00]">
                       {note}
                     </td>
                   </tr>

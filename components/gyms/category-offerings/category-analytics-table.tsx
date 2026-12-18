@@ -56,7 +56,7 @@ export function CategoryAnalyticsTable({
                 {copy.revenue}: {formatMoney(query.data.totalRevenue)}
               </div>
             </div>
-            <div className={styles.tableWrap}>
+            <div className={`fn-table ${styles.tableWrap}`}>
               <table className={styles.table}>
                 <thead>
                   <tr>

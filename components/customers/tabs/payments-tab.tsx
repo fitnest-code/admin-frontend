@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react'
 import Image from 'next/image'
 import { Copy, Download, RefreshCw, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
 import { PaymentId } from '@/components/payments/payment-id'
 import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.types'
@@ -19,24 +20,24 @@ const PAGE_SIZE = 5
 
 type ModalState = 'detail' | 'refund-confirm' | 'refund-success' | null
 
-function getStatusPillConfig(status: string) {
+function getStatusPillConfig(status: string): { tone: StatusTone; label: string } {
   const s = status.trim().toLowerCase()
   if (s === 'success' || s === 'completed' || s === 'uğurlu') {
-    return { bg: 'bg-[#166728]', label: 'Uğurlu' }
+    return { tone: 'success', label: 'Uğurlu' }
   }
   if (s.includes('pending_user_action')) {
-    return { bg: 'bg-[#94979c]', label: 'Gözlənilir' }
+    return { tone: 'neutral', label: 'Gözlənilir' }
   }
   if (s.includes('pending') || s === 'processing' || s === 'icradadır') {
-    return { bg: 'bg-[#ec972f]', label: 'Gözləmədə' }
+    return { tone: 'warning', label: 'Gözləmədə' }
   }
   if (s === 'failed' || s === 'error' || s === 'xəta' || s === 'xata' || s === 'uğursuz') {
-    return { bg: 'bg-[#c9373a]', label: 'Uğursuz' }
+    return { tone: 'danger', label: 'Uğursuz' }
   }
   if (s === 'refunded' || s === 'geri qaytarıldı') {
-    return { bg: 'bg-[#8a38f5]', label: 'Geri qaytarıldı' }
+    return { tone: 'violet', label: 'Geri qaytarıldı' }
   }
-  return { bg: 'bg-[#94979c]', label: status || 'Naməlum' }
+  return { tone: 'neutral', label: status || 'Naməlum' }
 }
 
 function PaymentMethodBadge({ method }: { method: string }) {
@@ -185,17 +186,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
         render: (row) => {
           const pill = getStatusPillConfig(row.status)
           return (
-            <div className="flex justify-center">
-              <div
-                className={cn(
-                  'flex h-6.5 w-fit items-center justify-center gap-1.5 rounded-[20px] px-3.5 py-1 text-[12px] font-medium text-white shadow-2xs tracking-wide truncate',
-                  pill.bg,
-                )}
-              >
-                <div className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-white" />
-                <span>{pill.label}</span>
-              </div>
-            </div>
+            <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
           )
         },
       },
@@ -421,10 +412,7 @@ function PaymentDetailModal({
             {/* Row 5: Status */}
             <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
               <div className="leading-[28px] font-medium text-gray-500">Status :</div>
-              <div className={cn("h-[26px] rounded-[20px] flex items-center justify-center px-3 py-1 box-border gap-1 text-[12px] text-white shadow-2xs font-medium", pill.bg)}>
-                <div className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                <span className="leading-[18px] font-medium">{pill.label}</span>
-              </div>
+              <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
             </div>
           </div>
 

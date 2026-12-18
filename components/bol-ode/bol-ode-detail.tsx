@@ -14,17 +14,10 @@ import {
   type BolOdeStatus,
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
+import { BOL_ODE_STATUS_TONE } from './bol-ode-list'
+import { StatusBadge } from '@/components/ui/status-badge'
 
 // Same hue per status as the list, in a lighter shade.
-const STATUS_STYLES: Record<BolOdeStatus, string> = {
-  NEW: 'bg-[#E8F0FE] text-[#155EEF]',
-  PENDING: 'bg-[#FEF3E2] text-[#B45309]',
-  IN_REVIEW: 'bg-[#F1EAFD] text-[#7C3AED]',
-  APPROVED: 'bg-[#E7F4EA] text-[#166728]',
-  DECLINED: 'bg-[#FDECEA] text-[#B42318]',
-  CANCELLED: 'bg-[#EEF0F2] text-[#5F646D]',
-}
-
 /** USER_CANCEL: rows written before the customer had to give a reason. */
 const CUSTOMER_CANCEL = ['CUSTOMER_CANCEL', 'USER_CANCEL']
 
@@ -224,11 +217,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-[28px] font-bold leading-tight text-[#19244A]">{detail.displayId}</h1>
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ${STATUS_STYLES[detail.status]}`}
-            >
-              {statusLabel(t, detail.status)}
-            </span>
+            <StatusBadge tone={BOL_ODE_STATUS_TONE[detail.status]}>{statusLabel(t, detail.status)}</StatusBadge>
           </div>
           <p className="mt-1 text-base text-[#8A8F98]">{formatDateTime(detail.createdAt)}</p>
         </div>

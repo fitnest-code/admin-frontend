@@ -6,9 +6,10 @@ import Image from 'next/image'
 import { ArrowLeft, Ban, Bell, Coins, Mail, MessageSquare, Upload, UserCog, Trash2, RefreshCw, ShieldCheck, Wallet } from 'lucide-react'
 import { resetDeviceLimit, blockUser, unblockUser } from '@/modules/customers/api/customers.service'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import type { CustomerProfile } from '@/modules/customers'
 import {
-  CUSTOMER_STATUS_STYLES,
+  CUSTOMER_STATUS_TONE,
   getCustomerStatusLabel,
   normalizeCustomerStatus,
   type UiCustomerStatus,
@@ -35,8 +36,6 @@ const CUSTOMER_TABS = [
   { key: 'payments', labelKey: 'tabPayments' },
   { key: 'access', labelKey: 'tabAccess' },
 ] as const
-
-const STATUS_STYLES = CUSTOMER_STATUS_STYLES
 
 function formatValue(value: string | number | null | undefined, fallback: string, suffix?: string) {
   if (value === null || value === undefined || value === '') return fallback
@@ -191,14 +190,7 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
               <h1 className="text-[20px] font-bold tracking-tight text-foreground">
                 {fullName}
               </h1>
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-5',
-                  STATUS_STYLES[status],
-                )}
-              >
-                {getCustomerStatusLabel(status, t.lists)}
-              </span>
+              <StatusBadge tone={CUSTOMER_STATUS_TONE[status]}>{getCustomerStatusLabel(status, t.lists)}</StatusBadge>
             </div>
             {customer.subscriptionStatus && (
               <span className="text-xs font-medium text-muted-foreground">

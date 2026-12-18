@@ -257,7 +257,7 @@ export function MembershipPolicyEditor({
             {draft.packages.filter((p) => p.included).length} / 4
           </span>
         </div>
-        <div className={styles.scroll}>
+        <div className={`fn-table ${styles.scroll}`}>
           <table className={`${styles.table} ${styles.packages}`}>
             <thead>
               <tr>

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar as DatePicker } from '@/components/ui/calendar'
 import { addMonths, format, getMonth, getYear, setMonth, setYear } from 'date-fns'
@@ -374,16 +375,7 @@ function ApplyButton() {
 }
 
 function StatusPill({ label, color }: { label: string; color: 'red' | 'green' }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-7 items-center justify-center rounded-full px-3 text-[11px] font-semibold text-white',
-        color === 'green' ? 'bg-[#438b58]' : 'bg-[#d15d63]',
-      )}
-    >
-      {label}
-    </span>
-  )
+  return <StatusBadge tone={color === 'green' ? 'success' : 'danger'}>{label}</StatusBadge>
 }
 
 function TrendBadge({ value, positive = false }: { value: string; positive?: boolean }) {

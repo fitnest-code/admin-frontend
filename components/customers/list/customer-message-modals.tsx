@@ -37,19 +37,14 @@ export function CustomerBulkActions({
   const isBlockDisabled = blockMode === 'disabled' || selectedCount === 0
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 w-full transition-all duration-300 animate-in fade-in-50 bg-white/50 p-2 rounded-lg border border-dashed border-[#00B4CC]/20">
-      <div className="flex items-center px-2">
-        <span className="text-[14px] font-medium text-foreground">{t.modals.selectedCount.replace('{count}', String(selectedCount))}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-[13.4px]">
+    <>
         <ActionBtn iconSrc="/push-notification.svg" icon={Bell} label="Push" onClick={onOpenPush} variant="cyan-outline" disabled={selectedCount === 0} />
         <ActionBtn iconSrc="/sms-icon.svg" icon={MessageSquare} label="SMS" onClick={onOpenSms} variant="cyan-outline" disabled={selectedCount === 0} />
         <ActionBtn iconSrc="/mail-icon.svg" icon={Mail} label="Email " onClick={() => onOpenEmail?.()} variant="cyan-outline" disabled={selectedCount === 0} />
         <ActionBtn iconSrc="/export-icon.svg" icon={Upload} label="Export" onClick={() => onExport?.()} variant="cyan-outline" disabled={selectedCount === 0} />
         <ActionBtn icon={Coins} label={t.modals.sendCoin} onClick={() => onOpenSendCoin?.()} variant="cyan-outline" disabled={selectedCount === 0} />
         <ActionBtn icon={Ban} label={blockLabel} onClick={() => onOpenBlock?.()} variant="danger-outline" disabled={isBlockDisabled} />
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -72,15 +67,10 @@ function ActionBtn({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={cn(
-        'flex h-[40px] min-w-[110px] w-fit items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition-all duration-200 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap',
-        variant === 'danger-outline'
-          ? 'border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300'
-          : 'border-[#00B4CC]/40 bg-white text-foreground hover:bg-[#00B4CC]/5 hover:border-[#00B4CC]',
-        disabled && 'opacity-40 cursor-not-allowed active:scale-100 hover:bg-white hover:border-[#cecfd2]'
-      )}
+      type="button"
+      className={cn('fn-control', variant === 'danger-outline' && 'is-danger')}
     >
-      {iconSrc ? <Image src={iconSrc} width={18} height={18} alt="" className="shrink-0" /> : <Icon size={18} />}
+      {iconSrc ? <Image src={iconSrc} width={15} height={15} alt="" /> : <Icon size={15} />}
       <span>{label}</span>
     </button>
   )

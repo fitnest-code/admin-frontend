@@ -14,16 +14,17 @@ import {
   type BolOdeListItem,
   type BolOdeStatus,
 } from '@/modules/bol-ode'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
 const PAGE_SIZE = 20
 
-const STATUS_STYLES: Record<BolOdeStatus, string> = {
-  NEW: 'bg-[#155EEF] text-white',
-  PENDING: 'bg-[#EC972F] text-white',
-  IN_REVIEW: 'bg-[#7C3AED] text-white',
-  APPROVED: 'bg-[#166728] text-white',
-  DECLINED: 'bg-[#B42318] text-white',
-  CANCELLED: 'bg-[#94979C] text-white',
+export const BOL_ODE_STATUS_TONE: Record<BolOdeStatus, StatusTone> = {
+  NEW: 'info',
+  PENDING: 'warning',
+  IN_REVIEW: 'violet',
+  APPROVED: 'success',
+  DECLINED: 'danger',
+  CANCELLED: 'neutral',
 }
 
 function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
@@ -131,11 +132,7 @@ export function BolOdeList() {
             waitLabel(row.waitRemainingSeconds, t.minutesLeft)
           return (
             <div className="flex flex-col gap-1">
-              <span
-                className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[row.status]}`}
-              >
-                {statusLabel(t, row.status)}
-              </span>
+              <StatusBadge tone={BOL_ODE_STATUS_TONE[row.status]}>{statusLabel(t, row.status)}</StatusBadge>
               {wait ? <span className="text-xs text-[#667085]">{wait}</span> : null}
             </div>
           )

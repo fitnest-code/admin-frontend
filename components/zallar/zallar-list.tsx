@@ -211,7 +211,7 @@ export function ZallarList() {
       </div>
 
       {/* Table - removed overflow-hidden to prevent dropdown clipping */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <div className="fn-table">
         <table ref={tableRef} className="w-full border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: "800px" }}>
           <colgroup>
             <col style={{ width: `${colWidths[0]}px` }} />

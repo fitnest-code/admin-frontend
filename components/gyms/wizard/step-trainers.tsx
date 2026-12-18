@@ -128,7 +128,7 @@ export function StepTrainers({ onNext }: { onNext: () => void }) {
       </div>
 
       {/* Trainers Table */}
-      <div className="overflow-x-auto border border-[#ececed] rounded-[12px] shadow-sm bg-white">
+      <div className="fn-table">
         <table ref={tableRef} className="w-full border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: "750px" }}>
           <colgroup>
             <col style={{ width: `${colWidths[0]}px` }} />

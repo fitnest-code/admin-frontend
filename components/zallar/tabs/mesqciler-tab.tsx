@@ -136,7 +136,7 @@ export function MesqcilerTab({ gymId, zalName }: MesqcilerTabProps) {
           <p className="text-[15px] font-medium">Hələ ki məşqçi əlavə edilməyib</p>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-[#ececed] rounded-xl bg-white shadow-sm">
+        <div className="fn-table">
           <table ref={tableRef} className="w-full border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: "750px" }}>
             <colgroup>
               <col style={{ width: `${colWidths[0]}px` }} />

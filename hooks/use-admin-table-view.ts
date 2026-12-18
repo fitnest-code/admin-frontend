@@ -105,8 +105,11 @@ export function useAdminTableView(
 
   const layoutWidth = Math.max(0, containerWidth - checkboxWidth)
   const displayWidths = useMemo(
-    () => layoutColumnWidths(orderedColumns, columnWidths, layoutWidth),
-    [orderedColumns, columnWidths, layoutWidth],
+    // Sorted by id so spare width lands on the same columns whatever their order;
+    // otherwise moving a column changes the others' widths and they jump.
+    () => layoutColumnWidths([...orderedColumns].sort((a, b) => a.id.localeCompare(b.id)), columnWidths, layoutWidth),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- order is irrelevant to the result
+    [orderedColumns.map((c) => c.id).sort().join(), columnWidths, layoutWidth],
   )
 
   function moveColumn(fromId: string, toId: string) {

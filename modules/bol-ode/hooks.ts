@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet } from '@/lib/api/client'
 import { getCustomers } from '@/modules/customers/api/customers.service'
 import { queryKeys } from '@/lib/query/query-keys'
@@ -17,6 +17,7 @@ import type { BolOdeDetail, BolOdeListParams, BolOdeUpdateBody } from './types'
 export function useBolOdeListQuery(params?: BolOdeListParams) {
   return useQuery({
     queryKey: queryKeys.bolOde.list(params as Record<string, unknown> | undefined),
+    placeholderData: keepPreviousData,
     queryFn: () => getBolOdeList(params),
     staleTime: 0,
     refetchOnMount: 'always',

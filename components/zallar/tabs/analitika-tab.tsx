@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Check, ChevronDown, Loader2, Pencil, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { useDeleteGymEntranceHistory, useGymAnalytics, useUpdateGymAnalytics } from '@/lib/query/gym-query'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -611,7 +612,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
               )}
 
               {/* Table Container */}
-              <div className="w-full overflow-x-auto rounded-[12px] border border-[#cecfd2] shadow-sm bg-white">
+              <div className="fn-table w-full">
                 <table ref={tableRef} className="w-full border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: "750px" }}>
                   <colgroup>
                     {isAdmin && <col style={{ width: '48px' }} />}
@@ -715,13 +716,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
                             <td className="px-5 py-3 text-[14px] font-bold text-[#101828] text-center">{item.amount?.toFixed(2) || '0.00'} AZN</td>
                             <td className="px-5 py-3 text-[14px]">
                               <div className="flex justify-center">
-                                <div className={cn(
-                                  "h-[24px] w-[73px] rounded-[20px] flex items-center justify-center gap-1.5 px-3 text-[10px] font-bold text-white shadow-xs",
-                                  isSuccess ? "bg-[#166728]" : "bg-[#c9373a]"
-                                )}>
-                                  <div className="h-1 w-1 rounded-full bg-white shadow-sm" />
-                                  <span className="uppercase tracking-tight">{isSuccess ? 'Uğurlu' : 'Xəta'}</span>
-                                </div>
+                                <StatusBadge tone={isSuccess ? 'success' : 'danger'}>{isSuccess ? 'Uğurlu' : 'Xəta'}</StatusBadge>
                               </div>
                             </td>
                             <td className="px-5 py-3 text-center text-slate-400 font-medium truncate text-[13px]">

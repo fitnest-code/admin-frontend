@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Plus, Trash2, Pencil, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { useCancellationReasons, CancelReason } from '@/lib/query/use-cancellation-reasons'
 import { ConfirmDeleteModal } from '../gyms/modals/confirm-delete-modal'
 import { SuccessAnimationModal } from '../ui/success-animation-modal'
@@ -172,7 +173,7 @@ export default function CancellationReasonsMain({ isTab = false }: { isTab?: boo
               {t.cancellationReasons.noReasons}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[12px] border border-[#ececed] w-full">
+            <div className="fn-table w-full">
               <table className="w-full text-sm font-sans border-collapse">
                 <thead>
                   <tr className="border-b border-[#ececed] bg-gray-50/50">
@@ -188,12 +189,9 @@ export default function CancellationReasonsMain({ isTab = false }: { isTab?: boo
                       <td className="px-4 py-3.5 text-xs text-black font-semibold font-sans">{reason.code}</td>
                       <td className="px-4 py-3.5 text-sm text-black font-normal font-sans">{reason.label}</td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className={cn(
-                          "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold font-sans",
-                          reason.requiresComment ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-50 text-slate-500 border border-slate-200"
-                        )}>
+                        <StatusBadge tone={reason.requiresComment ? 'warning' : 'neutral'}>
                           {reason.requiresComment ? t.common.yes : t.common.no}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="px-4 py-3.5 text-right flex items-center justify-end gap-1.5">
                         <button

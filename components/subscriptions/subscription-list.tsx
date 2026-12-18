@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, ChevronDown, Check, LayoutGrid, List, MoreVertical } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge, statusBadgeClass } from '@/components/ui/status-badge'
 import {
   type SubPackage, type PriceTier, type SubStatus,
   ENTRY_LIMIT_OPTIONS,
@@ -713,13 +714,9 @@ function PackageCard({
           <div className="w-full flex items-center justify-between gap-5">
             <b className="text-[18px] font-semibold text-black leading-[28px]">{pkg.name}</b>
             <div className="flex items-center gap-2">
-              <div className={cn(
-                "h-[26px] rounded-[20px] flex items-center justify-center px-3 py-1 gap-1 text-[12px] font-medium text-white transition-colors",
-                pkg.status === 'active' ? "bg-[#166728]" : "bg-gray-500"
-              )}>
-                <div className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                <span className="leading-[18px] font-medium">{pkg.status === 'active' ? t.subscriptions.active : t.subscriptions.deactive}</span>
-              </div>
+              <StatusBadge tone={pkg.status === 'active' ? 'success' : 'neutral'}>
+                {pkg.status === 'active' ? t.subscriptions.active : t.subscriptions.deactive}
+              </StatusBadge>
               
               {/* Visual native CSS switch matching the design asset knobs */}
               <button
@@ -868,12 +865,11 @@ export function SubscriptionList() {
             type="button"
             onClick={() => handleToggleStatus(pkg)}
             className={cn(
-              'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold cursor-pointer border-none outline-none transition-opacity hover:opacity-80',
-              pkg.status === 'active' ? 'bg-green-600 text-white' : 'bg-[#6B7280] text-white',
+              statusBadgeClass(pkg.status === 'active' ? 'success' : 'neutral'),
+              'cursor-pointer transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95',
             )}
             title={t.subscriptions.statusChangeTitle}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-white/80 shrink-0" />
             {pkg.status === 'active' ? t.subscriptions.active : t.subscriptions.deactive}
           </button>
         ),

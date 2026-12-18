@@ -5,6 +5,7 @@ import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from '@/components/ui/status-badge'
 import { useI18nStore, useT } from "@/lib/i18n";
 import {
   useLegalDocuments,
@@ -88,7 +89,7 @@ export function LegalDocumentsTab() {
         </button>
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="fn-table w-full">
         <table className="w-full min-w-[700px]">
           <thead>
             <tr className="border-b border-[#ececed] text-left text-[13px] font-semibold text-[#6a7282]">
@@ -123,12 +124,9 @@ export function LegalDocumentsTab() {
                   <td className="py-4 px-4 text-[#101828] font-medium">{doc.updatedAt || "---"}</td>
                   <td className="py-4 px-4 text-[#4a5565]">{doc.version}</td>
                   <td className="py-4 px-4">
-                    <span className={cn(
-                      "px-2.5 py-1 text-xs font-semibold rounded-full",
-                      doc.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    )}>
+                    <StatusBadge tone={doc.isActive ? 'success' : 'danger'}>
                       {doc.isActive ? t.legal.active : t.legal.deactive}
-                    </span>
+                    </StatusBadge>
                   </td>
                   <td className="py-4 pl-4 text-right">
                     <div className="flex justify-end">

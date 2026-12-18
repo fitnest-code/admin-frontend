@@ -10,7 +10,7 @@ import {
 export async function POST(request: NextRequest) {
   try {
     assertAuthEnv()
-    const credentials = await request.json()
+    const { remember = true, ...credentials } = await request.json()
 
     const backendResponse = await fetch(buildBackendUrl('/api/v2/auth/login'), {
       method: 'POST',
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 },
     )
-    applyAuthCookies(response, parsed)
+    applyAuthCookies(response, parsed, remember === false)
     return response
   } catch (error) {
     return NextResponse.json(

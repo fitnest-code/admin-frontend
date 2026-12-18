@@ -4,7 +4,7 @@
   position: relative;
   background-color: #ffffff;
   display: flex;
-  font-family: 'Inter', 'SF Pro', sans-serif;
+  font-family: var(--font-sans);
 }
 
 .mainContent {

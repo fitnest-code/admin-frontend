@@ -2,9 +2,32 @@
 
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/query-keys'
-import { freezeCustomerSubscription, getCustomerById, getCustomerCurrentSubscription, getCustomers, getSubscriptionPackageNames, getUserPaymentHistory, getUserQrHistory, getUserStatistics, hardDeleteUser, unfreezeCustomerSubscription, updateCustomerEntryLimit, type UpdateEntryLimitBody } from '@/modules/customers/api/customers.service'
+import { freezeCustomerSubscription, getCustomerById, getCustomerCurrentSubscription, getCustomerList, getCustomers, getCustomersSummary, getSubscriptionPackageNames, getUserPaymentHistory, getUserQrHistory, getUserStatistics, hardDeleteUser, unfreezeCustomerSubscription, updateCustomerEntryLimit, type UpdateEntryLimitBody } from '@/modules/customers/api/customers.service'
 import { useI18nStore } from '@/lib/i18n'
 import type { GetCustomersParams } from '@/modules/customers/types/customer.types'
+
+/** Customers page list, from /admin/v1/customers. */
+export function useCustomerListQuery(params?: Omit<GetCustomersParams, 'roles'>) {
+  const locale = useI18nStore((s) => s.locale)
+  return useQuery({
+    queryKey: [...queryKeys.customers.list({ ...(params ?? {}), endpoint: 'admin-v1' }), locale],
+    queryFn: () => getCustomerList(params),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchOnMount: true,
+  })
+}
+
+/** Cards and trend lines. Under the statistics key, so the existing refresh also reloads it. */
+export function useCustomersSummaryQuery() {
+  const locale = useI18nStore((s) => s.locale)
+  return useQuery({
+    queryKey: [...queryKeys.customers.statistics, 'summary', locale],
+    queryFn: () => getCustomersSummary(),
+    staleTime: 30_000,
+    refetchOnMount: true,
+  })
+}
 
 export function useCustomersQuery(params?: GetCustomersParams) {
   const locale = useI18nStore((s) => s.locale)
@@ -36,18 +59,6 @@ export function useCustomerQuery(id: string) {
     enabled: Boolean(id),
     staleTime: 0,
     refetchOnMount: 'always',
-  })
-}
-
-export function useUserStatisticsQuery() {
-  const locale = useI18nStore((s) => s.locale)
-  return useQuery({
-    queryKey: [...queryKeys.customers.statistics, locale],
-    // Server Caffeine is event-invalidated on freeze/lifecycle; keep a short client staleTime.
-    // Do not pass RQ's QueryFunctionContext into getUserStatistics (would coerce to refresh=true).
-    queryFn: () => getUserStatistics(false),
-    staleTime: 30_000,
-    refetchOnMount: true,
   })
 }
 

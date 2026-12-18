@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useT } from '@/lib/i18n'
 import {
-  useCustomersQuery,
+  useCustomerListQuery,
+  useCustomersSummaryQuery,
   useSubscriptionPackageNamesQuery,
-  useUserStatisticsQuery,
   type CustomerSubscriptionType,
   getCustomers,
   type CustomerListItem,
@@ -64,7 +64,7 @@ export function CustomersList() {
     return () => window.clearTimeout(timer)
   }, [search])
 
-  const customersQuery = useCustomersQuery({
+  const customersQuery = useCustomerListQuery({
     page: page - 1,
     size: PAGE_SIZE,
     search: debouncedSearch || undefined,
@@ -73,10 +73,9 @@ export function CustomersList() {
     subscriptionStatus: subStatus ?? undefined,
     ...registered,
     sort: sortBy ?? undefined,
-    roles: ['ROLE_USER'],
   })
   const packageNamesQuery = useSubscriptionPackageNamesQuery()
-  const statisticsQuery = useUserStatisticsQuery()
+  const summaryQuery = useCustomersSummaryQuery()
   // Server already returns the current page in sort order — no client re-sort (avoids
   // fighting pagination and a second pass over the same 10 rows).
   const customers = customersQuery.data?.items ?? []
@@ -143,12 +142,13 @@ export function CustomersList() {
   }
 
   const total = customersQuery.data?.total ?? 0
+  const summary = summaryQuery.data
   const stats = {
-    total: statisticsQuery.data?.totalUsers ?? total,
-    last7: statisticsQuery.data?.usersWithLast7Days ?? 0,
-    expired: statisticsQuery.data?.finishedSubscriptions ?? 0,
-    active: statisticsQuery.data?.activeSubscriptions ?? 0,
-    frozen: statisticsQuery.data?.frozenSubscriptions ?? 0,
+    total: summary?.total ?? total,
+    last7: summary?.last7Days ?? 0,
+    expired: summary?.finished ?? 0,
+    active: summary?.active ?? 0,
+    frozen: summary?.frozen ?? 0,
   }
   const packageOptions = packageNamesQuery.data ?? []
 
@@ -205,6 +205,8 @@ export function CustomersList() {
         expired={stats.expired}
         active={stats.active}
         frozen={stats.frozen}
+        trends={summary?.trends}
+        loading={summaryQuery.isLoading}
         selectedStatus={subStatus}
         onStatusClick={(status) => {
           setSubStatus(status)
@@ -256,17 +258,6 @@ export function CustomersList() {
         </div>
       ) : null}
 
-      <CustomerBulkActions 
-        selectedCount={selected.size} 
-        onOpenPush={() => setPushOpen(true)} 
-        onOpenSms={() => setSmsOpen(true)} 
-        onOpenEmail={() => setEmailOpen(true)}
-        onOpenBlock={() => setBlockOpen(true)}
-        onOpenSendCoin={() => setSendCoinOpen(true)}
-        blockMode={blockMode}
-        onExport={handleExport}
-      />
-
       <CustomerTable
         customers={customers}
         isLoading={customersQuery.isLoading}
@@ -277,6 +268,19 @@ export function CustomersList() {
         isSelectingAll={isSelectingAll}
         sortBy={sortBy}
         onSortChange={handleSortChange}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <CustomerBulkActions
+            selectedCount={selected.size}
+            onOpenPush={() => setPushOpen(true)}
+            onOpenSms={() => setSmsOpen(true)}
+            onOpenEmail={() => setEmailOpen(true)}
+            onOpenBlock={() => setBlockOpen(true)}
+            onOpenSendCoin={() => setSendCoinOpen(true)}
+            blockMode={blockMode}
+            onExport={handleExport}
+          />
+        }
       />
 
       {customersQuery.isError && (

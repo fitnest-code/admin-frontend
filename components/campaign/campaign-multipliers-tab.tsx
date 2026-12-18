@@ -84,8 +84,8 @@ export function CampaignMultipliersTab() {
             {c.noPackages}
           </p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[#ececed]/80">
-            <div className="overflow-x-auto">
+          <div className="fn-table">
+            <div>
               <table className="w-full min-w-[640px] text-[13px]">
                 <thead>
                   <tr className="bg-[#f9fafb] text-left text-[#667085]">

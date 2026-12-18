@@ -119,7 +119,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
         {/* Header */}
         <div className="w-full flex flex-col items-start">
           <div className="w-full h-12 flex items-center justify-between">
-            <div className="flex-1 text-[24px] font-semibold text-[#101828] font-['SF_Pro']">Məşqçi detalları</div>
+            <div className="flex-1 text-[24px] font-semibold text-[#101828]">Məşqçi detalları</div>
             <button onClick={onClose} className="w-6 h-6 flex items-center justify-center relative cursor-pointer hover:bg-slate-100 rounded-full transition-colors">
               <X size={20} className="text-[#6a7282]" />
             </button>
@@ -154,7 +154,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
             {/* Inputs Right Section */}
             <div className="flex flex-col w-full md:w-auto md:flex-1 gap-3">
               <div className="w-full flex flex-col items-start gap-3">
-                <div className="w-full text-[16px] leading-6 text-black font-['SF_Pro']">Ad</div>
+                <div className="w-full text-[16px] leading-6 text-black">Ad</div>
                 <input 
                   type="text" 
                   value={data.name} 
@@ -165,7 +165,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
               </div>
 
               <div className="w-full flex flex-col items-start gap-3 mt-1">
-                <div className="w-full text-[16px] leading-6 text-black font-['SF_Pro']">Soyad</div>
+                <div className="w-full text-[16px] leading-6 text-black">Soyad</div>
                 <input 
                   type="text" 
                   value={data.surname} 
@@ -176,7 +176,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
               </div>
 
               <div className="w-full flex flex-col items-start gap-3 mt-1">
-                <div className="w-full text-[16px] leading-6 text-black font-['SF_Pro']">Növ</div>
+                <div className="w-full text-[16px] leading-6 text-black">Növ</div>
                 <select 
                   value={data.professionId} 
                   onChange={e => setData({...data, professionId: e.target.value})} 
@@ -193,7 +193,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
 
           <div className="w-full flex flex-col md:flex-row items-center justify-between gap-5 mt-2">
             <div className="flex flex-col items-start gap-3 w-full md:w-[48%]">
-              <div className="w-full text-[16px] leading-6 text-black font-['SF_Pro']">Telefon nömrəsi</div>
+              <div className="w-full text-[16px] leading-6 text-black">Telefon nömrəsi</div>
               <input 
                 type="text" 
                 value={data.phone} 
@@ -203,7 +203,7 @@ export function TrainerDetailsModal({ trainer, onClose }: TrainerDetailsModalPro
               />
             </div>
             <div className="flex flex-col items-start gap-3 w-full md:w-[48%]">
-              <div className="w-full text-[16px] leading-6 text-black font-['SF_Pro']">E-Poçt</div>
+              <div className="w-full text-[16px] leading-6 text-black">E-Poçt</div>
               <input 
                 type="text" 
                 value={data.email} 

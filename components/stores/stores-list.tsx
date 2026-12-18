@@ -250,16 +250,16 @@ function SortDropdown({ value, onChange }: { value: AdminStoreSort; onChange: (v
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium hover:border-[#00B4CC] transition-all">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="fn-select">
         {STORE_SORT_OPTIONS.find(o => o.value === value)?.label || 'Sırala'}
-        <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
+        <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-border bg-white shadow-xl overflow-hidden animate-in fade-in zoom-in-95">
+        <div role="listbox" className="fn-menu is-right right-0 w-56">
           {STORE_SORT_OPTIONS.map(o => (
-            <button key={o.value} onClick={() => { onChange(o.value as AdminStoreSort); setOpen(false) }} className="flex w-full items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50 transition-colors">
-              <span className={cn(value === o.value && "text-[#00B4CC] font-bold")}>{o.label}</span>
-              {value === o.value && <Check size={14} className="text-[#00B4CC]" />}
+            <button key={o.value} onClick={() => { onChange(o.value as AdminStoreSort); setOpen(false) }} role="option" aria-selected={value === o.value} className="fn-menu-item">
+              <Check size={14} className={cn('fn-menu-check', value !== o.value && 'opacity-0')} />
+              <span>{o.label}</span>
             </button>
           ))}
         </div>

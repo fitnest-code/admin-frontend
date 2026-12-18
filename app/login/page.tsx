@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Check, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { ApiError, apiPost } from '@/lib/api/client'
 import { useLoginMutation } from '@/modules/auth'
 import { isProductionAdmin } from '@/lib/admin-env'
@@ -15,9 +15,11 @@ function LoginForm() {
   const router       = useRouter()
   const searchParams = useSearchParams()
 
-  const [mobile,   setMobile]   = useState('')
+  const [mobile,   setMobile]   = useState('') // the 9 digits after +994
+  const fullMobile = `+994${mobile}`
   const [password, setPassword] = useState('')
   const [showPwd,  setShowPwd]  = useState(false)
+  const [remember, setRemember] = useState(true)
   const [error,    setError]    = useState<string | null>(null)
   const loginMutation = useLoginMutation()
   const loading = loginMutation.isPending
@@ -45,13 +47,17 @@ function LoginForm() {
     setError(null)
     setSuccessMessage(null)
 
-    if (!mobile.trim() || !password.trim()) {
+    if (!mobile || !password.trim()) {
       setError('Mobil nömrə və şifrə boş ola bilməz.')
+      return
+    }
+    if (!MOBILE_RE.test(fullMobile)) {
+      setError('Yanlış mobil nömrə. Nümunə: 50 123 45 67')
       return
     }
 
     try {
-      const result = await loginMutation.mutateAsync({ mobile: mobile.trim(), password: password.trim() })
+      const result = await loginMutation.mutateAsync({ mobile: fullMobile, password: password.trim(), remember })
       const role = result.user?.role ?? ''
       const normalized = role.startsWith('ROLE_') ? role : `ROLE_${role}`
       const isStaff = normalized === 'ROLE_ADMIN' || normalized === 'ROLE_FITNEST_STAFF'
@@ -59,7 +65,7 @@ function LoginForm() {
 
       // Fitnest staff/admin on production admin → choose environment
       if (isStaff && isProductionAdmin()) {
-        sessionStorage.setItem('fn_dev_switch_mobile', mobile.trim())
+        sessionStorage.setItem('fn_dev_switch_mobile', fullMobile)
         sessionStorage.setItem('fn_dev_switch_password', password.trim())
         const selectUrl = new URL('/select-environment', window.location.origin)
         selectUrl.searchParams.set('from', from)
@@ -86,12 +92,12 @@ function LoginForm() {
   async function handleForgotPassword(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!mobile.trim()) {
+    if (!mobile) {
       setError('Mobil nömrə boş ola bilməz.')
       return
     }
-    if (!/^(?:\+994|0)(?:10|50|51|55|60|70|77|99)\d{7}$/.test(mobile.trim())) {
-      setError('Yanlış mobil nömrə formatı. Nümunə: 0501234567')
+    if (!MOBILE_RE.test(fullMobile)) {
+      setError('Yanlış mobil nömrə. Nümunə: 50 123 45 67')
       return
     }
 
@@ -99,7 +105,7 @@ function LoginForm() {
     try {
       const res = await apiPost<{ success: { details: { otp_session_id: string } } }>(
         '/auth/password-recovery/admin/forgot-password',
-        { mobile: mobile.trim() },
+        { mobile: fullMobile },
         { auth: false }
       )
       const sessionId = res?.success?.details?.otp_session_id
@@ -207,415 +213,231 @@ function LoginForm() {
     }
   }
 
-  if (step === 'FORGOT') {
-    return (
-      <div className="w-full max-w-md flex flex-col gap-8">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00B4CC]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-            </svg>
-          </div>
-          <span className="text-lg font-bold text-foreground">FitNest</span>
-        </div>
+  const busy = step === 'LOGIN' ? loading : recoveryLoading
 
-        <div className="flex flex-col gap-1.5">
-          <h2 className="text-2xl font-bold text-foreground">Şifrənizi unutmusunuz?</h2>
-          <p className="text-sm text-muted-foreground">Şifrənizi sıfırlamaq üçün mobil nömrənizi daxil edin</p>
-        </div>
-
-        <form onSubmit={handleForgotPassword} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="recovery-mobile" className="text-sm font-medium text-foreground">Mobil nömrə</label>
-            <input
-              id="recovery-mobile"
-              type="tel"
-              autoComplete="tel"
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
-              placeholder="0501234567"
-              className={cn(
-                'h-11 rounded-xl border bg-background px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground',
-                error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-              )}
-            />
-          </div>
-
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <button
-              type="submit"
-              disabled={recoveryLoading}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00B4CC] text-sm font-semibold text-white transition-colors hover:bg-[#008799] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {recoveryLoading ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  Göndərilir...
-                </>
-              ) : 'Kod göndər'}
-            </button>
-            <button
-              type="button"
-              onClick={handleBackToLogin}
-              className="text-center text-xs font-semibold text-[#00B4CC] hover:text-[#008799] transition-colors py-1"
-            >
-              Daxil olma ekranına qayıt
-            </button>
-          </div>
-        </form>
+  return (
+    <div key={step} className="flex w-full max-w-[420px] flex-col animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out motion-reduce:animate-none">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h1 className="text-[40px] leading-[48px] font-medium text-[#14234b] dark:text-white">{COPY[step].title}</h1>
+        <p className="text-base leading-6 text-[#476c8c] dark:text-[#8fb1c6]">{COPY[step].subtitle}</p>
       </div>
-    )
-  }
 
-  if (step === 'OTP') {
-    return (
-      <div className="w-full max-w-md flex flex-col gap-8">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00B4CC]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-            </svg>
-          </div>
-          <span className="text-lg font-bold text-foreground">FitNest</span>
-        </div>
+      <form
+        onSubmit={{ LOGIN: handleSubmit, FORGOT: handleForgotPassword, OTP: handleVerifyOtp, RESET: handleResetPassword }[step]}
+        className="mt-10 flex flex-col gap-5"
+        noValidate
+      >
+        {(step === 'LOGIN' || step === 'FORGOT') && (
+          <Field id="mobile" label="Mobil nömrə">
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 border-r border-[#011729]/15 pr-3 text-base text-[#14234b] dark:border-white/15 dark:text-white">+994</span>
+              <input
+                id="mobile"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={formatMobile(mobile)}
+                onChange={(e) => setMobile(toNineDigits(e.target.value))}
+                placeholder="50 123 45 67"
+                aria-invalid={!!error || undefined}
+                className={cn(FIELD_CLASS, 'pl-[76px]')}
+              />
+            </div>
+          </Field>
+        )}
 
-        <div className="flex flex-col gap-1.5">
-          <h2 className="text-2xl font-bold text-foreground">Təsdiq kodu</h2>
-          <p className="text-sm text-muted-foreground">Mobil nömrənizə göndərilən 4 rəqəmli təsdiq kodunu daxil edin</p>
-        </div>
+        {step === 'LOGIN' && (
+          <>
+            <Field id="password" label="Şifrə">
+              <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} shown={showPwd} onToggle={() => setShowPwd((p) => !p)} invalid={!!error} />
+            </Field>
+            <label className="flex w-fit cursor-pointer items-center gap-3 text-sm text-[#14234b] select-none dark:text-white">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="peer sr-only"
+              />
+              <span className="flex size-5 items-center justify-center rounded-[6px] border border-[#011729]/25 bg-white text-transparent transition-[background-color,border-color,color,transform] duration-150 active:scale-90 peer-checked:border-[#14234b] peer-checked:bg-[#14234b] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#00dbdb] dark:border-white/30 dark:bg-transparent dark:peer-checked:border-[#00dbdb] dark:peer-checked:bg-[#00dbdb] dark:peer-checked:text-[#14234b]">
+                <Check size={14} strokeWidth={3} />
+              </span>
+              Məni xatırla
+            </label>
+          </>
+        )}
 
-        <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="otp-code" className="text-sm font-medium text-foreground">Təsdiq kodu</label>
+        {step === 'OTP' && (
+          <Field id="otp-code" label="Təsdiq kodu">
             <input
               id="otp-code"
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={4}
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-              placeholder="1234"
-              className={cn(
-                'h-11 rounded-xl border bg-background px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground tracking-[0.5em] text-center font-bold',
-                error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-              )}
+              placeholder="0000"
+              aria-invalid={!!error || undefined}
+              className={cn(FIELD_CLASS, 'text-center text-lg font-medium tracking-[0.6em]')}
             />
-          </div>
+          </Field>
+        )}
 
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <button
-              type="submit"
-              disabled={recoveryLoading}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00B4CC] text-sm font-semibold text-white transition-colors hover:bg-[#008799] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {recoveryLoading ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  Doğrulanır...
-                </>
-              ) : 'Təsdiqlə'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null)
-                setStep('FORGOT')
-              }}
-              className="text-center text-xs font-semibold text-[#00B4CC] hover:text-[#008799] transition-colors py-1"
-            >
-              Geri qayıt
-            </button>
-          </div>
-        </form>
-      </div>
-    )
-  }
-
-  if (step === 'RESET') {
-    return (
-      <div className="w-full max-w-md flex flex-col gap-8">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00B4CC]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-              <line x1="6" y1="1" x2="6" y2="4" />
-              <line x1="10" y1="1" x2="10" y2="4" />
-              <line x1="14" y1="1" x2="14" y2="4" />
-            </svg>
-          </div>
-          <span className="text-lg font-bold text-foreground">FitNest</span>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <h2 className="text-2xl font-bold text-foreground">Yeni şifrə təyin edin</h2>
-          <p className="text-sm text-muted-foreground">Hesabınız üçün yeni və etibarlı şifrə daxil edin</p>
-        </div>
-
-        <form onSubmit={handleResetPassword} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="new-password" className="text-sm font-medium text-foreground">Yeni şifrə</label>
-            <div className="relative">
-              <input
-                id="new-password"
-                type={showNewPwd ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className={cn(
-                  'h-11 w-full rounded-xl border bg-background pl-4 pr-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground',
-                  error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-                )}
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPwd((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                aria-label={showNewPwd ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
-              >
-                {showNewPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirm-password" className="text-sm font-medium text-foreground">Şifrənin təkrarı</label>
-            <div className="relative">
-              <input
-                id="confirm-password"
-                type={showConfirmPwd ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className={cn(
-                  'h-11 w-full rounded-xl border bg-background pl-4 pr-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground',
-                  error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-                )}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPwd((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                aria-label={showConfirmPwd ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
-              >
-                {showConfirmPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <button
-              type="submit"
-              disabled={recoveryLoading}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00B4CC] text-sm font-semibold text-white transition-colors hover:bg-[#008799] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {recoveryLoading ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  Sıfırlanır...
-                </>
-              ) : 'Şifrəni sıfırla'}
-            </button>
-            <button
-              type="button"
-              onClick={handleBackToLogin}
-              className="text-center text-xs font-semibold text-[#00B4CC] hover:text-[#008799] transition-colors py-1"
-            >
-              Daxil olma ekranına qayıt
-            </button>
-          </div>
-        </form>
-      </div>
-    )
-  }
-
-  return (
-    <div className="w-full max-w-md flex flex-col gap-8">
-      {/* Mobile logo */}
-      <div className="flex items-center gap-2.5 lg:hidden">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00B4CC]">
-          <svg viewBox="0 0 24 24" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-          </svg>
-        </div>
-        <span className="text-lg font-bold text-foreground">FitNest</span>
-      </div>
-
-      {/* Heading */}
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-2xl font-bold text-foreground">Hesabınıza daxil olun</h2>
-        <p className="text-sm text-muted-foreground">Mobil nömrə və şifrənizi daxil edin</p>
-      </div>
-
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="mobile" className="text-sm font-medium text-foreground">Mobil nömrə</label>
-          <input
-            id="mobile"
-            type="tel"
-            autoComplete="tel"
-            value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
-            placeholder="0500000000"
-            className={cn(
-              'h-11 rounded-xl border bg-background px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground',
-              error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-            )}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <div className="flex justify-between items-center">
-            <label htmlFor="password" className="text-sm font-medium text-foreground">Şifrə</label>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null)
-                setSuccessMessage(null)
-                setStep('FORGOT')
-              }}
-              className="text-xs font-semibold text-[#00B4CC] hover:text-[#008799] transition-colors"
-            >
-              Şifrəni unutmusunuz?
-            </button>
-          </div>
-          <div className="relative">
-            <input
-              id="password"
-              type={showPwd ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className={cn(
-                'h-11 w-full rounded-xl border bg-background pl-4 pr-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground',
-                error ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-[#00B4CC]',
-              )}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPwd((p) => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-              aria-label={showPwd ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
-            >
-              {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-        </div>
+        {step === 'RESET' && (
+          <>
+            <Field id="new-password" label="Yeni şifrə">
+              <PasswordInput id="new-password" autoComplete="new-password" value={newPassword} onChange={setNewPassword} shown={showNewPwd} onToggle={() => setShowNewPwd((p) => !p)} invalid={!!error} />
+            </Field>
+            <Field id="confirm-password" label="Şifrənin təkrarı">
+              <PasswordInput id="confirm-password" autoComplete="new-password" value={confirmPassword} onChange={setConfirmPassword} shown={showConfirmPwd} onToggle={() => setShowConfirmPwd((p) => !p)} invalid={!!error} />
+            </Field>
+          </>
+        )}
 
         {error && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
+          <p role="alert" className="rounded-[14px] bg-[#ff6a42]/10 px-4 py-3 text-sm text-[#d94a24] dark:text-[#ff7957]">
             {error}
           </p>
         )}
-
-        {successMessage && (
-          <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-600 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400">
+        {step === 'LOGIN' && successMessage && (
+          <p role="status" className="rounded-[14px] bg-[#00dbdb]/10 px-4 py-3 text-sm text-[#007a85] dark:text-[#00dbdb]">
             {successMessage}
           </p>
         )}
 
         <button
           type="submit"
-          disabled={loading}
-          className="mt-1 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00B4CC] text-sm font-semibold text-white transition-colors hover:bg-[#008799] disabled:opacity-60 disabled:cursor-not-allowed"
+          disabled={busy}
+          className="mt-2 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#14234b] px-4 text-base leading-6 font-semibold text-white shadow-[0_6px_16px_-8px_rgba(20,35,75,0.6)] transition-[background-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.98] active:shadow-none motion-reduce:transition-colors motion-reduce:active:scale-100 hover:bg-[#00dbdb] hover:text-[#14234b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00dbdb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#00dbdb] dark:text-[#14234b] dark:hover:bg-white dark:focus-visible:ring-offset-[#011729]"
         >
-          {loading ? (
-            <>
-              <Loader2 size={15} className="animate-spin" />
-              Giriş edilir...
-            </>
-          ) : 'Daxil ol'}
+          {busy && <Loader2 size={16} className="animate-spin" />}
+          {busy ? COPY[step].busy : COPY[step].action}
         </button>
+
+        {step === 'LOGIN' && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null)
+              setSuccessMessage(null)
+              setStep('FORGOT')
+            }}
+            className="mx-auto cursor-pointer rounded-md px-2 py-1 text-center text-sm font-medium text-[#476c8c] underline-offset-4 transition-[color,transform] duration-150 hover:text-[#14234b] hover:underline active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00dbdb] motion-reduce:active:scale-100 dark:text-[#8fb1c6] dark:hover:text-white"
+          >
+            Şifrəni unutmusunuz?
+          </button>
+        )}
+        {step !== 'LOGIN' && (
+          <button
+            type="button"
+            onClick={step === 'OTP' ? () => { setError(null); setStep('FORGOT') } : handleBackToLogin}
+            className="mx-auto cursor-pointer rounded-md px-2 py-1 text-center text-sm font-medium text-[#476c8c] underline-offset-4 transition-[color,transform] duration-150 hover:text-[#14234b] hover:underline active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00dbdb] motion-reduce:active:scale-100 dark:text-[#8fb1c6] dark:hover:text-white"
+          >
+            {step === 'OTP' ? 'Geri qayıt' : 'Daxil olma ekranına qayıt'}
+          </button>
+        )}
       </form>
     </div>
   )
 }
 
+const MOBILE_RE = /^\+994(?:10|50|51|55|60|70|77|99)\d{7}$/
+
+/** Keeps the 9 digits after +994, also from a pasted 0501234567 or +994501234567. */
+function toNineDigits(raw: string): string {
+  let d = raw.replace(/\D/g, '')
+  if (d.startsWith('994')) d = d.slice(3)
+  if (d.startsWith('0')) d = d.slice(1)
+  return d.slice(0, 9)
+}
+
+/** 501234567 → "50 123 45 67" */
+const formatMobile = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')
+
+const COPY: Record<RecoveryStep, { title: string; subtitle: string; action: string; busy: string }> = {
+  LOGIN:  { title: 'Daxil ol',         subtitle: 'Davam etmək üçün hesabınıza daxil olun',           action: 'Daxil ol',       busy: 'Giriş edilir...' },
+  FORGOT: { title: 'Şifrəni bərpa et', subtitle: 'Mobil nömrənizi yazın, sizə təsdiq kodu göndərək', action: 'Kod göndər',     busy: 'Göndərilir...' },
+  OTP:    { title: 'Təsdiq kodu',      subtitle: 'Mobil nömrənizə göndərilən 4 rəqəmli kodu yazın',  action: 'Təsdiqlə',       busy: 'Yoxlanılır...' },
+  RESET:  { title: 'Yeni şifrə',       subtitle: 'Ən azı 8 simvol, boşluqsuz',                       action: 'Şifrəni yenilə', busy: 'Yenilənir...' },
+}
+
+// Same field as the landing site's forms (components/common/field.ts there).
+const FIELD_CLASS =
+  'w-full rounded-[14px] border border-[#011729]/10 bg-[#f1f6f9] p-4 text-base leading-6 text-[#011729] outline-none transition-colors placeholder:text-[#011729]/45 hover:border-[#011729]/25 focus:border-[#00dbdb] aria-invalid:border-[#ff6a42] dark:border-white/10 dark:bg-[#0e2a40] dark:text-white dark:placeholder:text-white/40 dark:hover:border-white/25 dark:focus:border-[#00dbdb]'
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium text-[#476c8c] dark:text-[#8fb1c6]">{label}</label>
+      {children}
+    </div>
+  )
+}
+
+function PasswordInput({ id, autoComplete, value, onChange, shown, onToggle, invalid }: {
+  id: string; autoComplete: string; value: string; onChange: (v: string) => void; shown: boolean; onToggle: () => void; invalid: boolean
+}) {
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        type={shown ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={invalid || undefined}
+        className={cn(FIELD_CLASS, 'pr-12')}
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md p-1 text-[#476c8c] transition-[color,transform] duration-150 active:scale-90 hover:text-[#14234b] dark:text-[#8fb1c6] dark:hover:text-white"
+        aria-label={shown ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
+      >
+        {shown ? <EyeOff size={20} /> : <Eye size={20} />}
+      </button>
+    </div>
+  )
+}
+
+const LEGAL_LINKS = [
+  { label: 'Məxfilik siyasəti', href: 'https://fitnest.az/az/privacy' },
+  { label: 'Şərtlər', href: 'https://fitnest.az/az/terms' },
+  { label: 'FAQ', href: 'https://fitnest.az/az/faq' },
+]
+
 // ── Page wrapper ──────────────────────────────────────────────────────────────
 export default function LoginPage() {
   return (
-    <main className="min-h-screen flex bg-background">
-      {/* Left branding panel */}
-      <div className="hidden lg:flex flex-col justify-between w-[45%] bg-[#0A1628] p-12 relative overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-[#00B4CC]/10 blur-3xl" />
-          <div className="absolute bottom-0 right-0 h-80 w-80 rounded-full bg-[#00B4CC]/8 blur-3xl" />
+    <main className="grid min-h-screen bg-white text-[#011729] lg:grid-cols-2 dark:bg-[#011729] dark:text-white">
+      <section className="flex min-h-screen flex-col px-6 py-8 sm:px-10">
+        <div className="flex flex-1 items-center justify-center py-10">
+          <Suspense fallback={<div className="h-14 w-full max-w-[420px] animate-pulse rounded-[14px] bg-[#f1f6f9] dark:bg-[#0e2a40]" />}>
+            <LoginForm />
+          </Suspense>
         </div>
 
-        <div className="relative flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00B4CC]">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-              <line x1="6" y1="1" x2="6" y2="4" />
-              <line x1="10" y1="1" x2="10" y2="4" />
-              <line x1="14" y1="1" x2="14" y2="4" />
-            </svg>
-          </div>
-          <span className="text-xl font-bold text-white tracking-tight">FitNest</span>
+        <nav aria-label="Hüquqi məlumat" className="flex justify-center gap-6 text-sm text-[#476c8c] dark:text-[#8fb1c6]">
+          {LEGAL_LINKS.map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#14234b] dark:hover:text-white">
+              {l.label}
+            </a>
+          ))}
+        </nav>
+      </section>
+
+      <section className="relative m-4 hidden overflow-hidden rounded-[28px] bg-[#011729] lg:block">
+        <img src="/brand/login-gym.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(1,23,41,0)_40%,rgba(1,23,41,0.85)_100%)]" />
+        <span className="absolute top-6 right-6 flex size-14 items-center justify-center rounded-full bg-white shadow-lg">
+          <img src="/brand/fitnest-mark.svg" alt="" width={30} height={30} />
+        </span>
+        <div className="absolute right-12 bottom-12 left-12">
+          <p className="text-[52px] leading-[60px] font-light tracking-tight text-white">
+            Bütün zallar,<br />bir <span className="font-bold">paneldə</span>
+          </p>
         </div>
-
-        <div className="relative flex flex-col gap-6">
-          <div className="flex flex-col gap-3">
-            <span className="inline-flex items-center self-start rounded-full border border-[#00B4CC]/30 bg-[#00B4CC]/10 px-3 py-1 text-xs font-semibold text-[#00B4CC] tracking-wide uppercase">
-              Admin Panel
-            </span>
-            <h1 className="text-4xl font-bold text-white leading-tight text-balance">
-              FitNest-ə<br />xoş gəlmisiniz
-            </h1>
-            <p className="text-sm leading-relaxed max-w-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
-              Zalları, abunəlikləri, müştəriləri və ödənişləri bir platformadan idarə edin.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 mt-2">
-            {[
-              { value: '240+', label: 'Aktiv zal'        },
-              { value: '18K',  label: 'Müştəri'          },
-              { value: '99%',  label: 'Sistem işləkliyi' },
-              { value: '24/7', label: 'Dəstək'           },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-4 flex flex-col gap-1">
-                <span className="text-2xl font-bold text-white">{s.value}</span>
-                <span className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{s.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <p className="relative text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>
-          &copy; {new Date().getFullYear()} FitNest. Bütün hüquqlar qorunur.
-        </p>
-      </div>
-
-      {/* Right form panel */}
-      <div className="flex flex-1 items-center justify-center p-8">
-        <Suspense fallback={<div className="h-11 w-full max-w-md animate-pulse rounded-xl bg-secondary" />}>
-          <LoginForm />
-        </Suspense>
-      </div>
+      </section>
     </main>
   )
 }

@@ -1,51 +1,53 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Image from 'next/image'
-import { Check, ChevronDown, Search, Snowflake, Timer, UserCheck, UserX, Users } from 'lucide-react'
+import { Check, ChevronDown, Search } from 'lucide-react'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { HourglassIcon, SnowIcon, UserCheck01Icon, UserGroupIcon, UserRemove01Icon } from '@hugeicons/core-free-icons'
+import { useCountUp } from '@/lib/use-count-up'
+import { TrendLine } from '@/components/ui/trend-line'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import type { CustomerSubscriptionType, SubscriptionPackageName } from '@/modules/customers'
 import { getDurationOptions, getSortOptions, getSubscriptionStatusOptions } from './customer-list-constants'
 import type { CustomerSortValue } from './customer-list-utils'
 
+/** KPI card, after crnet-aspm's inventory summary: tinted icon, label, counting number. */
 function StatCard({
-  icon: Icon,
-  iconSrc,
+  icon,
+  color,
   label,
   value,
+  trend,
   active,
   onClick,
 }: {
-  icon: React.ElementType
-  iconSrc?: string
+  icon: IconSvgElement
+  color: string
   label: string
-  value: string | number
+  value: number
+  trend?: number[]
   active?: boolean
   onClick?: () => void
 }) {
+  const shown = useCountUp(Number(value) || 0)
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
-      className={cn(
-        'flex flex-1 min-w-[210px] flex-col items-center justify-center gap-2 rounded-lg border bg-card p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer select-none',
-        active
-          ? 'border-[#00B4CC] shadow-sm bg-gradient-to-b from-white to-[#00b4cc]/[0.03]'
-          : 'border-[#cecfd2]/60',
-      )}
+      className={cn('fn-stat', active && 'is-active')}
+      style={{ '--stat': color } as React.CSSProperties}
     >
-      <div className="flex items-center justify-center gap-2">
-        {iconSrc ? (
-          <Image src={iconSrc} width={16} height={16} alt="" className={cn('shrink-0', active ? '' : 'opacity-75')} />
-        ) : (
-          <Icon size={16} className={active ? 'text-[#00B4CC]' : 'text-muted-foreground'} />
-        )}
-        <span className="text-[13px] font-medium text-foreground">{label}</span>
-      </div>
-      <div className="flex items-center justify-center mt-0.5">
-        <span className="text-[20px] font-bold text-foreground tracking-tight">{value}</span>
-      </div>
-    </div>
+      <span className="fn-stat-label">
+        <span aria-hidden="true" className="fn-stat-icon">
+          <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
+        </span>
+        {label}
+      </span>
+      <strong className="fn-stat-value">{shown.toLocaleString('az')}</strong>
+      <TrendLine values={trend} />
+    </button>
   )
 }
 
@@ -79,24 +81,25 @@ function FilterDropdown<T extends string | number>({
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:border-[#00B4CC] transition-all duration-200 shadow-sm"
+        type="button"
+        aria-expanded={open}
+        className="fn-select"
       >
         {current ? current.label : label}
-        <ChevronDown size={14} className={cn('transition-transform text-muted-foreground', open && 'rotate-180')} />
+        <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-64 rounded-xl border border-border bg-card shadow-xl overflow-hidden">
+        <div role="listbox" className="fn-menu is-right right-0 w-64">
           <button
             onClick={() => {
               onChange(null)
               setOpen(false)
             }}
-            className={cn(
-              'flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary transition-colors',
-              selected === null && 'text-[#00B4CC] font-medium',
-            )}
+            role="option"
+              aria-selected={selected === null}
+              className="fn-menu-item"
           >
-            <Check size={13} className={cn('shrink-0', selected === null ? 'opacity-100 text-[#00B4CC]' : 'opacity-0')} />
+            <Check size={14} className={cn('fn-menu-check', !(selected === null) && 'opacity-0')} />
             {t.lists.allOf.replace('{label}', label)}
           </button>
           {options.map((option) => (
@@ -106,15 +109,11 @@ function FilterDropdown<T extends string | number>({
                 onChange(option.value)
                 setOpen(false)
               }}
-              className={cn(
-                'flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary transition-colors',
-                selected === option.value && 'text-[#00B4CC] font-medium',
-              )}
+              role="option"
+              aria-selected={selected === option.value}
+              className="fn-menu-item"
             >
-              <Check
-                size={13}
-                className={cn('shrink-0', selected === option.value ? 'opacity-100 text-[#00B4CC]' : 'opacity-0')}
-              />
+              <Check size={14} className={cn('fn-menu-check', !(selected === option.value) && 'opacity-0')} />
               {option.label}
             </button>
           ))}
@@ -151,14 +150,16 @@ function SortDropdown({
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:border-[#00B4CC] transition-all duration-200 shadow-sm"
+        type="button"
+        aria-expanded={open}
+        className="fn-select"
       >
         {current ? current.label : t.lists.sortLabel}
-        <ChevronDown size={14} className={cn('transition-transform text-muted-foreground', open && 'rotate-180')} />
+        <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-card shadow-xl overflow-hidden">
-          <p className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">{t.lists.sortLabel}</p>
+        <div role="listbox" className="fn-menu is-right right-0 w-72">
+          <p className="fn-menu-head">{t.lists.sortLabel}</p>
           {sortOptions.map((option) => (
             <button
               key={option.value}
@@ -166,12 +167,11 @@ function SortDropdown({
                 onChange(option.value)
                 setOpen(false)
               }}
-              className={cn(
-                'flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary transition-colors',
-                value === option.value && 'text-[#00B4CC] font-medium',
-              )}
+              role="option"
+              aria-selected={value === option.value}
+              className="fn-menu-item"
             >
-              <Check size={13} className={cn('shrink-0', value === option.value ? 'opacity-100 text-[#00B4CC]' : 'opacity-0')} />
+              <Check size={14} className={cn('fn-menu-check', !(value === option.value) && 'opacity-0')} />
               {option.label}
             </button>
           ))}
@@ -187,6 +187,8 @@ export function CustomerStats({
   expired,
   active,
   frozen,
+  trends,
+  loading,
   selectedStatus,
   onStatusClick,
 }: {
@@ -195,48 +197,72 @@ export function CustomerStats({
   expired: number
   active: number
   frozen: number
+  trends?: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
+  loading?: boolean
   selectedStatus?: Exclude<CustomerSubscriptionType, 'ALL'> | null
   onStatusClick?: (status: Exclude<CustomerSubscriptionType, 'ALL'> | null) => void
 }) {
   const t = useT()
+  // Same card size as the loaded state, so nothing shifts when the numbers arrive.
+  if (loading) {
+    return (
+      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" role="status" aria-label="Loading">
+        {Array.from({ length: 5 }, (_, i) => (
+          <span key={i} aria-hidden className="fn-stat is-skeleton">
+            <span className="fn-stat-label">
+              <span className="fn-skeleton !h-7 !w-7 !rounded-[8px]" />
+              <span className="fn-skeleton !w-24" />
+            </span>
+            <span className="fn-skeleton !h-7 !w-16" />
+            <span className="fn-trend"><span className="fn-skeleton !h-full !w-full !rounded-none" /></span>
+          </span>
+        ))}
+      </div>
+    )
+  }
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5 w-full">
+    <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       <StatCard
-        iconSrc="/vuesax/linear/People.svg"
-        icon={Users}
+        icon={UserGroupIcon}
+        color="#00b4cc"
         label={t.lists.statTotalCustomers}
+        trend={trends?.total}
         value={total}
         active={selectedStatus === null || selectedStatus === undefined}
         onClick={() => onStatusClick?.(null)}
       />
       <StatCard
-        iconSrc="/abunelikde-7-gun.svg"
-        icon={Timer}
+        icon={HourglassIcon}
+        color="#f5a524"
         label={t.lists.statLast7Days}
+        trend={trends?.last7Days}
         value={last7}
         active={selectedStatus === 'LAST_7_DAYS'}
         onClick={() => onStatusClick?.('LAST_7_DAYS')}
       />
       <StatCard
-        iconSrc="/bitmis-status.svg"
-        icon={UserX}
+        icon={UserRemove01Icon}
+        color="#e5484d"
         label={t.lists.statExpired}
+        trend={trends?.finished}
         value={expired}
         active={selectedStatus === 'FINISHED'}
         onClick={() => onStatusClick?.('FINISHED')}
       />
       <StatCard
-        iconSrc="/Hesabatlar/active_subscriptions.svg"
-        icon={UserCheck}
+        icon={UserCheck01Icon}
+        color="#30a46c"
         label={t.lists.statActive}
+        trend={trends?.active}
         value={active}
         active={selectedStatus === 'ACTIVE'}
         onClick={() => onStatusClick?.('ACTIVE')}
       />
       <StatCard
-        iconSrc="/dondurulmus-status.svg"
-        icon={Snowflake}
+        icon={SnowIcon}
+        color="#3e63dd"
         label={t.lists.statFrozen}
+        trend={trends?.frozen}
         value={frozen}
         active={selectedStatus === 'FROZEN'}
         onClick={() => onStatusClick?.('FROZEN')}

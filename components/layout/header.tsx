@@ -7,7 +7,8 @@ import Link from 'next/link'
 import { apiPost, apiGet, apiPut, apiPatch, apiDelete } from '@/lib/api/client'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { useUIStore } from '@/lib/store/ui-store'
-import { NAV_ITEMS } from '@/lib/nav-config'
+import { NAV_ITEMS, activeNavItem } from '@/lib/nav-config'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { cn } from '@/lib/utils'
 import Image from 'next/image'
 import { useQueryClient } from '@tanstack/react-query'
@@ -326,11 +327,7 @@ export function Header() {
           <div className="absolute top-[72px] left-0 right-0 z-50 bg-white border border-[#ececed] rounded-xl shadow-xl p-4 lg:hidden animate-in fade-in slide-in-from-top-5 duration-300 max-h-[70vh] overflow-y-auto">
             <ul className="grid grid-cols-2 gap-3" role="list">
               {NAV_ITEMS.map((item) => {
-                const Icon = item.icon
-                const isActive =
-                  item.href === '/'
-                    ? pathname === '/'
-                    : pathname === item.href || pathname.startsWith(item.href + '/')
+                const isActive = activeNavItem(pathname) === item
 
                 return (
                   <li key={item.key} className="w-full">
@@ -345,11 +342,7 @@ export function Header() {
                       )}
                     >
                       <div className="shrink-0 text-black w-[18px] h-[18px] relative flex items-center justify-center animate-in duration-300">
-                        {item.iconPath ? (
-                          <Image src={item.iconPath} fill alt={t.nav[item.labelKey]} className="object-contain" />
-                        ) : (
-                          <Icon size={18} strokeWidth={2} />
-                        )}
+                        <HugeiconsIcon icon={item.icon} size={18} strokeWidth={1.7} />
                       </div>
                       <span className="text-[13px] font-medium leading-none truncate text-slate-800">
                         {t.nav[item.labelKey]}

@@ -129,7 +129,7 @@ export default function LanguagesMain({ isTab = false }: { isTab?: boolean }) {
               Hələ dil əlavə edilməyib
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[12px] border border-[#ececed] w-full">
+            <div className="fn-table w-full">
               <table className="w-full text-sm font-sans border-collapse">
                 <thead>
                   <tr className="border-b border-[#ececed] bg-gray-50/50">

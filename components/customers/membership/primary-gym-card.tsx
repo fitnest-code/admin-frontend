@@ -376,7 +376,7 @@ export function PrimaryGymCard({ userId }: { userId: string }) {
       </section>
       <section className={styles.panel}>
         <h2 className={`${styles.title} mb-4`}>{c.history}</h2>
-        <div className={styles.scroll}>
+        <div className={`fn-table ${styles.scroll}`}>
           <table className={styles.table}>
             <thead>
               <tr>

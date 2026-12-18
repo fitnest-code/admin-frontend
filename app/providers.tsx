@@ -45,7 +45,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             border: '1px solid #ececed',
             color: '#101828',
             fontSize: '16px',
-            fontFamily: 'sans-serif'
+            fontFamily: 'inherit'
           }
         }} 
       />

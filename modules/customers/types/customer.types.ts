@@ -70,6 +70,19 @@ export interface GetCustomersParams {
   roles?: string[]
 }
 
+/** GET /admin/v1/customers/summary: today's counts and 30 daily values each, ending today. */
+export interface CustomersSummary {
+  total: number
+  last7Days: number
+  finished: number
+  active: number
+  frozen: number
+  /** total/active/frozen/last7Days are counts at each day's end; finished is endings per day. Empty when unavailable. */
+  trends: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
+  dateFrom: string
+  dateTo: string
+}
+
 export interface SubscriptionPackageName {
   id: number
   name: string

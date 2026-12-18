@@ -118,7 +118,7 @@ export function CampaignHistoryTab() {
 
       <div className="flex flex-col sm:flex-row gap-4 w-full items-start sm:items-center justify-between">
         <form onSubmit={handleSearch} className="flex-1 w-full sm:w-auto">
-          <div className="w-full sm:w-[340px] h-12 px-5 bg-white rounded-xl border border-[#ECECED] flex items-center gap-3">
+          <div className="w-full sm:w-[340px] h-10 px-5 bg-white rounded-lg border border-[#ECECED] flex items-center gap-3">
             <Image
               src="/admin-panel-icons/search-normal.svg"
               alt="search"
@@ -143,7 +143,7 @@ export function CampaignHistoryTab() {
               type="button"
               onClick={() => handleCategoryChange(filter)}
               className={cn(
-                'h-12 px-5 bg-white rounded-xl border flex items-center justify-center text-[15px] font-normal leading-[24px] transition-all',
+                'h-10 px-5 bg-white rounded-lg border flex items-center justify-center text-sm font-normal leading-[24px] transition-all',
                 category === filter
                   ? 'border-[#00B4CC] bg-[rgba(0,180,204,0.1)] text-[#00B4CC]'
                   : 'border-[#ECECED] text-black hover:border-[#00B4CC]',
@@ -157,7 +157,7 @@ export function CampaignHistoryTab() {
             type="button"
             onClick={handleExport}
             disabled={isExporting || transactions.length === 0}
-            className="h-12 px-5 bg-white rounded-xl border border-[#ECECED] flex items-center justify-center gap-3 text-[15px] font-normal leading-[24px] text-black transition-all hover:border-[#00B4CC] disabled:opacity-50"
+            className="h-10 px-5 bg-white rounded-lg border border-[#ECECED] flex items-center justify-center gap-3 text-sm font-normal leading-[24px] text-black transition-all hover:border-[#00B4CC] disabled:opacity-50"
           >
             {c.filters.export}
             <Image

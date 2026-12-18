@@ -10,7 +10,7 @@
   	text-align: left;
   	font-size: 16px;
   	color: #000;
-  	font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  	font-family: var(--font-sans);
 }
 .kateqoriya {
   	align-self: stretch;
