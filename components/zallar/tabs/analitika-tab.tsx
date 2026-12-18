@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { Download, Loader2, Pencil } from 'lucide-react'
+import { Download, Loader2, Pencil, UserRound } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { format } from 'date-fns'
 import { az } from 'date-fns/locale'
@@ -261,7 +261,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
               <img src={e.photoUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
             ) : (
               <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/[0.13] text-[11px] font-semibold text-[#007a85]">
-                {initials(e.fullName)}
+                {/^İstifadəçi #\d+$/.test(e.fullName) ? <UserRound size={15} /> : initials(e.fullName)}
               </span>
             )}
             <span className="flex min-w-0 flex-col leading-tight">
