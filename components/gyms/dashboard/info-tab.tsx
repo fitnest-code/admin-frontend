@@ -702,7 +702,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
       </div>
 
       {isEditing ? (<>
-      <div className="self-stretch flex flex-col items-start gap-[28px]">
+      <div className="self-stretch flex flex-col items-start gap-5">
         {/* Inputs */}
         <div className="self-stretch flex flex-col items-start gap-5">
           
@@ -998,10 +998,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
           )}
 
           {/* Zal adı — one name for AZ/EN/RU (not per-language) */}
-          <div className="flex flex-col items-start gap-3 w-full">
-            <div className="self-stretch relative leading-[24px]">{lt.gymName}</div>
+          <div className="flex flex-col items-start gap-1.5 w-full">
+            <div className="text-[13px] text-[#64748b]">{lt.gymName}</div>
             <div className={cn(
-              "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors",
+              "self-stretch h-10 rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors",
               isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
             )}>
               <input 
@@ -1016,8 +1016,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
           </div>
 
           {/* Haqqında */}
-          <div className="self-stretch flex flex-col items-start gap-3 w-full">
-            <div className="self-stretch relative leading-[24px]">{lt.about} {isEditing && infoLangTab !== primaryLang ? `(${infoLangTab})` : ""}</div>
+          <div className="self-stretch flex flex-col items-start gap-1.5 w-full">
+            <div className="text-[13px] text-[#64748b]">{lt.about} {isEditing && infoLangTab !== primaryLang ? `(${infoLangTab})` : ""}</div>
             
             {/* Category selection inside description if there are categories */}
             {allCategories.length > 0 && (
@@ -1094,18 +1094,16 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
 
       {/* Ünvan Group */}
-      <div className="self-stretch flex flex-col items-start gap-[28px]">
-        <div className="self-stretch border-b border-[#ececed] flex items-center justify-between pb-1">
-          <div className="relative leading-[24px] font-semibold text-base">{lt.address}</div>
-        </div>
+      <div className="self-stretch flex flex-col items-start gap-5">
+        <div className="self-stretch border-t border-[#f1f5f9] pt-5 text-[15px] font-semibold text-[#0f172a]">{lt.address}</div>
 
         <div className="self-stretch flex flex-col items-start gap-5">
           <div className="self-stretch flex flex-col sm:flex-row items-center justify-between gap-5">
             {/* Şəhər */}
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.city}</div>
+            <div className="flex-1 w-full flex flex-col items-start gap-1.5 relative">
+              <div className="text-[13px] text-[#64748b]">{lt.city}</div>
               <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
+                "self-stretch h-10 rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
                 isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
               )}>
                 <select
@@ -1133,10 +1131,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
             {/* Rayon */}
             {isBakiCity(formData.city) ? (
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.rayon}</div>
+            <div className="flex-1 w-full flex flex-col items-start gap-1.5 relative">
+              <div className="text-[13px] text-[#64748b]">{lt.rayon}</div>
               <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
+                "self-stretch h-10 rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
                 isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
               )}>
                 <select
@@ -1159,10 +1157,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
             ) : null}
 
             {/* Ünvan */}
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.address}</div>
+            <div className="flex-1 w-full flex flex-col items-start gap-1.5 relative">
+              <div className="text-[13px] text-[#64748b]">{lt.address}</div>
               <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
+                "self-stretch h-10 rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
                 isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
               )}>
                 <input 
@@ -1204,7 +1202,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
           </div>
 
           {/* Map */}
-          <div className="self-stretch rounded-xl overflow-hidden border border-[#ececed] w-full mt-4">
+          <div className="self-stretch rounded-lg overflow-hidden border border-[#ececed] w-full">
             <LocationPickerMap
               lat={formData.latitude}
               lng={formData.longitude}
@@ -1235,9 +1233,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
       {/* Action Buttons */}
       {isEditing && (
-        <div className="self-stretch flex items-center justify-end mt-10 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <div className="flex items-center gap-4">
+        <div className="self-stretch flex items-center justify-end border-t border-[#f1f5f9] pt-4">
+          <div className="flex items-center gap-2">
             <button 
+              type="button"
               onClick={() => {
                 setIsEditing(false);
                 if (gymInfo) {
@@ -1263,7 +1262,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
                   }
                 }
               }}
-              className="h-[44px] px-8 rounded-lg border border-[#ececed] bg-white text-[14px] font-medium text-[#101828] hover:bg-slate-50 transition-colors"
+              className="fn-control is-lg"
             >
               {lt.cancel}
             </button>
@@ -1271,8 +1270,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
               onClick={handleSave}
               disabled={isPending || !hasChanges}
               className={cn(
-                "h-[44px] w-[220px] rounded-lg flex items-center justify-center text-[14px] font-semibold text-white transition-all shadow-sm",
-                hasChanges ? "bg-[#00B4CC] hover:bg-[#009DB3]" : "bg-[#c1c1cc]"
+                "h-10 min-w-32 cursor-pointer rounded-[6px] px-5 flex items-center justify-center text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed",
+                hasChanges ? "bg-[#00B4CC] hover:bg-[#008799]" : "bg-[#cbd5e1]"
               )}
             >
               {isPending ? <Loader2 size={18} className="animate-spin" /> : lt.save}

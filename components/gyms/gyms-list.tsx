@@ -14,7 +14,7 @@ import { ExportGymsModal, type ExportFormat, type ExportScope } from './modals/e
 import { hasGymDraft, useGymStore } from '@/lib/store/gym-store'
 import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
-import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { AdminDataTable, type AdminDataTableColumn, TableEmptyState } from '@/components/ui/admin-data-table'
 import { toCsv } from '@/lib/csv'
 import { downloadBlob } from '@/lib/download'
 import { toast } from 'sonner'
@@ -389,18 +389,19 @@ export function GymsList() {
       ) : null}
 
       {!gymsQuery.isLoading && gyms.length === 0 ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <p className="text-sm font-semibold text-foreground">{t.common.noData}</p>
-            <button
+        <div className="fn-table fn-table-card w-full">
+          <TableEmptyState
+            title={t.common.noData}
+            description="Axtarışı və ya filtrləri dəyişin, ya da yeni zal əlavə edin."
+            action={<button
               type="button"
               onClick={startNewGym}
               className="inline-flex items-center gap-2 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white hover:bg-[#008799] transition-colors cursor-pointer"
             >
               <Plus size={15} />
               {t.gyms.addNewGym}
-            </button>
-          </div>
+            </button>}
+          />
         </div>
       ) : (
         <AdminDataTable

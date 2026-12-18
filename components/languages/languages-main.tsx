@@ -1,5 +1,6 @@
 "use client";
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useState } from "react";
 import { Plus, Trash2, Pencil, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -125,8 +126,8 @@ export default function LanguagesMain({ isTab = false }: { isTab?: boolean }) {
               <Loader2 className="animate-spin text-[#00B4CC]" size={32} />
             </div>
           ) : languages.length === 0 ? (
-            <div className="text-center py-12 text-sm text-gray-400 italic border border-dashed border-[#ececed] rounded-[12px] w-full">
-              Hələ dil əlavə edilməyib
+            <div className="fn-table fn-table-card w-full">
+              <TableEmptyState title="Hələ dil əlavə edilməyib" description="Əlavə etdiyiniz dillər burada görünəcək." />
             </div>
           ) : (
             <div className="fn-table w-full">

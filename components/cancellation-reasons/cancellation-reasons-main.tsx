@@ -1,5 +1,6 @@
 "use client"
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useState } from 'react'
 import { Plus, Trash2, Pencil, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -169,8 +170,8 @@ export default function CancellationReasonsMain({ isTab = false }: { isTab?: boo
               <Loader2 className="animate-spin text-[#00B4CC]" size={32} />
             </div>
           ) : reasons.length === 0 ? (
-            <div className="text-center py-12 text-sm text-gray-400 italic border border-dashed border-[#ececed] rounded-[12px] w-full">
-              {t.cancellationReasons.noReasons}
+            <div className="fn-table fn-table-card w-full">
+              <TableEmptyState title={t.cancellationReasons.noReasons} description="Əlavə etdiyiniz ləğv səbəbləri burada görünəcək." />
             </div>
           ) : (
             <div className="fn-table w-full">

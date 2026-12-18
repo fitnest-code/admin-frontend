@@ -1,5 +1,6 @@
 'use client'
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { format } from 'date-fns'
@@ -517,8 +518,8 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  Məlumat yoxdur
+                <td colSpan={9}>
+                  <TableEmptyState description="Seçilmiş dövr üçün zal girişi yoxdur." />
                 </td>
               </tr>
             ) : null}

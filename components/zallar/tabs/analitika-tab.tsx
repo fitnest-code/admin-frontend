@@ -108,9 +108,9 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
 
-  // Only the system admin (ROLE_ADMIN) may edit analytics overrides or delete entries.
-  const userRole = useAuthStore((s) => s.user?.role)?.toUpperCase()
-  const isAdmin = userRole === 'ROLE_ADMIN' || userRole === 'ADMIN'
+  // Platform admins (anyone who is not gym staff, the same rule as the sidebar) may edit overrides and delete entries.
+  const userRole = useAuthStore((s) => s.user?.role)?.toUpperCase().replace(/^ROLE_/, '')
+  const isAdmin = Boolean(userRole) && userRole !== 'GYM_SUPER_ADMIN' && userRole !== 'GYM_ADMIN'
 
   const debouncedQuery = useDebouncedValue(query.trim())
   const dates = { from: range?.from, to: range?.to }
@@ -239,6 +239,14 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
 
   const columns: AdminDataTableColumn<GymEntryRow>[] = useMemo(
     () => [
+      {
+        id: 'id',
+        label: 'ID',
+        defaultWidth: 90,
+        minWidth: 64,
+        maxWidth: 140,
+        render: (e) => <span className="tabular-nums text-[#64748b]">{e.id}</span>,
+      },
       {
         id: 'user',
         label: 'İstifadəçi',
@@ -415,7 +423,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
       </div>
 
       <AdminDataTable
-        storageKey="gym-entries"
+        storageKey="gym-entries-v2"
         columns={sortableColumns}
         rows={rows}
         getRowId={(r) => r.id}

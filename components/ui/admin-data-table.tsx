@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Loader2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Inbox, Loader2, type LucideIcon } from 'lucide-react'
 import { dragHeaderCell, passedMiddle, useColumnMotion, useRowMotion } from '@/lib/column-motion'
 import { cn } from '@/lib/utils'
 import { TableCheckbox } from '@/components/ui/table-checkbox'
@@ -50,6 +50,7 @@ export function AdminDataTable<T>({
   isLoading,
   emptyTitle,
   emptyDescription,
+  emptyAction,
   className,
   selectedCount = 0,
   selectedLabel,
@@ -67,6 +68,8 @@ export function AdminDataTable<T>({
   isLoading?: boolean
   emptyTitle?: string
   emptyDescription?: string
+  /** Optional button under the empty message, e.g. "Add trainer". */
+  emptyAction?: ReactNode
   className?: string
   /** Bulk-action bar inside the card; slides open while rows are selected. */
   selectedCount?: number
@@ -120,13 +123,8 @@ export function AdminDataTable<T>({
 
   if (!rows.length && !showSkeleton) {
     return (
-      <div className="fn-table">
-        <div className="flex flex-col items-center gap-3 py-20 text-center">
-          <p className="text-base font-semibold text-foreground">{emptyTitle || 'No results'}</p>
-          {emptyDescription ? (
-            <p className="max-w-xs text-sm text-muted-foreground">{emptyDescription}</p>
-          ) : null}
-        </div>
+      <div className={cn('fn-table fn-table-card w-full', className)}>
+        <TableEmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       </div>
     )
   }
@@ -360,4 +358,30 @@ export function AdminDataTableCell({
   className?: string
 }) {
   return <div className={cn('min-w-0', className)}>{children}</div>
+}
+
+/** Empty view shared by every admin table, also usable inside hand-built tables. */
+export function TableEmptyState({
+  title,
+  description,
+  action,
+  icon: Icon = Inbox,
+  className,
+}: {
+  title?: string
+  description?: string
+  action?: ReactNode
+  icon?: LucideIcon
+  className?: string
+}) {
+  return (
+    <div className={cn('flex flex-col items-center gap-1.5 px-6 py-14 text-center', className)}>
+      <span aria-hidden className="mb-2 flex size-11 items-center justify-center rounded-full bg-[#f1f5f9] text-[#64748b]">
+        <Icon size={20} strokeWidth={1.75} />
+      </span>
+      <p className="text-[15px] font-semibold text-[#0f172a]">{title || 'Məlumat yoxdur'}</p>
+      <p className="max-w-sm text-sm text-[#64748b]">{description ?? 'Yeni məlumat əlavə edildikdə burada görünəcək.'}</p>
+      {action ? <div className="mt-3">{action}</div> : null}
+    </div>
+  )
 }

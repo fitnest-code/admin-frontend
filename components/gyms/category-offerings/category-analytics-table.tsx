@@ -1,5 +1,6 @@
 "use client";
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useCategoryAnalytics } from "@/lib/query/use-gym-category-offerings";
 import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
 import styles from "./category-offerings.module.css";
@@ -40,7 +41,7 @@ export function CategoryAnalyticsTable({
         ) : query.isError ? (
           <div className={styles.busy}>{copy.failed}</div>
         ) : !query.data || query.data.categories.length === 0 ? (
-          <p className={styles.muted}>{copy.noAnalytics}</p>
+          <TableEmptyState title={copy.noAnalytics} />
         ) : (
           <>
             <div className={styles.analyticsTotals}>

@@ -1,4 +1,6 @@
 "use client";
+
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin, Search, ShieldCheck } from "lucide-react";
@@ -408,7 +410,7 @@ export function PrimaryGymCard({ userId }: { userId: string }) {
             </tbody>
           </table>
           {!data.history.length && (
-            <p className={styles.empty}>{c.noHistory}</p>
+            <TableEmptyState title={c.noHistory} description="" className="py-8" />
           )}
         </div>
       </section>

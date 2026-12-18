@@ -1,5 +1,6 @@
 "use client";
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useState } from "react";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -105,8 +106,8 @@ export function LegalDocumentsTab() {
           <tbody>
             {!documents || documents.length === 0 ? (
               <tr>
-                <td colSpan={7} className="text-center py-8 text-slate-500">
-                  {t.legal.noDocuments}
+                <td colSpan={7}>
+                  <TableEmptyState title={t.legal.noDocuments} />
                 </td>
               </tr>
             ) : (
