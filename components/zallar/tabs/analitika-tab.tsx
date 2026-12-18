@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Download, Loader2, Pencil } from 'lucide-react'
-import { CancelCircleIcon, CheckmarkCircle02Icon, Money03Icon } from '@hugeicons/core-free-icons'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { format } from 'date-fns'
 import { az } from 'date-fns/locale'
 import type { DateRange } from 'react-day-picker'
@@ -14,7 +14,6 @@ import { Calendar } from '@/components/ui/calendar'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { StatCard } from '@/components/ui/stat-card'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { ConfirmDeleteModal } from '@/components/gyms/modals/confirm-delete-modal'
@@ -59,6 +58,33 @@ const COLUMN_SORT: Record<string, [GymEntrySort, GymEntrySort]> = {
   date: ['date_desc', 'date_asc'],
   amount: ['amount_desc', 'amount_asc'],
 }
+
+// Codes the entrance flow stores in `reason`; anything else is already readable text.
+const REASON_LABELS: Record<string, string> = {
+  ALREADY_SCANNED_TODAY: 'Bu gün artıq giriş edib',
+  OUTSIDE_HOURS: 'İş saatlarından kənar',
+  TIER: 'Paket bu zala uyğun deyil',
+  TIER_NOT_ALLOWED_AT_THIS_TIME: 'Paket bu saatda keçərli deyil',
+  CONFIRMATION_REQUIRED: 'Təsdiq gözlənilir',
+  HOME_GYM_CONFIRMATION_REQUIRED: 'Təsdiq gözlənilir',
+  NO_ACTIVE_SUBSCRIPTION: 'Aktiv abunəlik yoxdur',
+  SUBSCRIPTION_FROZEN: 'Abunəlik dondurulub',
+  TOO_FAR_FROM_GYM: 'Zaldan uzaqdır',
+  LOCATION_REQUIRED: 'Məkan məlumatı yoxdur',
+  VISIT_LIMIT_EXCEEDED: 'Giriş limiti bitib',
+  INVALID_QR_CODE: 'QR kod yanlışdır',
+  PRICE_NOT_CONFIGURED: 'Qiymət təyin edilməyib',
+  CATEGORY_PRICE_NOT_CONFIGURED: 'Qiymət təyin edilməyib',
+  CATEGORY_ID_REQUIRED: 'Kateqoriya seçilməyib',
+  GYM_NOT_SUPPORTED: 'Zal dəstəklənmir',
+  CHECKIN_FAILED: 'Giriş alınmadı',
+  CHECKIN_REJECTED: 'Giriş rədd edildi',
+  CHECKIN_UNAVAILABLE: 'Giriş alınmadı',
+}
+export const reasonLabel = (reason: string | null) => (reason ? REASON_LABELS[reason] ?? reason : '')
+
+const SUCCESS_COLOR = '#00B4CC'
+const FAILED_COLOR = '#F3A6A8'
 
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?'
@@ -173,7 +199,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         e.categoryName ?? '',
         e.amount,
         e.status === 'SUCCESSFUL' ? 'Uğurlu' : 'Uğursuz',
-        e.reason ?? '',
+        reasonLabel(e.reason),
       ])
       downloadBlob(`gym-${gymId}-entries_${formatYmd(new Date())}.csv`, '﻿' + toCsv([headers, ...body]), 'text/csv;charset=utf-8;')
     } catch (err) {
@@ -269,7 +295,12 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         minWidth: 90,
         maxWidth: 200,
         sortable: true,
-        render: (e) => <span className="block text-right tabular-nums">{formatAzn(e.amount)}</span>,
+        render: (e) =>
+          e.status === 'UNSUCCESSFUL' && !e.amount ? (
+            <span className="block text-right text-[#94a3b8]">—</span>
+          ) : (
+            <span className="block text-right tabular-nums">{formatAzn(e.amount)}</span>
+          ),
       },
       {
         id: 'result',
@@ -289,7 +320,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         flex: true,
         render: (e) =>
           e.reason ? (
-            <span className="block truncate" title={e.reason}>{e.reason}</span>
+            <span className="block truncate" title={reasonLabel(e.reason)}>{reasonLabel(e.reason)}</span>
           ) : (
             <span className="text-[#94a3b8]">—</span>
           ),
@@ -366,52 +397,12 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         </div>
       </div>
 
-      {cardLoading ? (
-        <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3" role="status" aria-label="Loading">
-          {Array.from({ length: 3 }, (_, i) => (
-            <span key={i} aria-hidden className="fn-stat is-skeleton">
-              <span className="fn-stat-label">
-                <span className="fn-skeleton !h-7 !w-7 !rounded-[8px]" />
-                <span className="fn-skeleton !w-24" />
-              </span>
-              <span className="fn-skeleton !h-7 !w-16" />
-              <span className="fn-trend"><span className="fn-skeleton !h-full !w-full !rounded-none" /></span>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatCard
-            icon={Money03Icon}
-            color="#00b4cc"
-            label="Ümumi gəlir"
-            value={summary?.totalProfit ?? 0}
-            format={formatAzn}
-            trend={summary?.trends.profit}
-            trendStart={summary?.dateFrom}
-          />
-          <StatCard
-            icon={CheckmarkCircle02Icon}
-            color="#30a46c"
-            label="Uğurlu girişlər"
-            value={summary?.successful ?? 0}
-            trend={summary?.trends.successful}
-            trendStart={summary?.dateFrom}
-            active={status === 'SUCCESSFUL'}
-            onClick={() => toggleStatus('SUCCESSFUL')}
-          />
-          <StatCard
-            icon={CancelCircleIcon}
-            color="#e5484d"
-            label="Uğursuz girişlər"
-            value={summary?.failed ?? 0}
-            trend={summary?.trends.failed}
-            trendStart={summary?.dateFrom}
-            active={status === 'UNSUCCESSFUL'}
-            onClick={() => toggleStatus('UNSUCCESSFUL')}
-          />
-        </div>
-      )}
+      <EntriesOverview
+        loading={cardLoading}
+        summary={summary}
+        status={status}
+        onToggleStatus={toggleStatus}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <ListSearch value={query} onChange={(v) => patchFilter(() => setQuery(v))} placeholder="Ad, telefon və ya ID" />
@@ -486,6 +477,121 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+type Summary = NonNullable<ReturnType<typeof useGymEntriesSummaryQuery>['data']>
+
+function EntriesOverview({
+  loading,
+  summary,
+  status,
+  onToggleStatus,
+}: {
+  loading: boolean
+  summary?: Summary
+  status: GymEntryStatus | null
+  onToggleStatus: (value: GymEntryStatus) => void
+}) {
+  const days = useMemo(() => {
+    if (!summary) return []
+    const start = new Date(`${summary.dateFrom}T00:00:00`)
+    return summary.trends.successful.map((successful, i) => {
+      const d = new Date(start)
+      d.setDate(start.getDate() + i)
+      return { label: format(d, 'dd.MM'), date: format(d, 'd MMMM yyyy', { locale: az }), successful, failed: summary.trends.failed[i] ?? 0, profit: summary.trends.profit[i] ?? 0 }
+    })
+  }, [summary])
+
+  const successful = summary?.successful ?? 0
+  const failed = summary?.failed ?? 0
+  const attempts = successful + failed
+  const rate = attempts ? Math.round((successful / attempts) * 100) : null
+
+  const metrics: { label: string; value: string; filter?: GymEntryStatus; dot?: string }[] = [
+    { label: 'Gəlir', value: formatAzn(summary?.totalProfit ?? 0) },
+    { label: 'Uğurlu girişlər', value: successful.toLocaleString('az-AZ'), filter: 'SUCCESSFUL', dot: SUCCESS_COLOR },
+    { label: 'Uğursuz girişlər', value: failed.toLocaleString('az-AZ'), filter: 'UNSUCCESSFUL', dot: FAILED_COLOR },
+    { label: 'Uğur faizi', value: rate === null ? '—' : `${rate}%` },
+  ]
+
+  return (
+    <section className="rounded-xl border border-[#ececed] bg-white" aria-busy={loading}>
+      <div className="grid grid-cols-2 sm:grid-cols-4">
+        {metrics.map((m, i) => {
+          const active = m.filter !== undefined && status === m.filter
+          const body = (
+            <>
+              <span className="flex items-center gap-1.5 text-[13px] text-[#64748b]">
+                {m.dot ? <span aria-hidden className="size-2 rounded-full" style={{ background: m.dot }} /> : null}
+                {m.label}
+              </span>
+              {loading ? (
+                <span className="fn-skeleton mt-1.5 !h-7 !w-24" />
+              ) : (
+                <span className="mt-1 text-[22px] font-semibold leading-8 tabular-nums text-[#0f172a]">{m.value}</span>
+              )}
+            </>
+          )
+          const cell = cn('flex flex-col px-5 py-4', i > 0 && 'sm:border-l sm:border-[#ececed]', i % 2 === 1 && 'border-l border-[#ececed] sm:border-l', i >= 2 && 'border-t border-[#ececed] sm:border-t-0')
+          return m.filter ? (
+            <button
+              key={m.label}
+              type="button"
+              aria-pressed={active}
+              title={active ? 'Filtri sıfırla' : 'Cədvəli bu nəticəyə görə süz'}
+              onClick={() => onToggleStatus(m.filter!)}
+              className={cn(cell, 'cursor-pointer text-left transition-colors hover:bg-[#f8fafc]', active && 'bg-[#00b4cc]/[0.06] shadow-[inset_0_-2px_0_#00B4CC]')}
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={m.label} className={cell}>
+              {body}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="border-t border-[#ececed] px-3 pb-2 pt-3">
+        <div className="mb-1 flex items-center justify-between px-2 text-[12px] text-[#64748b]">
+          <span>Gündəlik girişlər</span>
+          <span className="flex items-center gap-3">
+            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm" style={{ background: SUCCESS_COLOR }} />Uğurlu</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm" style={{ background: FAILED_COLOR }} />Uğursuz</span>
+          </span>
+        </div>
+        <div className="h-44">
+          {loading ? (
+            <div className="h-full w-full animate-pulse rounded-lg bg-[#f1f5f9]" />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={days} margin={{ top: 6, right: 8, left: -24, bottom: 0 }} barCategoryGap="22%">
+                <CartesianGrid stroke="#eef2f6" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} minTickGap={24} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={44} />
+                <Tooltip cursor={{ fill: '#0f172a', fillOpacity: 0.04 }} content={<DayTooltip />} />
+                <Bar dataKey="successful" stackId="v" fill={SUCCESS_COLOR} />
+                <Bar dataKey="failed" stackId="v" fill={FAILED_COLOR} radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function DayTooltip({ active, payload }: { active?: boolean; payload?: { payload: { date: string; successful: number; failed: number; profit: number } }[] }) {
+  const d = active ? payload?.[0]?.payload : undefined
+  if (!d) return null
+  return (
+    <div className="min-w-40 rounded-lg border border-[#ececed] bg-white px-3 py-2 text-[12px] shadow-md">
+      <p className="mb-1 font-medium text-[#0f172a]">{d.date}</p>
+      <p className="flex justify-between gap-4 text-[#475569]"><span>Uğurlu</span><span className="tabular-nums">{d.successful}</span></p>
+      <p className="flex justify-between gap-4 text-[#475569]"><span>Uğursuz</span><span className="tabular-nums">{d.failed}</span></p>
+      <p className="flex justify-between gap-4 text-[#475569]"><span>Gəlir</span><span className="tabular-nums">{formatAzn(d.profit)}</span></p>
     </div>
   )
 }

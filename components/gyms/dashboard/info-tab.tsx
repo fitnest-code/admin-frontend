@@ -57,6 +57,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "Rayon",
     address: "Ünvan",
     creationDate: "Yaradılma tarixi",
+    edit: "Düzəliş et",
+    subcategory: "Alt kateqoriya",
+    location: "Xəritədə yeri",
     cancel: "Ləğv et",
     save: "Yadda saxla",
     successMessage: "Zal məlumatları uğurla yeniləndi!",
@@ -87,6 +90,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "District",
     address: "Address",
     creationDate: "Creation date",
+    edit: "Edit",
+    subcategory: "Subcategory",
+    location: "Location",
     cancel: "Cancel",
     save: "Save",
     successMessage: "Gym information updated successfully!",
@@ -117,6 +123,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "Район",
     address: "Адрес",
     creationDate: "Дата создания",
+    edit: "Редактировать",
+    subcategory: "Подкатегория",
+    location: "На карте",
     cancel: "Отмена",
     save: "Сохранить",
     successMessage: "Информация о зале успешно обновлена!",
@@ -677,24 +686,23 @@ export function InfoTab({ gymId }: InfoTabProps) {
   if (!gymInfo) return <div className="p-8 text-center text-muted-foreground">{lt.dataNotFound}</div>;
 
   return (
-    <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-5 gap-8 text-left text-sm text-foreground font-sans shadow-sm">
+    <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-5 gap-6 text-left text-sm text-foreground font-sans">
       
-      {/* Zal məlumatları Group */}
-      <div className="self-stretch flex flex-col items-start gap-[28px]">
-        
-      {/* Header */}
-      <div className="self-stretch border-b border-[#ececed] flex items-center justify-between pb-2">
-        <div className="flex items-center gap-2">
-          <div className="text-base font-semibold text-[#101828] font-sans tracking-tight">{lt.gymInfo}</div>
-          <button 
-            onClick={() => setIsEditing(!isEditing)}
-            className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors"
-          >
-            <Pencil size={18} className={isEditing ? "text-[#00B4CC]" : "text-[#6a7282]"} />
+      {/* The tab already names the page: only the creation date and the edit control sit on top. */}
+      <div className="self-stretch flex flex-wrap items-center justify-between gap-3">
+        <span className="text-[13px] text-[#64748b]">
+          {lt.creationDate}: <span className="font-medium text-[#0f172a]">{gymInfo.createdAt || "—"}</span>
+        </span>
+        {!isEditing ? (
+          <button type="button" onClick={() => setIsEditing(true)} className="fn-control">
+            <Pencil size={14} />
+            <span>{lt.edit}</span>
           </button>
-        </div>
+        ) : null}
       </div>
 
+      {isEditing ? (<>
+      <div className="self-stretch flex flex-col items-start gap-[28px]">
         {/* Inputs */}
         <div className="self-stretch flex flex-col items-start gap-5">
           
@@ -1211,15 +1219,19 @@ export function InfoTab({ gymId }: InfoTabProps) {
         </div>
       </div>
 
-      {/* Yaradılma tarixi */}
-      <div className="self-stretch flex items-start text-sm">
-        <div className="flex-1 flex flex-col items-start gap-2">
-          <div className="self-stretch relative leading-[20px]">{lt.creationDate}</div>
-          <div className="self-stretch h-[44px] rounded-lg bg-[#fafafa] border border-[#ececed] flex items-center p-[0px_12px] text-sm">
-            <div className="relative leading-[24px] font-semibold">{gymInfo.createdAt || "---"}</div>
-          </div>
-        </div>
-      </div>
+      </>) : (
+        <InfoView
+          lt={lt}
+          name={gymInfo.name}
+          mainCategories={gymInfo.mainCategories?.length ? gymInfo.mainCategories : gymInfo.category ? [gymInfo.category] : []}
+          subCategories={gymInfo.subCategories?.length ? gymInfo.subCategories : gymInfo.subCategory ? [gymInfo.subCategory] : []}
+          descriptions={allCategories.map((c) => ({ id: c.id, name: c.name, text: catDescriptions[c.id] || "" }))}
+          fallbackDescription={gymInfo.description || ""}
+          address={[gymInfo.city, gymInfo.rayon, gymInfo.address].filter(Boolean).join(", ")}
+          latitude={gymInfo.latitude}
+          longitude={gymInfo.longitude}
+        />
+      )}
 
       {/* Action Buttons */}
       {isEditing && (
@@ -1274,6 +1286,83 @@ export function InfoTab({ gymId }: InfoTabProps) {
         onClose={() => setShowSuccessModal(false)}
         message={lt.successMessage}
       />
+    </div>
+  );
+}
+
+type NamedCategory = { id: number; name: string };
+
+function InfoView({
+  lt,
+  name,
+  mainCategories,
+  subCategories,
+  descriptions,
+  fallbackDescription,
+  address,
+  latitude,
+  longitude,
+}: {
+  lt: Record<string, string>;
+  name?: string;
+  mainCategories: NamedCategory[];
+  subCategories: NamedCategory[];
+  descriptions: { id: number; name: string; text: string }[];
+  fallbackDescription: string;
+  address: string;
+  latitude?: number;
+  longitude?: number;
+}) {
+  const empty = <span className="text-[#94a3b8]">{lt.notSpecified}</span>;
+  const chips = (cats: NamedCategory[]) =>
+    cats.length ? (
+      <span className="flex flex-wrap gap-1.5">
+        {cats.map((c) => (
+          <span key={c.id} className="rounded-md bg-[#f1f5f9] px-2 py-0.5 text-[13px] text-[#334155]">{c.name}</span>
+        ))}
+      </span>
+    ) : empty;
+  const written = descriptions.filter((d) => d.text.trim());
+  const about = written.length > 1 ? (
+    <span className="flex flex-col gap-3">
+      {written.map((d) => (
+        <span key={d.id} className="flex flex-col gap-0.5">
+          <span className="text-[12px] font-medium text-[#64748b]">{d.name}</span>
+          <span className="whitespace-pre-line">{d.text}</span>
+        </span>
+      ))}
+    </span>
+  ) : (written[0]?.text || fallbackDescription) ? (
+    <span className="whitespace-pre-line">{written[0]?.text || fallbackDescription}</span>
+  ) : empty;
+  const hasPoint = Boolean(latitude && longitude);
+
+  const rows: [string, React.ReactNode][] = [
+    [lt.gymName, name || empty],
+    [lt.category, chips(mainCategories)],
+    [lt.subcategory, chips(subCategories)],
+    [lt.about, about],
+    [lt.address, address || empty],
+  ];
+
+  return (
+    <div className="self-stretch flex flex-col gap-5">
+      <dl className="divide-y divide-[#f1f5f9]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-1 gap-1 py-3 first:pt-0 sm:grid-cols-[200px_1fr] sm:gap-6">
+            <dt className="text-[13px] text-[#64748b]">{label}</dt>
+            <dd className="text-sm leading-6 text-[#0f172a]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {hasPoint ? (
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-[#64748b]">{lt.location}</span>
+          <div className="overflow-hidden rounded-lg border border-[#ececed]">
+            <LocationPickerMap lat={latitude!} lng={longitude!} height="240px" disabled onLocationSelect={() => {}} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
