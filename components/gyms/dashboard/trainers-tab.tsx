@@ -96,7 +96,6 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
 
 // shortcut: loads up to 100 trainers per gym and searches/pages in the browser (the API has no search); add a server-side search param if a gym ever has more.
 const FETCH_LIMIT = 100;
-const PAGE_SIZE = 10;
 
 const fold = (v: unknown) =>
   String(v ?? "")
@@ -117,6 +116,7 @@ export function TrainersTab() {
   const [showAdd, setShowAdd] = useState(false);
   const [showDetails, setShowDetails] = useState<ITrainer | null>(null);
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
@@ -149,7 +149,7 @@ export function TrainersTab() {
       return text.includes(q) || (qDigits.length >= 3 && digits(t.phone).includes(qDigits));
     });
   }, [all, query, categoryNames, lessonNames]);
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const rows = filtered.slice((page - 1) * perPage, page * perPage);
 
   // Selection belongs to one result set.
   useEffect(() => setSelected(new Set()), [query, page, gymId]);
@@ -311,9 +311,15 @@ export function TrainersTab() {
         }}
       />
 
-      {!isLoading && filtered.length > PAGE_SIZE ? (
-        <TablePagination total={filtered.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
-      ) : null}
+      {!isLoading && (
+        <TablePagination
+          total={filtered.length}
+          page={page}
+          perPage={perPage}
+          onChange={setPage}
+          onPerPageChange={(n) => { setPerPage(n); setPage(1); }}
+        />
+      )}
 
       {showAdd && <AddTrainerModal onClose={() => setShowAdd(false)} isDashboard={true} />}
       {showDetails && <EditTrainerModal trainer={showDetails} index={0} isDashboard={true} onClose={() => setShowDetails(null)} />}
