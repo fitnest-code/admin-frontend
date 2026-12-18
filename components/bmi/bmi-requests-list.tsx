@@ -1,5 +1,6 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
@@ -272,17 +273,13 @@ export function BmiRequestsList() {
   const t = useT()
   const copy = t.bmiRequests
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [goalCode, setGoalCode] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(null)
   const [dateFilter, setDateFilter] = useState<DateFilter>(null)
   const [page, setPage] = useState(1)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   useEffect(() => {
     setPage(1)

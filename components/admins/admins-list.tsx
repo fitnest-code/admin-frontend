@@ -1,5 +1,6 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -120,7 +121,6 @@ export function AdminsList() {
   const router = useRouter()
   const t = useT()
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<AdminSortValue | null>(null)
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [page, setPage] = useState(1)
@@ -132,12 +132,7 @@ export function AdminsList() {
   const [blockOpen, setBlockOpen] = useState(false)
   const [sendCoinOpen, setSendCoinOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 350)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   const adminsQuery = useCustomersQuery({
     page: page - 1,

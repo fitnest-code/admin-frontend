@@ -1,5 +1,6 @@
 "use client";
 
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { useRef } from "react";
 import * as Label from "@radix-ui/react-label";
 import { cn } from "@/lib/utils";
@@ -20,11 +21,11 @@ const inputCls =
 
 export default function StoreInfoTab({ data, onChange }: Step1Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const preview = useObjectUrl(data.image);
 
   function handleFile(file: File | null) {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    onChange({ ...data, image: file, imagePreview: url });
+    onChange({ ...data, image: file, imagePreview: null });
   }
 
   return (
@@ -52,10 +53,10 @@ export default function StoreInfoTab({ data, onChange }: Step1Props) {
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-semibold text-black/60">Mağaza şəkilləri</span>
 
-        {data.imagePreview ? (
+        {preview ? (
           <div className="flex gap-6 items-start">
             <img
-              src={data.imagePreview}
+              src={preview}
               alt="Mağaza şəkli"
               className="w-44 h-36 rounded-xl object-cover border border-gray-200"
             />

@@ -1,5 +1,6 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useState } from 'react'
 import Image from 'next/image'
@@ -83,13 +84,7 @@ export function CampaignHistoryTab() {
       ])
       const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
       // BOM keeps Azerbaijani characters readable in Excel.
-      const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `fitcoin-history-${new Date().toISOString().slice(0, 10)}.csv`
-      link.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(`fitcoin-history-${new Date().toISOString().slice(0, 10)}.csv`, `\ufeff${csv}`, 'text/csv;charset=utf-8;')
     } finally {
       setIsExporting(false)
     }

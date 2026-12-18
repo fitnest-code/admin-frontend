@@ -1,5 +1,7 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useT } from '@/lib/i18n'
@@ -8,7 +10,7 @@ import {
   useCustomersSummaryQuery,
   useSubscriptionPackageNamesQuery,
   type CustomerSubscriptionType,
-  getCustomers,
+  getAllCustomers,
   type CustomerListItem,
 } from '@/modules/customers'
 import { formatDay } from '@/components/dashboard/format'
@@ -37,7 +39,6 @@ export function CustomersList() {
   const params = useSearchParams()
   const t = useT()
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<CustomerSortValue | null>(null)
   const [pkg, setPkg] = useState<number | null>(Number(params.get('package')) || null)
   const [duration, setDuration] = useState<number | null>(Number(params.get('duration')) || null)
@@ -58,13 +59,7 @@ export function CustomersList() {
   const [blockOpen, setBlockOpen] = useState(false)
   const [sendCoinOpen, setSendCoinOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 350)
-
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   const customersQuery = useCustomerListQuery({
     page: page - 1,
@@ -97,18 +92,14 @@ export function CustomersList() {
 
     setIsSelectingAll(true)
     try {
-      const res = await getCustomers({
-        page: 0,
-        size: 100000, // Fetch all matching users matching search & filters
+      const allItems = await getAllCustomers({
         search: debouncedSearch || undefined,
         packageId: pkg ?? undefined,
         packageDuration: duration ?? undefined,
         subscriptionStatus: subStatus ?? undefined,
         ...registered,
         sort: sortBy ?? undefined,
-        roles: ['ROLE_USER'],
       })
-      const allItems = res?.items ?? []
       setSelected(() => {
         const next = new Map<number, CustomerListItem>()
         allItems.forEach((customer) => {
@@ -185,14 +176,7 @@ export function CustomersList() {
 
     const csvContent = toCsv(csvRows)
 
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `customers_${new Date().toISOString().slice(0, 10)}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    downloadBlob(`customers_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + csvContent, 'text/csv;charset=utf-8;')
   }
 
   return (

@@ -17,3 +17,8 @@ test('numbers, phones and plain text stay', () => {
   assert.strictEqual(csvCell('Sport Life'), '"Sport Life"')
   assert.strictEqual(csvCell(null), '""')
 })
+test('leading spaces, quotes and full-width signs are caught', () => {
+  assert.strictEqual(csvCell(' =1+1'), `"' =1+1"`)
+  assert.strictEqual(csvCell('"=cmd'), `"'""=cmd"`)
+  assert.strictEqual(csvCell('＝1+1'), `"'＝1+1"`)
+})

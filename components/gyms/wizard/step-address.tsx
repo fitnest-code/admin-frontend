@@ -1,5 +1,6 @@
 "use client";
 
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect } from "react";
 import { Loader2, MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -25,10 +26,8 @@ export function StepAddress({ onNext }: { onNext?: () => void }) {
   const [city, setCity] = useState(step4Data?.city || "");
   const [rayon, setRayon] = useState(step4Data?.rayon || "");
   const [address, setAddress] = useState(step4Data?.address || "");
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
   const [activeSuggestion, setActiveSuggestion] = useState(0);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
 
   const shouldFetchAddress =
     mounted && typeof coords.lat === "number" && typeof coords.lng === "number" && isUpdatingFromCoords;
@@ -60,25 +59,7 @@ export function StepAddress({ onNext }: { onNext?: () => void }) {
   }, [addressData, isAddressFetching, isUpdatingFromCoords, coords.lat, coords.lng]);
 
   const debouncedSearch = (query: string) => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Geocoding proxy error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {

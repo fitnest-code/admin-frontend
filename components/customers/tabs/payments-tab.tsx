@@ -1,5 +1,6 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useMemo } from 'react'
 import Image from 'next/image'
@@ -282,11 +283,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
   function downloadDirectReceipt(row: UserPaymentHistoryItem) {
     const pill = getStatusPillConfig(row.status)
     const content = `FitNest Qəbz\n=========================\nTranzaksiya ID: ${row.transactionId || '—'}\nSifariş ID: ${row.orderId || '—'}\nRRN: ${row.rrn || '—'}\nTarix: ${row.dateTime}\nMəbləğ: ${row.amount}\nÖdəniş Metodu: ${row.paymentMethod}\nStatus: ${pill.label}\n=========================`
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url; a.download = `qebz-${row.transactionId || row.orderId}.txt`; a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(`qebz-${row.transactionId || row.orderId}.txt`, content, 'text/plain;charset=utf-8')
   }
 
   return (

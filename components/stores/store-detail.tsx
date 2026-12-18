@@ -1,5 +1,6 @@
 'use client'
 
+import { useObjectUrl } from '@/lib/hooks/use-object-url'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil, Trash2, Plus, Image as ImageIcon, X } from 'lucide-react'
@@ -33,7 +34,9 @@ export function StoreDetail({ store, isNew }: Props) {
   const [email, setEmail] = useState(store?.email ?? '')
   const [hours, setHours] = useState(store?.workingHours ?? '')
   const [packages, setPackages] = useState<StorePackage[]>(store?.packages ?? [])
-  const [photo, setPhoto] = useState<string | null>(store?.photo ?? null)
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(store?.photo ?? null)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const photo = useObjectUrl(photoFile) ?? savedPhoto
   const [pkgModal, setPkgModal] = useState<PkgModal>(null)
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export function StoreDetail({ store, isNew }: Props) {
 
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (file) setPhoto(URL.createObjectURL(file))
+    if (file) setPhotoFile(file)
   }
 
   return (
@@ -133,7 +136,7 @@ export function StoreDetail({ store, isNew }: Props) {
               </label>
               {photo && (
                 <button
-                  onClick={() => setPhoto(null)}
+                  onClick={() => { setPhotoFile(null); setSavedPhoto(null) }}
                   className="flex items-center gap-2 text-sm text-red-500 hover:text-red-600 transition-colors"
                 >
                   <ImageIcon size={15} /> Şəkli sil

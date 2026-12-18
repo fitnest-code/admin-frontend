@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 
 /** The list pages' search box (same look as the customers list). */
 export function ListSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
@@ -73,6 +74,79 @@ export function SortMenu<T extends string>({
             >
               <Check size={14} className={cn('fn-menu-check', value !== o.value && 'opacity-0')} />
               {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The list pages' filter menu: "All {label}" plus one option per value. */
+export function FilterMenu<T extends string | number>({
+  label,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string
+  options: readonly { value: T; label: string }[]
+  selected: T | null
+  onChange: (v: T | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const t = useT()
+
+  useEffect(() => {
+    function handleMouseDown(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false)
+    }
+
+    document.addEventListener('mousedown', handleMouseDown)
+    return () => document.removeEventListener('mousedown', handleMouseDown)
+  }, [])
+
+  const current = options.find((option) => option.value === selected)
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((prev) => !prev)}
+        type="button"
+        aria-expanded={open}
+        className="fn-select"
+      >
+        {current ? current.label : label}
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div role="listbox" className="fn-menu is-right right-0 w-64">
+          <button
+            onClick={() => {
+              onChange(null)
+              setOpen(false)
+            }}
+            role="option"
+              aria-selected={selected === null}
+              className="fn-menu-item"
+          >
+            <Check size={14} className={cn('fn-menu-check', !(selected === null) && 'opacity-0')} />
+            {t.lists.allOf.replace('{label}', label)}
+          </button>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              onClick={() => {
+                onChange(option.value)
+                setOpen(false)
+              }}
+              role="option"
+              aria-selected={selected === option.value}
+              className="fn-menu-item"
+            >
+              <Check size={14} className={cn('fn-menu-check', !(selected === option.value) && 'opacity-0')} />
+              {option.label}
             </button>
           ))}
         </div>

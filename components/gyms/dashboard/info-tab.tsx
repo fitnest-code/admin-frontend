@@ -1,5 +1,6 @@
 "use client";
 
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy } from "lucide-react";
 import Image from "next/image";
@@ -209,9 +210,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
     return [...selectedMain, ...selectedSub];
   }, [categoriesData, formData.mainCategoryIds, formData.subCategoryIds]);
 
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
   const [activeSearchField, setActiveSearchField] = useState<"city" | "address" | null>(null);
 
   // Local inputs state for coordinates
@@ -226,24 +225,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
   const debouncedSearch = (query: string, field: "city" | "address") => {
     setActiveSearchField(field);
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Geocoding error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {

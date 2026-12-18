@@ -1,5 +1,6 @@
 "use client";
 
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { useProfessions, useCategories, useGymDetailsAdmin } from "@/lib/query/gym-query";
@@ -95,7 +96,12 @@ export function EditTrainerModal({ onClose, trainer, index, isDashboard = false 
     message: "",
     type: "success",
   });
-  const [cropperSrc, setCropperSrc] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const cropperSrc = useObjectUrl(cropFile);
+  // Previews made here; one still held by the wizard store (saved) must outlive this modal.
+  const madeUrl = useRef<string | null>(null);
+  const saved = useRef(false);
+  useEffect(() => () => { if (madeUrl.current && !saved.current) URL.revokeObjectURL(madeUrl.current); }, []);
 
 
 
@@ -230,8 +236,7 @@ export function EditTrainerModal({ onClose, trainer, index, isDashboard = false 
       return;
     }
 
-    const objectUrl = URL.createObjectURL(file);
-    setCropperSrc(objectUrl);
+    setCropFile(file);
     e.target.value = "";
   };
 
@@ -272,6 +277,7 @@ export function EditTrainerModal({ onClose, trainer, index, isDashboard = false 
         professionName: professionNameDisplay,
         lessonTypeIds: Array.from(selectedLessonTypeIds)
       });
+      saved.current = true;
       onClose();
     }
   };
@@ -305,10 +311,12 @@ export function EditTrainerModal({ onClose, trainer, index, isDashboard = false 
             imageSrc={cropperSrc}
             onCrop={(croppedFile) => {
               setSelectedFile(croppedFile);
-              setPreview(URL.createObjectURL(croppedFile));
-              setCropperSrc(null);
+              if (madeUrl.current) URL.revokeObjectURL(madeUrl.current);
+              madeUrl.current = URL.createObjectURL(croppedFile);
+              setPreview(madeUrl.current);
+              setCropFile(null);
             }}
-            onCancel={() => setCropperSrc(null)}
+            onCancel={() => setCropFile(null)}
           />
         )}
         <SuccessAnimationModal 

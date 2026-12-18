@@ -5,7 +5,22 @@ import { applyAuthCookies, parseAuthPayload } from '@/lib/auth/server-tokens'
  * Accepts access/refresh tokens issued for this environment and sets auth cookies.
  * Used by the production → development environment switch handoff.
  */
+function isSameOrigin(request: NextRequest) {
+  const origin = request.headers.get('origin')
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))?.split(',')[0].trim()
+  if (!origin || !host) return false
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
 export async function POST(request: NextRequest) {
+  // Sets auth cookies, so only same-origin JSON calls (the handoff page) are allowed.
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json') || !isSameOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
+  }
   try {
     const body = await request.json()
     const parsed = parseAuthPayload({

@@ -1,5 +1,7 @@
 "use client";
 
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { 
@@ -54,29 +56,15 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
   const [contact, setContact] = useState<IStoreStep2Payload>(defaultContact);
   const [discounts, setDiscounts] = useState<{ id: string; packageId: string; discount: string }[]>([]);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const imagePreview = useObjectUrl(imageFile) ?? coverUrl;
 
   const [isUpdatingFromCoords, setIsUpdatingFromCoords] = useState(false);
 
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
-
-  // Clean up searchTimeout on unmount
-  useEffect(() => {
-    return () => {
-      if (searchTimeout) clearTimeout(searchTimeout);
-    };
-  }, [searchTimeout]);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
 
   // Forward Geocoding via dedicated backend proxy
   const debouncedSearch = (query: string) => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-
     // Check if query is lat/lng coordinates (e.g. "40.4093, 49.8671" or "40.4093 49.8671")
     const matchCoords = query.match(/^\s*(-?\d+(?:\.\d+)?)\s*[\s,]\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (matchCoords) {
@@ -85,24 +73,12 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
       if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
         setContact(prev => ({ ...prev, latitude: lat, longitude: lng }));
         setIsUpdatingFromCoords(true);
-        setSuggestions([]);
+        search('');
         return;
       }
     }
 
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Geocoding proxy error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {
@@ -160,7 +136,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
     setCity(data.city || "");
     setRayon(data.rayon || "");
     setAddress(data.address || "");
-    setImagePreview(data.coverImageUrl);
+    setCoverUrl(data.coverImageUrl);
     setContact({
       latitude: data.latitude,
       longitude: data.longitude,
@@ -187,7 +163,6 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
     const file = e.target.files?.[0];
     if (file) {
       setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
     }
   };
 
@@ -276,7 +251,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
                     <span>Şəkli dəyiş</span>
                     <input type="file" hidden onChange={handleImageChange} accept="image/*" />
                   </label>
-                  <div className={cn(styles.imageAction, styles.imageActionDelete)} onClick={() => { setImageFile(null); setImagePreview(null); }}>
+                  <div className={cn(styles.imageAction, styles.imageActionDelete)} onClick={() => { setImageFile(null); setCoverUrl(null); }}>
                     <Trash2 size={20} />
                     <span>Şəkli sil</span>
                   </div>

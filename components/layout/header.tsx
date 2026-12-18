@@ -162,7 +162,7 @@ export function Header() {
   const dateLocale = currentLang === 'EN' ? 'en-GB' : currentLang.toLowerCase()
 
   return (
-    <header className="relative mx-4 mt-4 mb-6 flex h-16 items-center justify-between gap-3 rounded-[6px] border border-[rgb(1_23_41/0.08)] bg-white px-3 sm:mx-6 sm:mt-6 sm:px-4">
+    <header className="relative mx-4 mt-4 flex h-16 items-center justify-between gap-3 rounded-[6px] border border-[rgb(1_23_41/0.08)] bg-white px-3 sm:mx-6 sm:mt-6 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         {!isGymAdmin && (
           <button

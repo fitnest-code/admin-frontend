@@ -1,67 +1,29 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { FilePen, Plus } from 'lucide-react'
-import { SORT_OPTIONS } from '@/lib/gyms-data'
-import { useAdminGymsQuery, type AdminGymListItem, type AdminGymSort } from '@/modules/gyms'
-import { getAdminGyms, getGymAdminDetails } from '@/modules/gyms/api/gyms.service'
+import { useAdminGymsQuery, type AdminGymListItem, type AdminGymSort, type AdminGymStatusFilter } from '@/modules/gyms'
+import { getAdminGymsExport, getAllAdminGyms } from '@/modules/gyms/api/gyms.service'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
+import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { ExportGymsModal, type ExportFormat, type ExportScope } from './modals/export-gyms-modal'
 import { hasGymDraft, useGymStore } from '@/lib/store/gym-store'
 import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { toCsv } from '@/lib/csv'
+import { downloadBlob } from '@/lib/download'
 
 const PER_PAGE = 10
 
-function extractGymCategories(g: AdminGymListItem, details?: any) {
-  let mainCat = '-'
-  let subCatsStr = '-'
-
-  if (details) {
-    if (details.mainCategories && details.mainCategories.length > 0) {
-      mainCat = details.mainCategories.map((c: any) => c.name).join(', ')
-    } else if (details.category?.name) {
-      mainCat = details.category.name
-    } else if (details.categoryName) {
-      mainCat = details.categoryName
-    } else if (details.categories && details.categories.length > 0) {
-      mainCat = details.categories[0].name
-    } else if (details.descriptions && details.descriptions.length > 0) {
-      mainCat = details.descriptions[0].categoryName
-    }
-
-    if (details.subCategories && details.subCategories.length > 0) {
-      subCatsStr = details.subCategories.map((c: any) => (typeof c === 'string' ? c : c.name)).join(', ')
-    } else if (details.subCategory?.name) {
-      subCatsStr = details.subCategory.name
-    } else if (details.categories && details.categories.length > 1) {
-      subCatsStr = details.categories.slice(1).map((c: any) => c.name).join(', ')
-    } else if (details.descriptions && details.descriptions.length > 1) {
-      subCatsStr = details.descriptions.slice(1).map((d: any) => d.categoryName).filter(Boolean).join(', ')
-    }
-  }
-
-  if (mainCat === '-' || !mainCat) {
-    mainCat = (g as any).mainCategoryName || (g as any).categoryName || '-'
-  }
-  if (subCatsStr === '-' || !subCatsStr) {
-    if ((g as any).subCategoryName) {
-      subCatsStr = (g as any).subCategoryName
-    } else if (Array.isArray((g as any).subCategories) && (g as any).subCategories.length > 0) {
-      subCatsStr = (g as any).subCategories.map((c: any) => (typeof c === 'string' ? c : c.name)).join(', ')
-    }
-  }
-
-  return {
-    mainCat: mainCat || '-',
-    subCats: subCatsStr || '-',
-  }
+// Header click cycles A→Z, Z→A, then back to the default (newest first).
+const COLUMN_SORT: Partial<Record<string, [AdminGymSort, AdminGymSort]>> = {
+  name: ['name_asc', 'name_desc'],
+  owner: ['owner_asc', 'owner_desc'],
 }
 
 export function GymsList() {
@@ -81,8 +43,8 @@ export function GymsList() {
   }
 
   const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [sortValue, setSortValue] = useState<AdminGymSort>('newest')
+  const [statusFilter, setStatusFilter] = useState<AdminGymStatusFilter | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
 
   // Selection states
@@ -92,13 +54,11 @@ export function GymsList() {
   // Export modal state
   const [exportModalOpen, setExportModalOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [query])
+  const debouncedQuery = useDebouncedValue(query.trim())
 
   const gymsQuery = useAdminGymsQuery({
     query: debouncedQuery || undefined,
+    status: statusFilter ?? undefined,
     sort: sortValue,
     page: currentPage,
     pageSize: PER_PAGE,
@@ -107,8 +67,9 @@ export function GymsList() {
   // Clear selections when page or search/sort filters change
   useEffect(() => {
     setSelected(new Map())
-  }, [currentPage, debouncedQuery, sortValue])
+  }, [currentPage, debouncedQuery, sortValue, statusFilter])
 
+  const listFilters = { query: debouncedQuery || undefined, status: statusFilter ?? undefined, sort: sortValue }
   const gyms = gymsQuery.data?.items ?? []
   const total = gymsQuery.data?.total ?? 0
 
@@ -125,13 +86,7 @@ export function GymsList() {
     } else {
       setIsSelectingAll(true)
       try {
-        const res = await getAdminGyms({
-          query: debouncedQuery || undefined,
-          sort: sortValue,
-          page: 1,
-          pageSize: 100000,
-        })
-        const allItems = res?.items ?? []
+        const allItems = await getAllAdminGyms(listFilters)
         setSelected((prev) => {
           const next = new Map(prev)
           allItems.forEach((gym) => {
@@ -170,6 +125,7 @@ export function GymsList() {
         minWidth: 140,
         maxWidth: 420,
         flex: true,
+        sortable: true,
         render: (gym) => (
           <span className="block truncate" title={gym.name}>
             {gym.name}
@@ -184,8 +140,8 @@ export function GymsList() {
         maxWidth: 480,
         flex: true,
         render: (gym) => (
-          <span className="block truncate" title={gym.fullAddress}>
-            {gym.fullAddress}
+          <span className="block truncate" title={gym.fullAddress ?? undefined}>
+            {gym.fullAddress || '—'}
           </span>
         ),
       },
@@ -195,11 +151,15 @@ export function GymsList() {
         defaultWidth: 180,
         minWidth: 120,
         maxWidth: 320,
-        render: (gym) => (
-          <span className="block truncate" title={gym.ownerName || ''}>
-            {gym.ownerName || ''}
-          </span>
-        ),
+        sortable: true,
+        render: (gym) =>
+          gym.ownerName ? (
+            <span className="block truncate" title={gym.ownerName}>
+              {gym.ownerName}
+            </span>
+          ) : (
+            <span className="text-[#94a3b8]">—</span>
+          ),
       },
       {
         id: 'status',
@@ -220,122 +180,70 @@ export function GymsList() {
     [t],
   )
 
-  const getSortLabel = (val: string) => {
-    switch (val) {
-      case 'newest':
-        return t.gyms.sortNewest
-      case 'name_asc':
-        return t.gyms.sortNameAsc
-      case 'name_desc':
-        return t.gyms.sortNameDesc
-      case 'deactivated':
-        return t.gyms.sortDeactivated
-      case 'address_asc':
-        return t.gyms.sortAddressAsc
-      default:
-        return val
+  const sortableColumns = tableColumns.map((column) => {
+    const pair = COLUMN_SORT[column.id]
+    if (!pair) return column
+    const [asc, desc] = pair
+    return {
+      ...column,
+      sortState: sortValue === asc ? ('asc' as const) : sortValue === desc ? ('desc' as const) : ('none' as const),
+      onSort: () => {
+        setSortValue(sortValue === asc ? desc : sortValue === desc ? 'newest' : asc)
+        setCurrentPage(1)
+      },
     }
-  }
+  })
 
   async function handleExecuteExport(format: ExportFormat, scope: ExportScope) {
-    let exportItems: AdminGymListItem[] = []
-    if (scope === 'selected') {
-      exportItems = selectedList
-    } else {
-      if (total > 0 && gyms.length === total) {
-        exportItems = gyms
-      } else {
-        const res = await getAdminGyms({
-          query: debouncedQuery || undefined,
-          sort: sortValue,
-          page: 1,
-          pageSize: 100000,
-        })
-        exportItems = res?.items ?? gyms
-      }
-    }
-
+    const all = await getAdminGymsExport(listFilters)
+    const exportItems = scope === 'selected' ? all.filter((g) => selected.has(g.id)) : all
     if (exportItems.length === 0) return
-
-    // Fetch detailed info for each gym to populate categories, subcategories, contact info
-    const detailedGyms = await Promise.all(
-      exportItems.map(async (g) => {
-        try {
-          const details = await getGymAdminDetails(g.id)
-          return { g, details }
-        } catch {
-          return { g, details: null }
-        }
-      })
-    )
 
     const dateStr = new Date().toISOString().slice(0, 10)
 
     if (format === 'csv') {
       const headers = ['ID', 'Zal adı', 'Ana kateqoriya', 'Alt kateqoriyalar', 'Ünvan', 'Telefon', 'Email', 'Məsul şəxs', 'Status']
-      const rows = detailedGyms.map(({ g, details }) => {
-        const { mainCat, subCats } = extractGymCategories(g, details)
-        return [
-          g.id,
-          g.name || details?.name || '',
-          mainCat,
-          subCats,
-          g.fullAddress || details?.address || '',
-          details?.phone || '',
-          details?.email || '',
-          g.ownerName || '',
-          g.status === 'ACTIVE' ? 'Aktiv' : 'Deaktiv',
-        ]
-      })
-      const csvContent = toCsv([headers, ...rows])
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `gyms_${dateStr}.csv`)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      const rows = exportItems.map((g) => [
+        g.id,
+        g.name,
+        g.mainCategories.join(', ') || '-',
+        g.subCategories.join(', ') || '-',
+        g.fullAddress ?? '',
+        g.phone ?? '',
+        g.email ?? '',
+        g.ownerName ?? '',
+        g.status === 'ACTIVE' ? 'Aktiv' : 'Deaktiv',
+      ])
+      downloadBlob(`gyms_${dateStr}.csv`, '\uFEFF' + toCsv([headers, ...rows]), 'text/csv;charset=utf-8;')
     } else if (format === 'json') {
-      const exportData = detailedGyms.map(({ g, details }) => {
-        const { mainCat, subCats } = extractGymCategories(g, details)
-        return {
-          id: g.id,
-          name: g.name || details?.name,
-          mainCategory: mainCat,
-          subCategories: subCats,
-          address: g.fullAddress || details?.address,
-          phone: details?.phone || '',
-          email: details?.email || '',
-          owner: g.ownerName,
-          status: g.status,
-        }
-      })
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `gyms_${dateStr}.json`)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      const exportData = exportItems.map((g) => ({
+        id: g.id,
+        name: g.name,
+        mainCategory: g.mainCategories.join(', ') || '-',
+        subCategories: g.subCategories.join(', ') || '-',
+        address: g.fullAddress,
+        phone: g.phone ?? '',
+        email: g.email ?? '',
+        owner: g.ownerName,
+        status: g.status,
+      }))
+      downloadBlob(`gyms_${dateStr}.json`, JSON.stringify(exportData, null, 2), 'application/json;charset=utf-8;')
     } else if (format === 'pdf') {
       const printWindow = window.open('', '_blank')
       if (!printWindow) return
 
       const formattedDate = new Date().toLocaleDateString('az-AZ')
-      const rowsHtml = detailedGyms
-        .map(({ g, details }, idx) => {
-          const { mainCat, subCats } = extractGymCategories(g, details)
+      const rowsHtml = exportItems
+        .map((g, idx) => {
+          const mainCat = g.mainCategories.join(', ') || '-'
+          const subCats = g.subCategories.join(', ') || '-'
           return `
           <tr style="background-color: ${idx % 2 === 0 ? '#ffffff' : '#f9fafb'}; border-bottom: 1px solid #e5e7eb;">
             <td style="padding: 10px 12px; font-size: 12px; color: #111827;">${g.id}</td>
-            <td style="padding: 10px 12px; font-size: 12px; font-weight: 600; color: #111827;">${escapeHtml(g.name || details?.name)}</td>
+            <td style="padding: 10px 12px; font-size: 12px; font-weight: 600; color: #111827;">${escapeHtml(g.name)}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #008799; font-weight: 500;">${escapeHtml(mainCat)}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #4b5563;">${escapeHtml(subCats)}</td>
-            <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.fullAddress || details?.address)}</td>
+            <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.fullAddress ?? '')}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.ownerName || '-')}</td>
             <td style="padding: 10px 12px; font-size: 12px; text-align: center;">
               <span style="display: inline-block; padding: 3px 8px; border-radius: 9999px; font-size: 10px; font-weight: 600; text-transform: uppercase; ${
@@ -432,12 +340,15 @@ export function GymsList() {
           }}
           placeholder={t.gyms.searchToolbarPlaceholder}
         />
-        <SortMenu
-          title={t.gyms.sort}
-          value={sortValue}
-          options={SORT_OPTIONS.map((opt) => ({ value: opt.value as AdminGymSort, label: getSortLabel(opt.value) }))}
+        <FilterMenu
+          label={t.gyms.status}
+          options={[
+            { value: 'ACTIVE' as const, label: t.gyms.active },
+            { value: 'INACTIVE' as const, label: t.gyms.inactive },
+          ]}
+          selected={statusFilter}
           onChange={(value) => {
-            setSortValue(value)
+            setStatusFilter(value)
             setCurrentPage(1)
           }}
         />
@@ -454,7 +365,7 @@ export function GymsList() {
       </div>
 
       {draft ? (
-        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[6px] border border-[#f59e0b]/35 border-l-4 border-l-[#f59e0b] bg-[#fffbeb] px-4 py-3">
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] border border-[#f59e0b]/35 bg-[#fffbeb] px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[14px] font-semibold text-[#14234b]">
               Yarımçıq zal: {draftStore.step1Data?.name?.trim() || 'Adsız zal'}
@@ -465,9 +376,6 @@ export function GymsList() {
           </div>
           <button type="button" onClick={() => setDiscardOpen(true)} className="h-9 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium text-[#b45309] transition-colors hover:bg-[#f59e0b]/12">
             Qaralamanı sil
-          </button>
-          <button type="button" onClick={startNewGym} className="h-9 cursor-pointer rounded-[6px] bg-[#f59e0b] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#d97706]">
-            Davam et
           </button>
         </div>
       ) : null}
@@ -501,7 +409,7 @@ export function GymsList() {
       ) : (
         <AdminDataTable
           storageKey="gyms"
-          columns={tableColumns}
+          columns={sortableColumns}
           rows={gyms}
           getRowId={(row) => row.id}
           isLoading={gymsQuery.isLoading}

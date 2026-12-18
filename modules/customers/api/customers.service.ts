@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api/client'
-import { PLAN_ORDER, planTier } from '@/components/subscriptions/plan-face'
+import { PLAN_ORDER, planTier } from '@/modules/subscriptions/plan-tier'
 import type {
   CustomerCurrentSubscription,
   CustomerDetailApiResponse,
@@ -20,6 +20,17 @@ export function getCustomers(params?: GetCustomersParams) {
 /** Customers page list (customers only; `roles` is ignored by the endpoint). */
 export function getCustomerList(params?: Omit<GetCustomersParams, 'roles'>) {
   return apiGet<CustomersResponse>('/api/admin/v1/customers', { params })
+}
+
+/** Every customer matching the filters (for "select all"); the server caps a page at 100. */
+export async function getAllCustomers(params: Omit<GetCustomersParams, 'roles' | 'page' | 'size'>) {
+  const size = 100
+  const first = await getCustomerList({ ...params, page: 0, size })
+  const pages = Math.ceil(first.total / size)
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => getCustomerList({ ...params, page: i + 1, size })),
+  )
+  return [first, ...rest].flatMap((res) => res.items)
 }
 
 export function getCustomersSummary() {

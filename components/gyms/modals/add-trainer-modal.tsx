@@ -1,5 +1,6 @@
 "use client";
 
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { 
@@ -42,7 +43,12 @@ export function AddTrainerModal({ onClose, isDashboard = false, gymId }: { onClo
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [cropperSrc, setCropperSrc] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const cropperSrc = useObjectUrl(cropFile);
+  // Previews made here; one still held by the wizard store (saved) must outlive this modal.
+  const madeUrl = useRef<string | null>(null);
+  const saved = useRef(false);
+  useEffect(() => () => { if (madeUrl.current && !saved.current) URL.revokeObjectURL(madeUrl.current); }, []);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<Set<number>>(new Set());
   const [selectedLessonTypeIds, setSelectedLessonTypeIds] = useState<Set<number>>(new Set());
   const [modalConfig, setModalConfig] = useState<{
@@ -186,8 +192,7 @@ export function AddTrainerModal({ onClose, isDashboard = false, gymId }: { onClo
       return;
     }
 
-    const objectUrl = URL.createObjectURL(file);
-    setCropperSrc(objectUrl);
+    setCropFile(file);
     e.target.value = "";
   };
 
@@ -225,6 +230,7 @@ export function AddTrainerModal({ onClose, isDashboard = false, gymId }: { onClo
         professionName: professionNameDisplay,
         lessonTypeIds: Array.from(selectedLessonTypeIds),
       });
+      saved.current = true;
       onClose();
     }
   };
@@ -256,10 +262,12 @@ export function AddTrainerModal({ onClose, isDashboard = false, gymId }: { onClo
             imageSrc={cropperSrc}
             onCrop={(croppedFile) => {
               setSelectedFile(croppedFile);
-              setPreview(URL.createObjectURL(croppedFile));
-              setCropperSrc(null);
+              if (madeUrl.current) URL.revokeObjectURL(madeUrl.current);
+              madeUrl.current = URL.createObjectURL(croppedFile);
+              setPreview(madeUrl.current);
+              setCropFile(null);
             }}
-            onCancel={() => setCropperSrc(null)}
+            onCancel={() => setCropFile(null)}
           />
         )}
         <SuccessAnimationModal 

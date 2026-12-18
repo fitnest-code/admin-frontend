@@ -1,5 +1,7 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
@@ -24,7 +26,6 @@ export function StoresList() {
   
   // State-lər
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<AdminStoreSort>('newest')
   const [page, setPage] = useState(1)
   const [deleteId, setDeleteId] = useState<number | null>(null)
@@ -37,13 +38,8 @@ export function StoresList() {
   })
 
   // Axtarış üçün Debounce (Backend-i yormamaq üçün)
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-      setPage(1) 
-    }, 400)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
+  useEffect(() => setPage(1), [debouncedSearch])
 
   // Real API İnteqrasiyası (GET /api/v1/admin/stores/list)
   const { data, isLoading, isError, isFetching } = useAdminStoresQuery({
@@ -83,10 +79,7 @@ export function StoresList() {
 
   function exportSelected() {
     const rows = [['Mağaza adı', 'Ünvan', 'Telefon nömrəsi'], ...Array.from(selected.values(), (s) => [s.name, s.fullAddress, s.phone])]
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8;' }))
-    const link = Object.assign(document.createElement('a'), { href: url, download: `stores_${new Date().toISOString().slice(0, 10)}.csv` })
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(`stores_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + toCsv(rows), 'text/csv;charset=utf-8;')
   }
 
   const columns: AdminDataTableColumn<AdminStoreListItem>[] = useMemo(

@@ -1,5 +1,6 @@
 ﻿'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -571,7 +572,6 @@ export function PartnerApplicationsList() {
   const t = useT()
   const copy = t.partnerApplications
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = useState<PartnerLeadStatus | null>(null)
   const [activity, setActivity] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(null)
@@ -580,10 +580,7 @@ export function PartnerApplicationsList() {
   const [customTo, setCustomTo] = useState('')
   const [page, setPage] = useState(1)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   useEffect(() => {
     setPage(1)
@@ -664,7 +661,6 @@ export function PartnerApplicationsList() {
 
   const clearFilters = () => {
     setSearch('')
-    setDebouncedSearch('')
     setStatus(null)
     setActivity(null)
     setAssignee(null)

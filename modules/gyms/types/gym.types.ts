@@ -1,6 +1,7 @@
 export type GymStatus = 'active' | 'inactive'
 export type AdminGymStatus = 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'DRAFT'
-export type AdminGymSort = 'name_asc' | 'name_desc' | 'address_asc' | 'newest' | 'deactivated'
+export type AdminGymSort = 'name_asc' | 'name_desc' | 'owner_asc' | 'owner_desc' | 'newest' | 'oldest'
+export type AdminGymStatusFilter = 'ACTIVE' | 'INACTIVE'
 
 export interface GymListItem {
   id: string
@@ -17,9 +18,18 @@ export interface GymListItem {
 export interface AdminGymListItem {
   id: number
   name: string
-  fullAddress: string
-  ownerName: string
+  fullAddress: string | null
+  ownerName: string | null
   status: AdminGymStatus
+}
+
+/** One row of GET /api/admin/v1/gyms/export (no paging). */
+export interface AdminGymExportItem extends Omit<AdminGymListItem, 'status'> {
+  status: AdminGymStatusFilter
+  phone: string | null
+  email: string | null
+  mainCategories: string[]
+  subCategories: string[]
 }
 
 export interface AdminGymsResponse {
@@ -31,7 +41,9 @@ export interface AdminGymsResponse {
 
 export interface GetAdminGymsParams {
   query?: string
+  status?: AdminGymStatusFilter
   sort?: AdminGymSort
+  /** 1-based */
   page?: number
   pageSize?: number
 }

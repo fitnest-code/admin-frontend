@@ -49,6 +49,9 @@ async function forward(prefix: string, request: NextRequest, context: RouteConte
   try {
     assertAuthEnv()
     const { path } = await context.params
+    if (path.some((segment) => segment === '.' || segment === '..')) {
+      return NextResponse.json({ message: 'Invalid path' }, { status: 400 })
+    }
     const targetPath = `${prefix}/${path.filter(Boolean).join('/')}`
 
     const targetUrl = new URL(buildBackendUrl(targetPath))
@@ -101,9 +104,7 @@ async function forward(prefix: string, request: NextRequest, context: RouteConte
       headers: responseHeaders 
     })
   } catch (error) {
-    return NextResponse.json(
-      { message: error instanceof Error ? error.message : 'Proxy error' },
-      { status: 500 },
-    )
+    console.error('API proxy error:', error)
+    return NextResponse.json({ message: 'Proxy error' }, { status: 500 })
   }
 }
