@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Copy, Plus, X } from "lucide-react";
+import { Copy, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useValidateGymStep3 } from "@/lib/query/gym-query";
@@ -97,8 +97,13 @@ export function StepWorkingHours({
   initial,
   onSubmit,
   onCancel,
+  readOnly = false,
+  onEdit,
 }: {
   onNext?: () => void;
+  /** Show the saved hours only; `onEdit` renders the Düzəliş et button. */
+  readOnly?: boolean;
+  onEdit?: () => void;
   initial?: HoursData | null;
   onSubmit?: (payload: IGymWorkHoursPayload) => Promise<void>;
   onCancel?: () => void;
@@ -280,7 +285,15 @@ export function StepWorkingHours({
     <div className="flex w-full flex-col gap-6 font-sans">
       <StepHeader
         title="İş saatları"
-        hint="Açıq olduğu günləri yandırın və saatları seçin. Kişi və ya qadınlar üçün ayrıca saatlar varsa, onları uyğun bölmədə qeyd edin."
+        hint={readOnly ? undefined : "Açıq olduğu günləri yandırın və saatları seçin. Kişi və ya qadınlar üçün ayrıca saatlar varsa, onları uyğun bölmədə qeyd edin."}
+        action={
+          readOnly && onEdit ? (
+            <button type="button" onClick={onEdit} className="fn-control">
+              <Pencil size={14} />
+              <span>Düzəliş et</span>
+            </button>
+          ) : undefined
+        }
       />
 
       <div role="tablist" aria-label="Kimlər üçün" className="grid w-full grid-cols-3 gap-2">
@@ -308,6 +321,7 @@ export function StepWorkingHours({
         })}
       </div>
 
+      {readOnly ? null : (
       <div className="flex flex-col gap-3 rounded-[6px] border border-[#e6ebf0] bg-[#fafbfc] p-4">
         <span className="text-[13px] font-semibold text-[#14234b]">Bir neçə günə eyni saat</span>
         <div className="flex flex-wrap items-center gap-3">
@@ -355,6 +369,7 @@ export function StepWorkingHours({
         </div>
         {bulkError ? <p role="alert" className="text-[12px] font-medium text-[#c62a2f]">{bulkError}</p> : null}
       </div>
+      )}
 
       <ul role="tabpanel" className="divide-y divide-[#eef1f4] overflow-hidden rounded-[6px] border border-[#e6ebf0]">
         {DAYS_ORDER.map((day) => {
@@ -364,12 +379,22 @@ export function StepWorkingHours({
           const lastEnd = ranges.at(-1)?.endTime ?? "";
           return (
             <li key={day} className={cn("flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start", error && "bg-[#e5484d]/[0.03]")}>
-              <label className="flex h-9 w-[190px] shrink-0 cursor-pointer items-center gap-3">
-                <Switch checked={open} onCheckedChange={(on) => setDayOpen(day, on)} aria-label={`${DAY_FULL_LABELS[day]} açıqdır`} className={SWITCH_CLASS} />
+              <label className={cn("flex h-9 w-[190px] shrink-0 items-center gap-3", !readOnly && "cursor-pointer")}>
+                {readOnly ? null : (
+                  <Switch checked={open} onCheckedChange={(on) => setDayOpen(day, on)} aria-label={`${DAY_FULL_LABELS[day]} açıqdır`} className={SWITCH_CLASS} />
+                )}
                 <span className={cn("text-[14px] font-medium", open ? "text-[#14234b]" : "text-[#94a3b8]")}>{DAY_FULL_LABELS[day]}</span>
               </label>
 
-              {open ? (
+              {open && readOnly ? (
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                  {ranges.map((slot) => (
+                    <span key={slot.id} className="inline-flex h-9 items-center rounded-[6px] bg-[#f1f5f9] px-3 text-[14px] tabular-nums text-[#14234b]">
+                      {slot.startTime} – {slot.endTime}
+                    </span>
+                  ))}
+                </div>
+              ) : open ? (
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   {ranges.map((slot) => (
                     <div key={slot.id} className="flex items-center gap-2">
@@ -387,7 +412,7 @@ export function StepWorkingHours({
                 <span className="flex h-9 flex-1 items-center text-[13px] text-[#94a3b8]">Bağlı</span>
               )}
 
-              {open ? (
+              {open && !readOnly ? (
                 <div className="flex shrink-0 items-center gap-1 sm:ml-auto">
                   <button type="button" onClick={() => addRange(day)} disabled={toMinutes(lastEnd) >= 23 * 60} title="Fasilədən sonra ikinci saat əlavə et" className={cn(ICON_BUTTON, "w-auto gap-1.5 px-2.5 text-[13px] font-medium")}>
                     <Plus size={15} /> Saat
@@ -403,6 +428,7 @@ export function StepWorkingHours({
       </ul>
 
 
+      {readOnly ? null : (
       <StepFooter
         onReset={onCancel ?? resetAll}
         resetLabel={onCancel ? "Ləğv et" : undefined}
@@ -411,6 +437,7 @@ export function StepWorkingHours({
         busy={isSubmitting}
         idle={Boolean(onSubmit) && unchanged}
       />
+      )}
     </div>
   );
 }

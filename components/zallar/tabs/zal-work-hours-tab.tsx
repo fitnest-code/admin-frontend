@@ -15,12 +15,13 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   RU: { loading: "Загрузка часов работы...", successUpdate: "Часы работы успешно обновлены!", errorUpdate: "Данные часов работы недействительны" },
 };
 
-/** Zal > İş saatları: the create-flow editor, loaded with the gym's saved hours. */
+/** Zal > İş saatları: saved hours read-only; Düzəliş et opens the create-flow editor. */
 export function ZalWorkHoursTab({ gymId }: { gymId: string | number }) {
   const lt = LOCAL_TRANSLATIONS[useI18nStore((s) => s.locale) || "AZ"] || LOCAL_TRANSLATIONS.AZ;
   const { data: gymWorkHours, isLoading, dataUpdatedAt } = useGymWorkHours(gymId);
   const updateWorkHours = useUpdateGymWorkHours();
   const [resetKey, setResetKey] = useState(0);
+  const [editing, setEditing] = useState(false);
   const [result, setResult] = useState<{ open: boolean; message: string; type: "success" | "error" }>({ open: false, message: "", type: "success" });
 
   if (isLoading) {
@@ -35,6 +36,7 @@ export function ZalWorkHoursTab({ gymId }: { gymId: string | number }) {
   const save = async (payload: IGymWorkHoursPayload) => {
     try {
       await updateWorkHours.mutateAsync({ gymId, payload: { ...payload, gymId: Number(gymId) } });
+      setEditing(false);
       setResult({ open: true, message: lt.successUpdate, type: "success" });
     } catch (e: any) {
       setResult({ open: true, message: e?.response?.data?.message || e?.message || lt.errorUpdate, type: "error" });
@@ -50,8 +52,13 @@ export function ZalWorkHoursTab({ gymId }: { gymId: string | number }) {
         <StepWorkingHours
           key={`${dataUpdatedAt}-${resetKey}`}
           initial={gymWorkHours}
+          readOnly={!editing}
+          onEdit={() => setEditing(true)}
           onSubmit={save}
-          onCancel={() => setResetKey((k) => k + 1)}
+          onCancel={() => {
+            setEditing(false);
+            setResetKey((k) => k + 1);
+          }}
         />
       </div>
       <SuccessAnimationModal
