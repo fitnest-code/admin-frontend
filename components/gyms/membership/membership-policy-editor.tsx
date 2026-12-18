@@ -390,9 +390,10 @@ export function MembershipPolicyEditor({
       />
       {draft.packages.some((p) => p.included) ? (
         <CategoryEditor
+          gymId={gymId}
           draft={draft}
           onChange={update}
-          suggestions={services.data?.map((s) => s.name) ?? []}
+          services={services.data ?? []}
           disabled={save.isPending}
         />
       ) : null}
