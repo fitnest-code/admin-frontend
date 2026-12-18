@@ -52,7 +52,7 @@ async function forward(prefix: string, request: NextRequest, context: RouteConte
     if (path.some((segment) => segment === '.' || segment === '..')) {
       return NextResponse.json({ message: 'Invalid path' }, { status: 400 })
     }
-    const targetPath = `${prefix}/${path.filter(Boolean).join('/')}`
+    const targetPath = `${prefix}/${path.filter(Boolean).map(encodeURIComponent).join('/')}`
 
     const targetUrl = new URL(buildBackendUrl(targetPath))
     targetUrl.search = request.nextUrl.search
