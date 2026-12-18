@@ -11,7 +11,7 @@ export type CustomerSortValue =
   | 'registrationDate_asc'
 
 export type UiCustomerStatus = 'active' | 'inactive' | 'blocked' | 'deleted' | 'pending_registration'
-export type UiSubscriptionStatus = 'active' | 'expired' | 'changed' | 'last7days' | 'frozen' | 'none'
+export type UiSubscriptionStatus = 'active' | 'expired' | 'last7days' | 'frozen' | 'none'
 
 /** Soft Stripe-like chips: muted fill, dark text, quiet ring — not solid candy pills. */
 export const CUSTOMER_STATUS_TONE: Record<UiCustomerStatus, StatusTone> = {
@@ -25,7 +25,6 @@ export const CUSTOMER_STATUS_TONE: Record<UiCustomerStatus, StatusTone> = {
 export const SUBSCRIPTION_STATUS_TEXT_STYLES: Record<UiSubscriptionStatus, string> = {
   active: 'text-[#00B4CC]',
   expired: 'text-red-500',
-  changed: 'text-orange-500',
   last7days: 'text-[#00B4CC]',
   frozen: 'text-blue-500',
   none: 'text-foreground/40',
@@ -58,7 +57,6 @@ export function normalizeSubscriptionStatus(status?: string | null): UiSubscript
 
   const normalized = status.toLowerCase()
   if (normalized.includes('last_7_days') || normalized.includes('last7days') || normalized.includes('son 7 gün')) return 'last7days'
-  if (normalized.includes('upgraded') || normalized.includes('changed') || normalized.includes('dəyişdirilmiş')) return 'changed'
   if (normalized.includes('expired') || normalized.includes('finished') || normalized.includes('cancelled') || normalized.includes('bitmiş') || normalized.includes('bitib')) return 'expired'
   if (normalized.includes('frozen') || normalized.includes('dondurulmuş')) return 'frozen'
   if (normalized.includes('active') || normalized.includes('aktiv')) return 'active'
@@ -70,11 +68,10 @@ export function normalizeSubscriptionStatus(status?: string | null): UiSubscript
 
 export function getSubscriptionStatusLabel(
   status: UiSubscriptionStatus,
-  t: { subActive: string; subExpired: string; subChanged: string; subLast7: string; subFrozen: string; subNone: string }
+  t: { subActive: string; subExpired: string; subLast7: string; subFrozen: string; subNone: string }
 ) {
   if (status === 'active') return t.subActive
   if (status === 'expired') return t.subExpired
-  if (status === 'changed') return t.subChanged
   if (status === 'last7days') return t.subLast7
   if (status === 'frozen') return t.subFrozen
   return t.subNone

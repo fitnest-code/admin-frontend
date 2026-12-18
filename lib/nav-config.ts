@@ -39,7 +39,7 @@ export interface NavItem {
   href: string;
 }
 
-/** One icon in the sidebar rail; its items fill the pane next to it. */
+/** A sidebar row that opens its pages beneath it. */
 export interface NavSection {
   key: keyof Locale["navSection"];
   icon: IconSvgElement;
@@ -112,7 +112,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-/** Pinned to the bottom of the sidebar rail. */
+/** Pinned to the bottom of the sidebar. */
 export const SETTINGS_ITEM: NavItem = { key: "tenzimlemeler", labelKey: "settings", icon: Settings02Icon, href: "/settings" };
 
 export const NAV_ITEMS: NavItem[] = [...NAV_SECTIONS.flatMap((s) => s.items), SETTINGS_ITEM];

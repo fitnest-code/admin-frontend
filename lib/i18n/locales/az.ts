@@ -68,6 +68,12 @@ const az = {
     email: "E-poçt",
     password: "Şifrə",
     actions: "Əməliyyatlar",
+    pageRange: "{from}–{to} / {total} nəticə",
+    perPage: "Səhifədə",
+    firstPage: "İlk səhifə",
+    prevPage: "Əvvəlki səhifə",
+    nextPage: "Növbəti səhifə",
+    lastPage: "Son səhifə",
   },
 
   // Categories
@@ -614,7 +620,6 @@ const az = {
     statusPendingRegistration: "Qeydiyyat tamamlanmayıb",
     subActive: "Aktiv",
     subExpired: "Bitmiş",
-    subChanged: "Dəyişdirilmiş",
     subLast7: "Son 7 gün",
     subFrozen: "Dondurulmuş",
     subNone: "Yoxdur",
@@ -635,7 +640,6 @@ const az = {
     subFilterActive: "Aktiv Abunəlik",
     subFilterFrozen: "Dondurulmuş Abunəlik",
     subFilterFinished: "Bitmiş Abunəlik",
-    subFilterChanged: "Dəyişdirilmiş Abunəlik",
     subFilterLast7: "Abunəlikdə son 7 gün",
     // Customers
     customersTitle: "Müştərilər",

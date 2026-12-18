@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import Image from 'next/image'
@@ -306,7 +307,6 @@ export function BmiRequestsList() {
 
   const items = leadsQuery.data?.items ?? []
   const total = leadsQuery.data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const people = useMemo(() => {
     const fromStaff = (staffQuery.data?.items ?? [])
@@ -329,11 +329,6 @@ export function BmiRequestsList() {
     updateMutation.mutate({ id, body })
   }
 
-  const pages = useMemo(() => {
-    if (totalPages <= 4) return Array.from({ length: totalPages }, (_, index) => index + 1)
-    const start = Math.min(Math.max(page - 1, 1), Math.max(totalPages - 3, 1))
-    return Array.from({ length: 4 }, (_, index) => start + index).filter((value) => value <= totalPages)
-  }, [page, totalPages])
 
   const columns: AdminDataTableColumn<BmiLead>[] = useMemo(
     () => [
@@ -507,41 +502,7 @@ export function BmiRequestsList() {
         emptyDescription={copy.emptyDesc}
       />
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-end gap-4">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-left.svg" width={24} height={24} alt="" />
-          </button>
-          <div className="flex items-start gap-1">
-            {pages.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setPage(item)}
-                className={cn(
-                  'flex size-10 items-center justify-center text-sm font-medium',
-                  item === page ? 'rounded-lg bg-[#00B4CC] text-white' : 'rounded-full text-black',
-                )}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-right.svg" width={24} height={24} alt="" />
-          </button>
-        </div>
-      ) : null}
+      <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }

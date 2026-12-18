@@ -125,6 +125,7 @@ export function PartnersList() {
   const [sortBy, setSortBy] = useState<PartnerSortValue | null>(null)
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(PAGE_SIZE)
 
   const [pushOpen, setPushOpen] = useState(false)
   const [smsOpen, setSmsOpen] = useState(false)
@@ -141,7 +142,7 @@ export function PartnersList() {
 
   const partnersQuery = useCustomersQuery({
     page: page - 1,
-    size: PAGE_SIZE,
+    size: perPage,
     search: debouncedSearch || undefined,
     sort: sortBy || undefined,
     roles: ['ROLE_GYM_ADMIN', 'ROLE_GYM_SUPER_ADMIN'],
@@ -321,7 +322,16 @@ export function PartnersList() {
         <p className="text-sm text-red-500">{t.lists.partnersError}</p>
       )}
 
-      <CustomerPagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <CustomerPagination
+        total={total}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
+      />
 
       {pushOpen && <PushModal selectedUsers={selectedUsers} onClose={() => setPushOpen(false)} />}
       {smsOpen && <SmsModal selectedUsers={selectedUsers} onClose={() => setSmsOpen(false)} />}

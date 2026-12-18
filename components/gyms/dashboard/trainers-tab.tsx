@@ -1,5 +1,6 @@
 "use client";
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import Image from "next/image";
 import { AddTrainerModal } from "../modals/add-trainer-modal";
 import { EditTrainerModal } from "../modals/edit-trainer-modal";
@@ -7,7 +8,6 @@ import { useState, useMemo } from "react";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useGymTrainers, useDeleteTrainer } from "@/lib/query/gym-query";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { ConfirmDeleteModal } from "../modals/confirm-delete-modal";
 import { SuccessAnimationModal } from "@/components/ui/success-animation-modal";
 import { useI18nStore } from "@/lib/i18n";
@@ -115,7 +115,6 @@ export function TrainersTab() {
   };
 
   const trainers = apiData?.items ?? [];
-  const totalPages = apiData ? Math.ceil(apiData.total / pageSize) : 1;
 
   const columns: AdminDataTableColumn<any>[] = useMemo(
   () => [
@@ -251,81 +250,7 @@ export function TrainersTab() {
       )}
 
       {/* Pagination Section */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-[18px] mt-8 select-none">
-          {/* Page 1 */}
-          <button 
-            onClick={() => setCurrentPage(1)}
-            className={cn(
-              "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-              currentPage === 1 ? "bg-[#00b4cc] text-white" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-            )}
-          >
-            1
-          </button>
-          
-          {/* Page 2 */}
-          {totalPages >= 2 && (
-            <button 
-              onClick={() => setCurrentPage(2)}
-              className={cn(
-                "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                currentPage === 2 ? "bg-[#00b4cc] text-white" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-              )}
-            >
-              2
-            </button>
-          )}
-
-          {/* Page 3 */}
-          {totalPages >= 3 && (
-            <button 
-              onClick={() => setCurrentPage(3)}
-              className={cn(
-                "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                currentPage === 3 ? "bg-[#00b4cc] text-white" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-              )}
-            >
-              3
-            </button>
-          )}
-
-          {/* Page 4 */}
-          {totalPages >= 4 && (
-            <button 
-              onClick={() => setCurrentPage(4)}
-              className={cn(
-                "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                currentPage === 4 ? "bg-[#00b4cc] text-white" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-              )}
-            >
-              4
-            </button>
-          )}
-
-          {/* Ellipsis */}
-          {totalPages > 5 && (
-            <div className="h-8 w-8 rounded bg-white border border-[#ececed] flex items-center justify-center gap-[1px]">
-              <div className="h-[3px] w-[3px] rounded-full bg-black" />
-              <div className="h-[3px] w-[3px] rounded-full bg-black" />
-              <div className="h-[3px] w-[3px] rounded-full bg-black" />
-            </div>
-          )}
-
-          {/* Last Page */}
-          {totalPages > 4 && (
-            <button 
-              onClick={() => setCurrentPage(totalPages)}
-              className={cn(
-                "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                currentPage === totalPages ? "bg-[#00b4cc] text-white" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-              )}
-            >
-              {totalPages}
-            </button>
-          )}
-        </div>
-      )}
+      <TablePagination total={apiData?.total ?? 0} page={currentPage} perPage={pageSize} onChange={setCurrentPage} />
 
       {showAdd && <AddTrainerModal onClose={() => setShowAdd(false)} isDashboard={true} />}
       {showDetails && (

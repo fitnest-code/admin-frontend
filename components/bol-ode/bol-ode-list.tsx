@@ -1,9 +1,8 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useMemo, useState } from 'react'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
@@ -88,15 +87,9 @@ export function BolOdeList() {
 
   const { data, isLoading, isError, refetch } = useBolOdeListQuery(params)
   const rows = data?.content ?? []
-  const totalPages = Math.max(1, data?.totalPages ?? 1)
   const newCount = rows.filter((r) => r.status === 'NEW').length
   const uiPage = pageIndex + 1
 
-  const pages = useMemo(() => {
-    if (totalPages <= 4) return Array.from({ length: totalPages }, (_, i) => i + 1)
-    const start = Math.min(Math.max(uiPage - 1, 1), Math.max(totalPages - 3, 1))
-    return Array.from({ length: 4 }, (_, i) => start + i).filter((v) => v <= totalPages)
-  }, [uiPage, totalPages])
 
   const columns: AdminDataTableColumn<BolOdeListItem>[] = useMemo(
     () => [
@@ -224,41 +217,7 @@ export function BolOdeList() {
         onRowClick={(row) => router.push(`/odenisler/birbank-bol-ode/${row.id}`)}
       />
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-end gap-4">
-          <button
-            type="button"
-            disabled={uiPage <= 1}
-            onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-left.svg" width={24} height={24} alt="" />
-          </button>
-          <div className="flex items-start gap-1">
-            {pages.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setPageIndex(item - 1)}
-                className={cn(
-                  'flex size-10 items-center justify-center text-sm font-medium',
-                  item === uiPage ? 'rounded-lg bg-[#19244A] text-white' : 'rounded-full text-black',
-                )}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={uiPage >= totalPages}
-            onClick={() => setPageIndex((p) => Math.min(totalPages - 1, p + 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-right.svg" width={24} height={24} alt="" />
-          </button>
-        </div>
-      ) : null}
+      <TablePagination total={data?.totalElements ?? 0} page={uiPage} perPage={PAGE_SIZE} onChange={(p) => setPageIndex(p - 1)} />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect } from 'react'
 import { Plus, Pencil, Trash2, X, ChevronDown, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -49,44 +50,6 @@ function buildBenefitTranslationPayload(
   return payload
 }
 
-// ── Pagination ────────────────────────────────────────────────────────────────
-function Pagination({ total, page, perPage, onChange }: {
-  total: number; page: number; perPage: number; onChange: (p: number) => void
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / perPage))
-  if (totalPages <= 1) return null
-
-  function getPages(): (number | '...')[] {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
-    const pages: (number | '...')[] = [1]
-    if (page > 3) pages.push('...')
-    for (let p = Math.max(2, page - 1); p <= Math.min(totalPages - 1, page + 1); p++) pages.push(p)
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1 pt-2">
-      {getPages().map((p, i) =>
-        p === '...' ? (
-          <span key={`e-${i}`} className="flex h-8 w-8 items-center justify-center text-sm text-muted-foreground">...</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => onChange(p)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-medium transition-colors',
-              p === page ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-            )}
-          >
-            {p}
-          </button>
-        ),
-      )}
-    </div>
-  )
-}
 
 // ── Entry limit select ────────────────────────────────────────────────────────
 function EntryLimitSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -930,7 +893,7 @@ export function SubscriptionList() {
         </div>
       )}
 
-      <Pagination total={currentPackages.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <TablePagination total={currentPackages.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
 
       {deletingId && (
         <ConfirmDeleteModal

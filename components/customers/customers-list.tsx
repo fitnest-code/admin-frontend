@@ -24,7 +24,7 @@ import {
   getSubscriptionStatusLabel,
 } from './list/customer-list-utils'
 
-const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'CHANGED', 'LAST_7_DAYS'] as const
+const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'LAST_7_DAYS'] as const
 
 function parseSubscriptionStatus(value: string | null) {
   return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? null
@@ -50,6 +50,7 @@ export function CustomersList() {
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(PAGE_SIZE)
   const [pushOpen, setPushOpen] = useState(false)
   const [smsOpen, setSmsOpen] = useState(false)
   const [emailOpen, setEmailOpen] = useState(false)
@@ -66,7 +67,7 @@ export function CustomersList() {
 
   const customersQuery = useCustomerListQuery({
     page: page - 1,
-    size: PAGE_SIZE,
+    size: perPage,
     search: debouncedSearch || undefined,
     packageId: pkg ?? undefined,
     packageDuration: duration ?? undefined,
@@ -206,6 +207,7 @@ export function CustomersList() {
         active={stats.active}
         frozen={stats.frozen}
         trends={summary?.trends}
+        trendStart={summary?.dateFrom}
         loading={summaryQuery.isLoading}
         selectedStatus={subStatus}
         onStatusClick={(status) => {
@@ -293,7 +295,16 @@ export function CustomersList() {
         <p className="text-xs text-muted-foreground">{t.lists.packagesLoading}</p>
       )}
 
-      <CustomerPagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <CustomerPagination
+        total={total}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
+      />
 
       {pushOpen && <PushModal selectedUsers={selectedUsers} onClose={() => setPushOpen(false)} />}
       {smsOpen && <SmsModal selectedUsers={selectedUsers} onClose={() => setSmsOpen(false)} />}

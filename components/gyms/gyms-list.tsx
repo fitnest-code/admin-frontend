@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -124,8 +125,6 @@ export function GymsList() {
 
   const gyms = gymsQuery.data?.items ?? []
   const total = gymsQuery.data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE))
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
 
   const allOnPage = gyms.length > 0 && gyms.every((gym) => selected.has(gym.id))
   const selectedList = Array.from(selected.values())
@@ -634,23 +633,7 @@ export function GymsList() {
         />
       )}
 
-      {totalPages > 1 && !gymsQuery.isLoading && gyms.length > 0 && (
-        <div className="flex items-center justify-center gap-1 border border-border rounded-lg px-4 py-4 bg-card">
-          {pages.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setCurrentPage(p)}
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors cursor-pointer',
-                p === currentPage ? 'bg-[#00B4CC] text-white' : 'text-foreground hover:bg-secondary',
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
+      {!gymsQuery.isLoading && <TablePagination total={total} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />}
 
       {deleteId !== null && (
         <ConfirmDeleteModal

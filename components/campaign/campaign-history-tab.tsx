@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useState } from 'react'
 import Image from 'next/image'
 import { useT } from '@/lib/i18n'
@@ -41,7 +42,6 @@ export function CampaignHistoryTab() {
 
   const transactions = data?.items ?? []
   const total = data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / COIN_HISTORY_PAGE_SIZE))
 
   const handleSearch = useCallback(
     (event: React.FormEvent) => {
@@ -184,47 +184,7 @@ export function CampaignHistoryTab() {
         )}
       </div>
 
-      <div className="w-full h-14 px-4 border border-[#E3E8E7] rounded-xl bg-white flex items-center justify-between">
-        <span className="text-[#85918F] text-[14px] font-normal leading-[24px]">
-          {c.footer.showing
-            .replace('{count}', String(transactions.length))
-            .replace('{total}', String(total))}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
-            disabled={page === 0 || isFetching}
-            className="h-9 w-9 rounded-lg border border-[#DCE2E0] flex items-center justify-center disabled:opacity-40"
-            aria-label={c.footer.prev}
-          >
-            <Image
-              src="/admin-panel-icons/chevron-left.svg"
-              alt={c.footer.prev}
-              width={16}
-              height={16}
-            />
-          </button>
-          <span className="text-[#65726F] text-[14px] font-semibold leading-[24px] px-2">
-            {c.footer.page.replace('{page}', String(page + 1)).replace('{pages}', String(totalPages))}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
-            disabled={page >= totalPages - 1 || isFetching}
-            className="h-9 w-9 rounded-lg border border-[#DCE2E0] flex items-center justify-center disabled:opacity-40"
-            aria-label={c.footer.next}
-          >
-            <Image
-              src="/admin-panel-icons/chevron-right.svg"
-              alt={c.footer.next}
-              width={16}
-              height={16}
-            />
-          </button>
-        </div>
-      </div>
+      <TablePagination total={total} page={page + 1} perPage={COIN_HISTORY_PAGE_SIZE} onChange={(p) => setPage(p - 1)} />
     </div>
   )
 }

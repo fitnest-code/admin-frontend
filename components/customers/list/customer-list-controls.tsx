@@ -19,6 +19,7 @@ function StatCard({
   label,
   value,
   trend,
+  trendStart,
   active,
   onClick,
 }: {
@@ -27,6 +28,7 @@ function StatCard({
   label: string
   value: number
   trend?: number[]
+  trendStart?: string
   active?: boolean
   onClick?: () => void
 }) {
@@ -46,7 +48,7 @@ function StatCard({
         {label}
       </span>
       <strong className="fn-stat-value">{shown.toLocaleString('az')}</strong>
-      <TrendLine values={trend} />
+      <TrendLine values={trend} start={trendStart} />
     </button>
   )
 }
@@ -188,6 +190,7 @@ export function CustomerStats({
   active,
   frozen,
   trends,
+  trendStart,
   loading,
   selectedStatus,
   onStatusClick,
@@ -198,6 +201,8 @@ export function CustomerStats({
   active: number
   frozen: number
   trends?: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
+  /** First day of the trends (yyyy-MM-dd). */
+  trendStart?: string
   loading?: boolean
   selectedStatus?: Exclude<CustomerSubscriptionType, 'ALL'> | null
   onStatusClick?: (status: Exclude<CustomerSubscriptionType, 'ALL'> | null) => void
@@ -227,6 +232,7 @@ export function CustomerStats({
         color="#00b4cc"
         label={t.lists.statTotalCustomers}
         trend={trends?.total}
+        trendStart={trendStart}
         value={total}
         active={selectedStatus === null || selectedStatus === undefined}
         onClick={() => onStatusClick?.(null)}
@@ -236,6 +242,7 @@ export function CustomerStats({
         color="#f5a524"
         label={t.lists.statLast7Days}
         trend={trends?.last7Days}
+        trendStart={trendStart}
         value={last7}
         active={selectedStatus === 'LAST_7_DAYS'}
         onClick={() => onStatusClick?.('LAST_7_DAYS')}
@@ -245,6 +252,7 @@ export function CustomerStats({
         color="#e5484d"
         label={t.lists.statExpired}
         trend={trends?.finished}
+        trendStart={trendStart}
         value={expired}
         active={selectedStatus === 'FINISHED'}
         onClick={() => onStatusClick?.('FINISHED')}
@@ -254,6 +262,7 @@ export function CustomerStats({
         color="#30a46c"
         label={t.lists.statActive}
         trend={trends?.active}
+        trendStart={trendStart}
         value={active}
         active={selectedStatus === 'ACTIVE'}
         onClick={() => onStatusClick?.('ACTIVE')}
@@ -263,6 +272,7 @@ export function CustomerStats({
         color="#3e63dd"
         label={t.lists.statFrozen}
         trend={trends?.frozen}
+        trendStart={trendStart}
         value={frozen}
         active={selectedStatus === 'FROZEN'}
         onClick={() => onStatusClick?.('FROZEN')}

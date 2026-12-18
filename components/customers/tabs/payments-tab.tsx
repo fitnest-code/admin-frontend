@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useMemo } from 'react'
 import Image from 'next/image'
 import { Copy, Download, RefreshCw, Check } from 'lucide-react'
@@ -103,7 +104,6 @@ export function PaymentsTab({ userId }: { userId: string }) {
 
   const { data = [], isLoading, isError } = useCustomerPaymentsQuery(userId)
 
-  const totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE))
   const rows = data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const columns: AdminDataTableColumn<UserPaymentHistoryItem>[] = useMemo(
@@ -311,7 +311,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
       )}
 
       {/* Pagination Container Component */}
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      <TablePagination total={data.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
 
       {/* Invoked State Modals */}
       {selected && modalState === 'detail' && (
@@ -461,52 +461,3 @@ function ResultModal({ success, message, onClose }: { success: boolean; message:
   )
 }
 
-function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
-  if (totalPages <= 1) return null
-
-  function getPages(): (number | '...')[] {
-    const res: (number | '...')[] = []
-    if (totalPages <= 6) { 
-      for (let i = 1; i <= totalPages; i++) res.push(i) 
-    } else {
-      if (page <= 3) {
-        res.push(1, 2, 3, 4)
-        res.push('...')
-        res.push(totalPages)
-      } else if (page >= totalPages - 2) {
-        res.push(1)
-        res.push('...')
-        res.push(totalPages - 3, totalPages - 2, totalPages - 1, totalPages)
-      } else {
-        res.push(1)
-        res.push('...')
-        res.push(page - 1, page, page + 1)
-        res.push('...')
-        res.push(totalPages)
-      }
-    }
-    return res
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1.5 pt-2 border-t border-border/40 mt-auto font-sans">
-      {getPages().map((p, i) =>
-        p === '...' ? (
-          <span key={`ell-${i}`} className="px-2 text-muted-foreground font-bold">...</span>
-        ) : (
-          <button 
-            key={p} 
-            type="button"
-            onClick={() => onChange(p as number)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-bold transition-all flex items-center justify-center cursor-pointer', 
-              page === p ? 'bg-[#00B4CC] text-white shadow-2xs' : 'text-foreground hover:bg-secondary border border-border/40'
-            )}
-          >
-            {p}
-          </button>
-        )
-      )}
-    </div>
-  )
-}

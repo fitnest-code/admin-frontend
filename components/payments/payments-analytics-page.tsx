@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useMemo, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
@@ -792,19 +793,6 @@ function ReportTabContent({
   )
 }
 
-function getPaginationPages(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1)
-  }
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis', totalPages]
-  }
-  if (currentPage >= totalPages - 3) {
-    return [1, 'ellipsis', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
-  }
-  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages]
-}
-
 /** The backend sends "dd/MM/yyyy HH:mm" in its own time zone, UTC. */
 function parseOccurredAt(value: string) {
   const [day, month, year, hour, minute] = value.split(/\D/).map(Number)
@@ -850,8 +838,6 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
     })
   }, [rows, kind, status, searchQuery, startDate, endDate])
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PER_PAGE))
-  const paginationPages = useMemo(() => getPaginationPages(currentPage, totalPages), [currentPage, totalPages])
 
   const paginatedRows = useMemo(() => {
     const start = (currentPage - 1) * PER_PAGE
@@ -1101,45 +1087,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         </div>
       ) : null}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-1 border-t border-[#ececed] px-4 py-3 bg-white">
-          <button
-            type="button"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-[#4b5563] hover:bg-[#f3f4f6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer mr-1"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          {paginationPages.map((item, idx) =>
-            item === 'ellipsis' ? (
-              <span key={`ellipsis-${idx}`} className="px-2 text-sm text-[#9ca3af] font-bold select-none">
-                ...
-              </span>
-            ) : (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setCurrentPage(item)}
-                className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors cursor-pointer',
-                  item === currentPage ? 'bg-[#00b4cc] text-white font-semibold' : 'text-[#4b5563] hover:bg-[#f3f4f6]',
-                )}
-              >
-                {item}
-              </button>
-            ),
-          )}
-          <button
-            type="button"
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-[#4b5563] hover:bg-[#f3f4f6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ml-1"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
+      <TablePagination total={filteredRows.length} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />
 
       <div className="flex items-center justify-end px-4 py-3 text-[18px] font-medium text-[#001028]">
         Cəmi: {totalSum.toFixed(2)} AZN

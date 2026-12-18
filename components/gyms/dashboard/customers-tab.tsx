@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
 import { ChevronDown, Check, Loader2 } from 'lucide-react'
@@ -75,7 +76,6 @@ export function CustomersTab() {
       return true
     })
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   function handleQueryChange(v: string) { setQuery(v); setPage(1) }
@@ -193,24 +193,7 @@ export function CustomersTab() {
       </div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="w-full flex items-center justify-center gap-[18px] py-4">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPage(p)}
-              className={cn(
-                "h-8 w-8 rounded-[4px] flex items-center justify-center text-[16px] font-semibold transition-all",
-                page === p 
-                  ? "bg-[#00B4CC] text-white shadow-md" 
-                  : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
+      <TablePagination total={filtered.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }

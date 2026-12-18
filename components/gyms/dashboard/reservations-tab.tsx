@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import React, { useState, useMemo } from 'react'
 import Image from 'next/image'
 import styles from './reservations-tab.module.css'
@@ -93,8 +94,6 @@ const ReservationsTab = () => {
         }
     }
 
-    const totalPages = Math.ceil((reservationsData?.total || 0) / 10) || 1;
-    const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
     const reservationRows = reservationsData?.items ?? []
 
     const columns: AdminDataTableColumn<any>[] = useMemo(
@@ -537,22 +536,7 @@ const ReservationsTab = () => {
                 />
 
                 {/* Pagination Section */}
-                {totalPages > 1 && (
-                    <div className="flex items-center justify-center gap-1 border-t border-border px-4 py-4 mt-8 select-none">
-                        {pages.map((p) => (
-                            <button
-                                key={p}
-                                onClick={() => setPage(p)}
-                                className={cn(
-                                    'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors',
-                                    p === page ? 'bg-[#00B4CC] text-white' : 'text-[#101828] hover:bg-slate-100',
-                                )}
-                            >
-                                {p}
-                            </button>
-                        ))}
-                    </div>
-                )}
+                <TablePagination total={reservationsData?.total ?? 0} page={page} perPage={10} onChange={setPage} />
             </div>
             
             <SuccessAnimationModal

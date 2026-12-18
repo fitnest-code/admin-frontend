@@ -68,6 +68,12 @@ const ru: TranslationKeys = {
     email: "Эл. почта",
     password: "Пароль",
     actions: "Действия",
+    pageRange: "{from}–{to} из {total}",
+    perPage: "На странице",
+    firstPage: "Первая страница",
+    prevPage: "Предыдущая страница",
+    nextPage: "Следующая страница",
+    lastPage: "Последняя страница",
   },
 
   categories: {
@@ -603,7 +609,6 @@ const ru: TranslationKeys = {
     statusPendingRegistration: "Регистрация не завершена",
     subActive: "Активная",
     subExpired: "Истекла",
-    subChanged: "Изменена",
     subLast7: "Последние 7 дней",
     subFrozen: "Заморожена",
     subNone: "Нет",
@@ -622,7 +627,6 @@ const ru: TranslationKeys = {
     subFilterActive: "Активная подписка",
     subFilterFrozen: "Замороженная подписка",
     subFilterFinished: "Истёкшая подписка",
-    subFilterChanged: "Изменённая подписка",
     subFilterLast7: "Подписка последние 7 дней",
     customersTitle: "Клиенты",
     customersLoading: "Загрузка клиентов...",

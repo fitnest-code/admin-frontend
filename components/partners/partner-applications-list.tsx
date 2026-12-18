@@ -1,5 +1,6 @@
 ﻿'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
@@ -610,7 +611,6 @@ export function PartnerApplicationsList() {
 
   const leads = leadsQuery.data?.items ?? []
   const total = leadsQuery.data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const people = useMemo(() => {
     const fromStaff = (staffQuery.data?.items ?? [])
@@ -674,11 +674,6 @@ export function PartnerApplicationsList() {
     setPage(1)
   }
 
-  const pages = useMemo(() => {
-    if (totalPages <= 4) return Array.from({ length: totalPages }, (_, index) => index + 1)
-    const start = Math.min(Math.max(page - 1, 1), Math.max(totalPages - 3, 1))
-    return Array.from({ length: 4 }, (_, index) => start + index).filter((value) => value <= totalPages)
-  }, [page, totalPages])
 
   const columns: AdminDataTableColumn<PartnerLead>[] = useMemo(
     () => [
@@ -886,43 +881,7 @@ export function PartnerApplicationsList() {
           </div>
         ) : null}
 
-        {!leadsQuery.isLoading && !leadsQuery.isError && total > 0 ? (
-          <div className="flex items-center justify-end gap-4">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="flex size-10 items-center justify-center rounded-full border border-[#ECECED] bg-white text-[#667085] disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Previous page"
-            >
-              <Image src="/admin-panel-icons/arrow-left.svg" width={18} height={18} alt="" />
-            </button>
-            <div className="flex items-start gap-1">
-              {pages.map((pageNumber) => (
-                <button
-                  key={pageNumber}
-                  type="button"
-                  onClick={() => setPage(pageNumber)}
-                  className={cn(
-                    'flex size-10 items-center justify-center rounded-lg text-sm font-medium',
-                    pageNumber === page ? 'bg-[#F3FAFB] text-[#0B4F6C]' : 'text-[#667085] hover:bg-[#FAFAFA]',
-                  )}
-                >
-                  {pageNumber}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="flex size-10 items-center justify-center rounded-full border border-[#ECECED] bg-white text-[#667085] disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Next page"
-            >
-              <Image src="/admin-panel-icons/arrow-right.svg" width={18} height={18} alt="" />
-            </button>
-          </div>
-        ) : null}
+        {!leadsQuery.isLoading && !leadsQuery.isError ? <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} /> : null}
       </div>
 
       {updateMutation.isError ? <p className="text-sm text-[#C53434]">{copy.updateError}</p> : null}

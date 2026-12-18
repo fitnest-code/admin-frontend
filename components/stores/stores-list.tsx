@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, ChevronDown, Check, MoreVertical, Plus, Loader2, Eye, Trash2 } from 'lucide-react'
@@ -195,23 +196,7 @@ export function StoresList() {
         onRowClick={(store) => router.push(`/stores/${store.id}`)}
       />
 
-      {total > PAGE_SIZE && !isLoading && stores.length > 0 && (
-        <div className="flex items-center justify-center gap-1 border border-border rounded-lg px-4 py-4 bg-card">
-          {Array.from({ length: Math.ceil(total / PAGE_SIZE) }, (_, i) => i + 1).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPage(p)}
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors',
-                p === page ? 'bg-[#00B4CC] text-white shadow-sm' : 'text-foreground hover:bg-secondary',
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
+      {!isLoading && <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />}
 
       {isError && (
         <div className="p-3 bg-red-50 border border-red-100 rounded-lg text-red-600 text-sm text-center font-medium">

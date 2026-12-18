@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { ChevronDown, Check, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -74,7 +75,6 @@ export function AccessTab({ userId }: { userId: string }) {
     return sortRows(base, sort)
   }, [data, search, sort])
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const currentSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Sırala'
 
@@ -207,46 +207,8 @@ export function AccessTab({ userId }: { userId: string }) {
         />
       )}
 
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      <TablePagination total={filtered.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }
 
-function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
-  if (totalPages <= 1) return null
-
-  function pages(): (number | '...')[] {
-    const result: (number | '...')[] = []
-    if (totalPages <= 6) {
-      for (let i = 1; i <= totalPages; i++) result.push(i)
-    } else {
-      result.push(1, 2, 3, 4)
-      if (page > 5) result.push('...')
-      if (page > 4 && page < totalPages - 1) result.push(page)
-      result.push('...')
-      result.push(totalPages)
-    }
-    return result
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1">
-      {pages().map((p, i) =>
-        p === '...' ? (
-          <span key={`e-${i}`} className="px-1 text-muted-foreground">...</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => onChange(p as number)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-medium transition-colors',
-              page === p ? 'bg-[#00B4CC] text-white' : 'text-foreground hover:bg-secondary',
-            )}
-          >
-            {p}
-          </button>
-        ),
-      )}
-    </div>
-  )
-}

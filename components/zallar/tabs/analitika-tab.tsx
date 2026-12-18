@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
 import { Check, ChevronDown, Loader2, Pencil, Trash2, X } from 'lucide-react'
@@ -265,7 +266,6 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
     })
   }
 
-  const totalPages = data?.history?.total ? Math.ceil(data.history.total / pageSize) : 1
 
   return (
     <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-6 gap-8 font-sans shadow-sm">
@@ -735,24 +735,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
               </div>
 
               {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="w-full flex items-center justify-center gap-4 py-6">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      className={cn(
-                        "h-9 w-9 rounded-lg flex items-center justify-center text-[15px] font-bold transition-all shadow-xs",
-                        page === p 
-                          ? "bg-[#00B4CC] text-white shadow-[#00B4CC40]" 
-                          : "bg-white border border-[#ececed] text-black hover:border-[#00B4CC] hover:text-[#00B4CC]"
-                      )}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <TablePagination total={data?.history?.total ?? 0} page={page} perPage={pageSize} onChange={setPage} />
             </div>
           </div>
         </div>

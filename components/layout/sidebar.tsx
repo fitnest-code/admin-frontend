@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { SidebarLeft01Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, SidebarLeft01Icon } from '@hugeicons/core-free-icons'
 import { NAV_SECTIONS, SETTINGS_ITEM, activeNavItem, type NavItem, type NavSection } from '@/lib/nav-config'
 import { useGymStore } from '@/lib/store/gym-store'
 import { useUIStore } from '@/lib/store/ui-store'
@@ -19,10 +19,10 @@ interface SidebarProps {
   onCollapseChange?: (collapsed: boolean) => void
 }
 
-// Two parts, like the crnet-aspm shell: a fixed icon rail of sections, and a
-// pane with the chosen section's pages. Collapsing only hides the pane.
-export const RAIL_WIDTH = 64
-export const PANE_WIDTH = 232
+// One sidebar: each section is a row that opens in place, its pages hang off a tree line.
+// Collapsed, only the section icons stay; clicking one opens the sidebar on it.
+export const SIDEBAR_WIDTH = 256
+export const SIDEBAR_COLLAPSED_WIDTH = 64
 
 const EASE = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
 
@@ -40,12 +40,11 @@ export function Sidebar({ className }: SidebarProps) {
 
   const current = useMemo(() => activeNavItem(pathname), [pathname])
   const routeSection = sectionOf(current)
-  // The pane shows the section picked in the rail; a page change brings it back to the page's own section.
-  const [viewKey, setViewKey] = useState(routeSection?.key ?? NAV_SECTIONS[0].key)
+  // Several sections can be open; moving to a page opens its section.
+  const [open, setOpen] = useState<Set<string>>(() => new Set(routeSection ? [routeSection.key] : [NAV_SECTIONS[0].key]))
   useEffect(() => {
-    if (routeSection) setViewKey(routeSection.key)
+    if (routeSection) setOpen((prev) => (prev.has(routeSection.key) ? prev : new Set(prev).add(routeSection.key)))
   }, [routeSection])
-  const view = NAV_SECTIONS.find((s) => s.key === viewKey) ?? NAV_SECTIONS[0]
 
   const handleLinkClick = (e: React.MouseEvent, href: string) => {
     if (pathname === '/gyms/new' && gymId && href !== '/gyms/new') {
@@ -61,132 +60,137 @@ export function Sidebar({ className }: SidebarProps) {
     if (pendingHref) router.push(pendingHref)
   }
 
-  const openSection = (section: NavSection) => {
-    setViewKey(section.key)
-    if (collapsed) toggleSidebar()
+  const onSection = (section: NavSection) => {
+    if (collapsed) {
+      toggleSidebar()
+      setOpen((prev) => new Set(prev).add(section.key))
+      return
+    }
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(section.key)) next.delete(section.key)
+      else next.add(section.key)
+      return next
+    })
   }
 
-  const railItem = (active: boolean) =>
+  const row = (active: boolean) =>
     cn(
-      `relative flex size-10 cursor-pointer items-center justify-center rounded-[12px] transition-[background-color,color,transform] duration-150 ${EASE} active:scale-[0.94] motion-reduce:active:scale-100`,
-      active
-        ? 'bg-[#00dbdb]/[0.14] text-[#008799] before:absolute before:top-[9px] before:bottom-[9px] before:-left-3 before:w-[3px] before:rounded-full before:bg-[#00b4cc]'
-        : 'text-[#476c8c] hover:bg-[#f1f6f9] hover:text-[#14234b]',
+      `group relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-[10px] px-[11px] text-left text-[13.5px] leading-5 transition-[background-color,color,transform] duration-150 ${EASE} active:scale-[0.98] motion-reduce:active:scale-100`,
+      active ? 'bg-[#00dbdb]/[0.14] font-semibold text-[#14234b]' : 'font-medium text-[#476c8c] hover:bg-[#eef4f7] hover:text-[#14234b]',
+      // Collapsed: a 40px square around the icon, so highlights stay inside the strip.
+      collapsed && 'w-10',
     )
-
-  const paneRow = (item: NavItem, row: number) => {
-    const active = item === current
-    return (
-    <li key={item.key}>
-      <Link
-        href={item.href}
-        onClick={(e) => handleLinkClick(e, item.href)}
-        aria-current={active ? 'page' : undefined}
-        tabIndex={collapsed ? -1 : undefined}
-        style={collapsed ? undefined : { animation: `fn-pane-row-in 360ms cubic-bezier(0.22,1,0.36,1) ${40 + row * 22}ms both` }}
-        className={cn(
-          `group flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13.5px] leading-5 transition-[background-color,color,transform] duration-150 ${EASE} active:scale-[0.98] motion-reduce:!animate-none`,
-          active
-            ? 'bg-[#00dbdb]/[0.14] font-semibold text-[#14234b]'
-            : 'font-medium text-[#476c8c] hover:bg-[#eef4f7] hover:text-[#14234b]',
-        )}
-      >
-        <HugeiconsIcon
-          icon={item.icon}
-          size={18}
-          strokeWidth={1.7}
-          className={cn('shrink-0 transition-colors', active ? 'text-[#008799]' : 'text-[#476c8c]/80 group-hover:text-[#14234b]')}
-        />
-        <span className="truncate">{t.nav[item.labelKey]}</span>
-      </Link>
-    </li>
-    )
-  }
+  // Labels keep their width and fade, so nothing squeezes while the sidebar resizes.
+  const label = cn('truncate transition-opacity duration-200', collapsed && 'pointer-events-none opacity-0')
 
   return (
     <>
       <aside
         className={cn(
-          `fixed top-0 left-0 z-50 hidden h-screen transition-[width] duration-300 ${EASE} motion-reduce:transition-none lg:flex`,
+          `fixed top-0 left-0 z-50 hidden h-screen flex-col overflow-hidden border-r border-[#011729]/[0.07] bg-white transition-[width] duration-300 ${EASE} motion-reduce:transition-none lg:flex`,
           className,
         )}
-        style={{ width: collapsed ? RAIL_WIDTH : RAIL_WIDTH + PANE_WIDTH }}
+        style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH }}
         aria-label="Main navigation"
       >
-        {/* Rail: never changes size or position. */}
-        <div className="flex h-full shrink-0 flex-col items-center border-r border-[#011729]/[0.07] bg-white py-3.5" style={{ width: RAIL_WIDTH }}>
-          <Link href="/" onClick={(e) => handleLinkClick(e, '/')} aria-label="FitNest" className="mb-5 flex size-10 items-center justify-center rounded-[12px]">
+        <div className="flex h-[68px] shrink-0 items-center justify-between pr-3 pl-[18px]" style={{ width: SIDEBAR_WIDTH }}>
+          <Link href="/" onClick={(e) => handleLinkClick(e, '/')} aria-label="FitNest" className="flex items-center gap-2.5">
             <img src="/brand/fitnest-mark.svg" alt="" width={28} height={28} />
+            <span className={cn(label, 'text-[17px] font-semibold tracking-[-0.02em] text-[#14234b]')}>FitNest</span>
           </Link>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title="Menyunu yığ"
+            aria-label="Menyunu yığ"
+            aria-expanded={!collapsed}
+            tabIndex={collapsed ? -1 : undefined}
+            className={cn(
+              'flex size-[30px] cursor-pointer items-center justify-center rounded-[8px] text-[#476c8c] transition-[background-color,color,opacity,transform] duration-150 hover:bg-[#eef4f7] hover:text-[#14234b] active:scale-90',
+              collapsed && 'pointer-events-none opacity-0',
+            )}
+          >
+            <HugeiconsIcon icon={SidebarLeft01Icon} size={18} strokeWidth={1.7} />
+          </button>
+        </div>
 
-          <nav className="flex w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none]">
+        <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
+          <ul className="grid gap-0.5" style={{ width: SIDEBAR_WIDTH - 24 }}>
             {NAV_SECTIONS.map((section) => {
-              const label = t.navSection[section.key]
-              const active = view.key === section.key && !collapsed
+              const name = t.navSection[section.key]
+              const isOpen = open.has(section.key) && !collapsed
+              const holdsPage = routeSection?.key === section.key
               return (
-                <button
-                  key={section.key}
-                  type="button"
-                  onClick={() => openSection(section)}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={active}
-                  className={cn(railItem(active), !active && routeSection?.key === section.key && 'text-[#008799]')}
-                >
-                  <HugeiconsIcon icon={section.icon} size={21} strokeWidth={1.7} />
-                </button>
+                <li key={section.key}>
+                  <button
+                    type="button"
+                    onClick={() => onSection(section)}
+                    title={collapsed ? name : undefined}
+                    aria-expanded={isOpen}
+                    className={cn(row(collapsed && holdsPage), holdsPage && 'text-[#14234b]')}
+                  >
+                    <HugeiconsIcon
+                      icon={section.icon}
+                      size={20}
+                      strokeWidth={1.7}
+                      className={cn('shrink-0', holdsPage ? 'text-[#008799]' : 'text-[#476c8c]/85 group-hover:text-[#14234b]')}
+                    />
+                    <span className={cn(label, 'flex-1')}>{name}</span>
+                    <HugeiconsIcon
+                      icon={ArrowDown01Icon}
+                      size={16}
+                      strokeWidth={1.8}
+                      className={cn(label, 'shrink-0 text-[#476c8c]/70 transition-transform duration-300', isOpen && 'rotate-180')}
+                    />
+                  </button>
+                  <div className="fn-tree-shell" data-open={isOpen} inert={!isOpen || undefined}>
+                    <ul className="fn-tree">
+                      {section.items.map((item) => {
+                        const active = item === current
+                        return (
+                          <li key={item.key}>
+                            <Link
+                              href={item.href}
+                              onClick={(e) => handleLinkClick(e, item.href)}
+                              aria-current={active ? 'page' : undefined}
+                              className={cn(row(active), '!h-9 !px-2.5')}
+                            >
+                              <span className="truncate">{t.nav[item.labelKey]}</span>
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                </li>
               )
             })}
-          </nav>
+          </ul>
+        </nav>
 
-          <div className="mt-3 flex flex-col items-center gap-1.5">
+        <div className="shrink-0 border-t border-[#011729]/[0.07] px-3 py-3" style={{ width: SIDEBAR_WIDTH }}>
+          <div className="grid gap-0.5" style={{ width: SIDEBAR_WIDTH - 24 }}>
             {collapsed && (
-              <button type="button" onClick={toggleSidebar} title="Menyunu aç" aria-label="Menyunu aç" aria-expanded={false} className={railItem(false)}>
-                <HugeiconsIcon icon={SidebarLeft01Icon} size={20} strokeWidth={1.7} className="rotate-180" />
+              <button type="button" onClick={toggleSidebar} title="Menyunu aç" aria-label="Menyunu aç" aria-expanded={false} className={row(false)}>
+                <HugeiconsIcon icon={SidebarLeft01Icon} size={20} strokeWidth={1.7} className="shrink-0 rotate-180" />
               </button>
             )}
             <Link
               href={SETTINGS_ITEM.href}
               onClick={(e) => handleLinkClick(e, SETTINGS_ITEM.href)}
-              title={t.nav[SETTINGS_ITEM.labelKey]}
-              aria-label={t.nav[SETTINGS_ITEM.labelKey]}
+              title={collapsed ? t.nav[SETTINGS_ITEM.labelKey] : undefined}
               aria-current={current === SETTINGS_ITEM ? 'page' : undefined}
-              className={railItem(current === SETTINGS_ITEM)}
+              className={row(current === SETTINGS_ITEM)}
             >
-              <HugeiconsIcon icon={SETTINGS_ITEM.icon} size={20} strokeWidth={1.7} />
+              <HugeiconsIcon
+                icon={SETTINGS_ITEM.icon}
+                size={20}
+                strokeWidth={1.7}
+                className={cn('shrink-0', current === SETTINGS_ITEM ? 'text-[#008799]' : 'text-[#476c8c]/85')}
+              />
+              <span className={label}>{t.nav[SETTINGS_ITEM.labelKey]}</span>
             </Link>
-          </div>
-        </div>
-
-        {/* Pane: its content keeps a fixed width, so it is clipped, never squeezed, while it opens or closes. */}
-        <div
-          className={cn(
-            `h-full overflow-hidden border-r bg-[#f7fafb] transition-[opacity,transform,box-shadow,border-color] duration-300 ${EASE} motion-reduce:transition-none`,
-            collapsed
-              ? 'pointer-events-none -translate-x-2.5 border-transparent opacity-0'
-              : 'border-[#011729]/[0.07] opacity-100 shadow-[6px_0_28px_rgba(1,23,41,0.05)]',
-          )}
-          style={{ width: collapsed ? 0 : PANE_WIDTH }}
-          inert={collapsed || undefined}
-        >
-          <div key={view.key} className="flex h-full flex-col" style={{ width: PANE_WIDTH }}>
-            <header className="flex shrink-0 items-center justify-between gap-2 pt-[22px] pr-3 pb-3.5 pl-5">
-              <h2 className="text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-[#14234b]">{t.navSection[view.key]}</h2>
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                title="Menyunu yığ"
-                aria-label="Menyunu yığ"
-                aria-expanded
-                className="flex size-[30px] cursor-pointer items-center justify-center rounded-[8px] text-[#476c8c] transition-[background-color,color,transform] duration-150 hover:bg-[#eef4f7] hover:text-[#14234b] active:scale-90"
-              >
-                <HugeiconsIcon icon={SidebarLeft01Icon} size={18} strokeWidth={1.7} />
-              </button>
-            </header>
-
-            <nav className="flex-1 overflow-y-auto px-3 pt-1 pb-5 [scrollbar-width:thin]">
-              <ul className="grid gap-0.5">{view.items.map(paneRow)}</ul>
-            </nav>
           </div>
         </div>
       </aside>

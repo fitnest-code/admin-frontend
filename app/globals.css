@@ -428,3 +428,37 @@
 .fn-stat.is-skeleton { cursor: default; }
 .fn-stat.is-skeleton .fn-trend { animation: none; opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .fn-stat .fn-trend { animation: none; } }
+/* Hover preview: dashed cursor, dot and date/value tip. */
+.fn-trend { position: relative; }
+.fn-trend-cursor { stroke: color-mix(in srgb, var(--stat) 55%, transparent); stroke-width: 1; stroke-dasharray: 2 2; }
+.fn-trend-dot {
+  position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--stat); box-shadow: 0 0 0 2px #fff; pointer-events: none;
+}
+.fn-trend-tip {
+  position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; gap: 6px; align-items: baseline;
+  padding: 3px 7px; border-radius: 6px; background: #14234b; color: #fff; font-size: 11px; line-height: 1.4;
+  white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.fn-trend-tip span { color: rgb(255 255 255 / 0.7); }
+.fn-trend-tip strong { font-weight: 600; }
+
+/* Sidebar submenu: opens in place, its pages hang off a vertical line with curved branches. */
+.fn-tree-shell {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+.fn-tree-shell[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+.fn-tree { min-height: 0; overflow: hidden; display: grid; gap: 2px; margin: 0 0 0 21px; padding: 2px 0 4px; }
+.fn-tree > li { position: relative; padding-left: 16px; }
+/* Opaque line colour: segments meet without overlapping, and nothing darkens where they touch. */
+.fn-tree > li::before, .fn-tree > li::after { content: ''; position: absolute; left: 0; border: 0 solid #dfe6eb; }
+/* Trunk: from this row down across the gap to the next row. */
+.fn-tree > li::before { top: 0; bottom: -2px; border-left-width: 1.5px; }
+.fn-tree > li:last-child::before { display: none; }
+/* Rounded branch into this row. */
+.fn-tree > li::after { top: 0; height: 50%; width: 11px; border-left-width: 1.5px; border-bottom-width: 1.5px; border-bottom-left-radius: 8px; }
+/* Selected page: its branch and the trunk above it are teal, so the path reads from the section down. */
+.fn-tree > li:has([aria-current='page'])::after,
+.fn-tree > li:has(~ li [aria-current='page'])::before { border-color: #00b4cc; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .fn-tree-shell { transition: none; } }

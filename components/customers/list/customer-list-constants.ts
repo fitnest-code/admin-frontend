@@ -44,7 +44,6 @@ export function getSubscriptionStatusOptions(
     { value: 'ACTIVE', label: t.subFilterActive },
     { value: 'FROZEN', label: t.subFilterFrozen },
     { value: 'FINISHED', label: t.subFilterFinished },
-    { value: 'CHANGED', label: t.subFilterChanged },
     { value: 'LAST_7_DAYS', label: t.subFilterLast7 },
   ]
 }
@@ -71,6 +70,5 @@ export const SUBSCRIPTION_STATUS_OPTIONS: { value: Exclude<CustomerSubscriptionT
   { value: 'ACTIVE', label: 'Aktiv Abunəlik' },
   { value: 'FROZEN', label: 'Dondurulmuş Abunəlik' },
   { value: 'FINISHED', label: 'Bitmiş Abunəlik' },
-  { value: 'CHANGED', label: 'Dəyişdirilmiş Abunəlik' },
   { value: 'LAST_7_DAYS', label: 'Abunəlikdə son 7 gün' },
 ]

@@ -68,6 +68,12 @@ const en: TranslationKeys = {
     email: "Email",
     password: "Password",
     actions: "Actions",
+    pageRange: "{from}–{to} of {total} items",
+    perPage: "Items per page",
+    firstPage: "First page",
+    prevPage: "Previous page",
+    nextPage: "Next page",
+    lastPage: "Last page",
   },
 
   categories: {
@@ -603,7 +609,6 @@ const en: TranslationKeys = {
     statusPendingRegistration: "Registration Incomplete",
     subActive: "Active",
     subExpired: "Expired",
-    subChanged: "Changed",
     subLast7: "Last 7 days",
     subFrozen: "Frozen",
     subNone: "None",
@@ -622,7 +627,6 @@ const en: TranslationKeys = {
     subFilterActive: "Active Subscription",
     subFilterFrozen: "Frozen Subscription",
     subFilterFinished: "Expired Subscription",
-    subFilterChanged: "Changed Subscription",
     subFilterLast7: "Subscription last 7 days",
     customersTitle: "Customers",
     customersLoading: "Loading customers...",

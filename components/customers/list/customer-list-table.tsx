@@ -1,8 +1,5 @@
 'use client'
 
-import Image from 'next/image'
-import { Check } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import type { CustomerListItem } from '@/modules/customers'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
@@ -16,6 +13,7 @@ import {
   type CustomerSortValue,
 } from './customer-list-utils'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
+import { TablePagination } from '@/components/ui/table-pagination'
 
 type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'subscription'
 
@@ -38,60 +36,8 @@ function sortStateFor(
   return 'none'
 }
 
-function Pagination({
-  total,
-  page,
-  perPage,
-  onChange,
-}: {
-  total: number
-  page: number
-  perPage: number
-  onChange: (p: number) => void
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / perPage))
-  if (totalPages <= 1) return null
-
-  function getPages(): (number | '...')[] {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1)
-
-    const pages: (number | '...')[] = [1]
-    if (page > 3) pages.push('...')
-    for (let currentPage = Math.max(2, page - 1); currentPage <= Math.min(totalPages - 1, page + 1); currentPage++) {
-      pages.push(currentPage)
-    }
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1 pt-2">
-      {getPages().map((item, index) =>
-        item === '...' ? (
-          <span key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-sm text-muted-foreground">
-            ...
-          </span>
-        ) : (
-          <button
-            key={item}
-            onClick={() => onChange(item)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-medium transition-colors',
-              item === page ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-            )}
-          >
-            {item}
-          </button>
-        ),
-      )}
-    </div>
-  )
-}
-
 const SUBSCRIPTION_TONE: Partial<Record<string, StatusTone>> = {
   active: 'success',
-  changed: 'brand',
   last7days: 'warning',
   frozen: 'info',
   expired: 'danger',
@@ -248,16 +194,6 @@ export function CustomerTable({
   )
 }
 
-export function CustomerPagination({
-  total,
-  page,
-  perPage,
-  onChange,
-}: {
-  total: number
-  page: number
-  perPage: number
-  onChange: (p: number) => void
-}) {
-  return <Pagination total={total} page={page} perPage={perPage} onChange={onChange} />
+export function CustomerPagination(props: React.ComponentProps<typeof TablePagination>) {
+  return <TablePagination {...props} />
 }

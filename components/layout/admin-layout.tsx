@@ -92,7 +92,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         className={cn(
           'flex flex-1 flex-col overflow-hidden transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           // On desktop, push content right of sidebar
-          isGymAdmin ? 'lg:pl-0' : (sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[296px]'),
+          isGymAdmin ? 'lg:pl-0' : (sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[256px]'),
           // On mobile, no padding (sidebar overlays)
           'pl-0',
         )}
