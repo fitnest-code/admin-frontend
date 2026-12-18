@@ -19,6 +19,7 @@ export interface BackendPackageResponse {
   sort_order?: number;
   entry_limit?: number;
   benefits?: string[];
+  benefit_icons?: (string | null)[];
   duration_options?: BackendPackageOption[];
 }
 
@@ -46,6 +47,9 @@ export const useSubscriptions = (lang?: string) => {
           status: pkg.is_active !== false ? "active" : "inactive",
           entryLimit: pkg.entry_limit || 12,
           services: Array.isArray(pkg.benefits) ? pkg.benefits : [],
+          serviceIcons: Object.fromEntries(
+            (pkg.benefits ?? []).flatMap((text, i) => (pkg.benefit_icons?.[i] ? [[text, pkg.benefit_icons[i]]] : [])),
+          ),
           priceTiers: Array.isArray(pkg.duration_options) 
             ? pkg.duration_options.map((opt): PriceTier => ({
                 duration: opt.duration_months ? `${opt.duration_months} ay` : "1 ay",
@@ -76,6 +80,7 @@ export const useSubscriptions = (lang?: string) => {
       status: "active" | "inactive";
       entryLimit: number;
       services: string[];
+      serviceIcons?: Record<string, string>;
       priceTiers: PriceTier[];
     }) => {
       const payload = {
@@ -83,7 +88,7 @@ export const useSubscriptions = (lang?: string) => {
         isActive: input.status === "active",
         sortOrder: 1,
         entryLimit: input.entryLimit,
-        benefits: input.services.map((s) => ({ description: s })),
+        benefits: input.services.map((s) => ({ description: s, icon: input.serviceIcons?.[s] ?? null })),
         options: input.priceTiers.map((t) => {
           const durationMonths = parseInt(t.duration) || 1;
           const price = Number(t.price) || 0;
@@ -118,6 +123,7 @@ export const useSubscriptions = (lang?: string) => {
       status: "active" | "inactive";
       entryLimit: number;
       services: string[];
+      serviceIcons?: Record<string, string>;
       priceTiers: PriceTier[];
     }) => {
       const payload = {
@@ -125,7 +131,7 @@ export const useSubscriptions = (lang?: string) => {
         isActive: input.status === "active",
         sortOrder: 1,
         entryLimit: input.entryLimit,
-        benefits: input.services.map((s) => ({ description: s })),
+        benefits: input.services.map((s) => ({ description: s, icon: input.serviceIcons?.[s] ?? null })),
         options: input.priceTiers.map((t) => {
           const durationMonths = parseInt(t.duration) || 1;
           const price = Number(t.price) || 0;

@@ -1,0 +1,157 @@
+import {
+  Airplane01Icon,
+  Apple01Icon,
+  Award01Icon,
+  Building03Icon,
+  CalendarCheckIn01Icon,
+  Car01Icon,
+  Clock01Icon,
+  Coins01Icon,
+  DropletIcon,
+  Dumbbell01Icon,
+  FavouriteIcon,
+  GiftIcon,
+  Location01Icon,
+  MilkBottleIcon,
+  PercentSquareIcon,
+  Shield01Icon,
+  SnowIcon,
+  SparklesIcon,
+  StethoscopeIcon,
+  SwimmingIcon,
+  TShirtIcon,
+  Tick02Icon,
+  UserGroupIcon,
+  Wifi01Icon,
+  WorkoutRunIcon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { cn } from '@/lib/utils'
+
+// Copied from landing (features/home/components/MembershipBadge.tsx), so a plan looks the same in both apps.
+export type PlanTier = 'bronze' | 'silver' | 'gold' | 'platinum'
+export const PLAN_ORDER: PlanTier[] = ['bronze', 'silver', 'gold', 'platinum']
+
+const TIER_BY_ID: Record<string, PlanTier> = { '1': 'bronze', '2': 'silver', '3': 'gold', '4': 'platinum' }
+
+/** Tier by package id (same in every language), else by name; other packages get the plain brand card. */
+export function planTier(id: string, name: string): PlanTier | null {
+  if (TIER_BY_ID[id]) return TIER_BY_ID[id]
+  const lower = name.toLowerCase()
+  return (['platinum', 'gold', 'silver', 'bronze'] as const).find((tier) => lower.includes(tier)) ?? null
+}
+
+export const PLAN_SURFACE: Record<PlanTier, string> = {
+  bronze: 'bg-[linear-gradient(135deg,#f6e0c8,#d8a673_55%,#e9c6a0)]',
+  silver: 'bg-[linear-gradient(135deg,#f3f5f9,#c1cadb_55%,#dfe5ee)]',
+  gold: 'bg-[linear-gradient(135deg,#fdf3d3,#f0cd78_55%,#f8e3ab)]',
+  platinum: 'bg-[linear-gradient(135deg,#e2e2e4,#9c9ca1_55%,#c8c8cc)]',
+}
+
+const FACE: Record<PlanTier, { name: string; figure: string; emblem: string }> = {
+  bronze: { name: 'text-[#5f3110]', figure: 'bg-[linear-gradient(160deg,#d9a774,#b97f48)]', emblem: '[mask:url(/images/plans/bronze-card.webp)_center/contain_no-repeat]' },
+  silver: { name: 'text-[#35425a]', figure: 'bg-[linear-gradient(160deg,#a3aec5,#7885a2)]', emblem: '[mask:url(/images/plans/silver-card.webp)_center/contain_no-repeat]' },
+  gold: { name: 'text-[#634400]', figure: 'bg-[linear-gradient(160deg,#e9c66e,#c99a32)]', emblem: '[mask:url(/images/plans/gold-card.webp)_center/contain_no-repeat]' },
+  platinum: { name: 'text-[#26262b]', figure: 'bg-[linear-gradient(160deg,#a9a9af,#7a7a81)]', emblem: '[mask:url(/images/plans/platinum-card.webp)_center/contain_no-repeat]' },
+}
+
+/** The plan as a membership card: brushed metal, its emblem pressed in, its name. */
+export function PlanFace({ tier, name, children }: { tier: PlanTier | null; name: string; children?: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'relative aspect-[1.586] overflow-hidden rounded-[6px] shadow-[0_12px_24px_-12px_rgba(2,22,42,0.35)]',
+        tier ? PLAN_SURFACE[tier] : 'bg-[linear-gradient(135deg,#d7f6fa,#7fd3df_55%,#b8ebf2)]',
+      )}
+    >
+      <span aria-hidden className="absolute inset-0 bg-[url(/images/plans/brushed-metal.svg)] bg-cover opacity-45 mix-blend-soft-light" />
+      {tier && (
+        // The same emblem three times: a lit lower edge, a shaded upper edge, and the face between them.
+        <span aria-hidden className="absolute top-1/2 right-[5%] aspect-square h-[82%] -translate-y-1/2">
+          <span className={cn('absolute inset-0 translate-x-px translate-y-[1.5px] bg-white/80', FACE[tier].emblem)} />
+          <span className={cn('absolute inset-0 -translate-x-px -translate-y-px bg-black/25', FACE[tier].emblem)} />
+          <span className={cn('absolute inset-0', FACE[tier].emblem, FACE[tier].figure)} />
+        </span>
+      )}
+      <h3
+        className={cn(
+          'absolute bottom-4 left-5 max-w-[60%] truncate text-2xl leading-none font-medium tracking-tight',
+          tier ? FACE[tier].name : 'text-[#0b4f6c]',
+        )}
+      >
+        {name}
+      </h3>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Icons an admin can pick for a service. The key is what the API stores (order-backend accepts
+ * [a-z0-9-]{1,40}), so keys must never be renamed; add new ones instead.
+ */
+export const SERVICE_ICONS: Record<string, { icon: IconSvgElement; label: string }> = {
+  dumbbell: { icon: Dumbbell01Icon, label: 'Fitness zal' },
+  calendar: { icon: CalendarCheckIn01Icon, label: 'Giriş' },
+  protein: { icon: MilkBottleIcon, label: 'Protein' },
+  snow: { icon: SnowIcon, label: 'Dondurma' },
+  coin: { icon: Coins01Icon, label: 'FitCoin' },
+  building: { icon: Building03Icon, label: 'Zallar' },
+  tshirt: { icon: TShirtIcon, label: 'Geyim' },
+  plane: { icon: Airplane01Icon, label: 'Səyahət' },
+  clinic: { icon: StethoscopeIcon, label: 'Klinika' },
+  percent: { icon: PercentSquareIcon, label: 'Endirim' },
+  gift: { icon: GiftIcon, label: 'Hədiyyə' },
+  swim: { icon: SwimmingIcon, label: 'Hovuz' },
+  run: { icon: WorkoutRunIcon, label: 'Məşq' },
+  group: { icon: UserGroupIcon, label: 'Qrup' },
+  clock: { icon: Clock01Icon, label: 'Vaxt' },
+  food: { icon: Apple01Icon, label: 'Qidalanma' },
+  water: { icon: DropletIcon, label: 'Su' },
+  spa: { icon: SparklesIcon, label: 'Spa' },
+  heart: { icon: FavouriteIcon, label: 'Sağlamlıq' },
+  shield: { icon: Shield01Icon, label: 'Sığorta' },
+  award: { icon: Award01Icon, label: 'Bonus' },
+  parking: { icon: Car01Icon, label: 'Parkinq' },
+  location: { icon: Location01Icon, label: 'Məkan' },
+  wifi: { icon: Wifi01Icon, label: 'Wi-Fi' },
+  tick: { icon: Tick02Icon, label: 'Digər' },
+}
+
+// shortcut: services are free text, so icons go by words (as on landing); match by an id once the API has one.
+const FEATURES: { words: RegExp; icon: IconSvgElement }[] = [
+  { words: /fitness (zal|hall)|фитнес-зал/i, icon: Dumbbell01Icon },
+  { words: /giriş|visit|entr(y|ies)|визит|посещ/i, icon: CalendarCheckIn01Icon },
+  { words: /protein|proteyn|протеин/i, icon: MilkBottleIcon },
+  { words: /dondurma|freez|замороз/i, icon: SnowIcon },
+  { words: /fitcoin/i, icon: Coins01Icon },
+  { words: /bronze|бронз/i, icon: Building03Icon },
+  { words: /geyim|cloth|sportswear|одежд/i, icon: TShirtIcon },
+  { words: /tur agent|tour|турфирм|турагент/i, icon: Airplane01Icon },
+  { words: /klinika|clinic|клиник|hospital|reabilitasiya|rehab|реабилит/i, icon: StethoscopeIcon },
+]
+
+/** A service's icon: the admin's pick, else one from its words, else a tick. */
+export const serviceIcon = (text: string, picked?: string) =>
+  (picked && SERVICE_ICONS[picked]?.icon) || FEATURES.find(({ words }) => words.test(text))?.icon || Tick02Icon
+
+/** Each service with the icon the admin picked, in the same order on every plan; unknown ones go last. */
+export const planFeatures = (texts: string[], picked: Record<string, string> = {}) =>
+  [...new Set(texts)]
+    .map((text) => {
+      const found = FEATURES.findIndex(({ words }) => words.test(text))
+      return { text, picked: picked[text], order: found < 0 ? FEATURES.length : found }
+    })
+    .sort((a, b) => a.order - b.order)
+
+/** An icon the admin uploaded: catalog's stream address, the only form order-backend keeps. */
+export const isUploadedIcon = (value?: string): value is string => !!value && /^\/api\/v1\/media\/stream\/\d{1,19}$/.test(value)
+
+/** A service's icon: the uploaded picture, the picked built-in one, or one from its words. */
+export function ServiceIcon({ text, picked, size = 18, className }: { text: string; picked?: string; size?: number; className?: string }) {
+  if (isUploadedIcon(picked)) {
+    // eslint-disable-next-line @next/next/no-img-element -- served by our API through the admin proxy, not a static asset
+    return <img src={picked} alt="" width={size} height={size} className={cn('shrink-0 object-contain', className)} />
+  }
+  return <HugeiconsIcon aria-hidden icon={serviceIcon(text, picked)} size={size} className={cn('shrink-0 text-[#00a3b8]', className)} />
+}
