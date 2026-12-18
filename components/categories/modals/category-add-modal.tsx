@@ -133,7 +133,10 @@ export default function CategoryModal({
         stale = true;
       };
     }
-  }, [open, initialData, mode, languages, primaryLang]);
+    // initialData is rebuilt by the parent on every render and `languages` can be a fresh fallback array;
+    // depend on stable values so a re-render (e.g. a failed save) does not wipe typed input.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialData?.id, mode, languages.join(","), primaryLang]);
 
   const handleFile = useCallback((file: File) => {
     setSelectedFile(file);

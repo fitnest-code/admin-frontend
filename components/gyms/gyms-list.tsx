@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { FilePen, Plus } from 'lucide-react'
 import { useAdminGymsQuery, type AdminGymListItem, type AdminGymSort, type AdminGymStatusFilter } from '@/modules/gyms'
-import { getAdminGymsExport, getAllAdminGyms } from '@/modules/gyms/api/gyms.service'
+import { getAdminGymsExport } from '@/modules/gyms/api/gyms.service'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { ExportGymsModal, type ExportFormat, type ExportScope } from './modals/export-gyms-modal'
@@ -17,6 +17,10 @@ import { useT } from '@/lib/i18n'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { toCsv } from '@/lib/csv'
 import { downloadBlob } from '@/lib/download'
+import { toast } from 'sonner'
+
+// Backend export cap.
+const EXPORT_LIMIT = 5000
 
 const PER_PAGE = 10
 
@@ -49,7 +53,8 @@ export function GymsList() {
 
   // Selection states
   const [selected, setSelected] = useState<Map<number, AdminGymListItem>>(new Map())
-  const [isSelectingAll, setIsSelectingAll] = useState(false)
+  // Header checkbox selects every gym matching the filters without loading them.
+  const [allMatching, setAllMatching] = useState(false)
 
   // Export modal state
   const [exportModalOpen, setExportModalOpen] = useState(false)
@@ -67,42 +72,34 @@ export function GymsList() {
   // Clear selections when page or search/sort filters change
   useEffect(() => {
     setSelected(new Map())
+    setAllMatching(false)
   }, [currentPage, debouncedQuery, sortValue, statusFilter])
 
   const listFilters = { query: debouncedQuery || undefined, status: statusFilter ?? undefined, sort: sortValue }
   const gyms = gymsQuery.data?.items ?? []
   const total = gymsQuery.data?.total ?? 0
 
-  const allOnPage = gyms.length > 0 && gyms.every((gym) => selected.has(gym.id))
+  const allOnPage = allMatching || (gyms.length > 0 && gyms.every((gym) => selected.has(gym.id)))
   const selectedList = Array.from(selected.values())
+  const selectedCount = allMatching ? total : selected.size
 
-  async function toggleAll() {
-    if (allOnPage) {
-      setSelected((prev) => {
-        const next = new Map(prev)
-        gyms.forEach((gym) => next.delete(gym.id))
-        return next
-      })
-    } else {
-      setIsSelectingAll(true)
-      try {
-        const allItems = await getAllAdminGyms(listFilters)
-        setSelected((prev) => {
-          const next = new Map(prev)
-          allItems.forEach((gym) => {
-            next.set(gym.id, gym)
-          })
-          return next
-        })
-      } catch (err) {
-        console.error('Failed to select all gyms:', err)
-      } finally {
-        setIsSelectingAll(false)
-      }
-    }
+  function clearSelection() {
+    setSelected(new Map())
+    setAllMatching(false)
+  }
+
+  function toggleAll() {
+    if (allOnPage) clearSelection()
+    else setAllMatching(true)
   }
 
   function toggleOne(gym: AdminGymListItem) {
+    if (allMatching) {
+      // Leaving "all matching" mode: keep the current page checked except this row.
+      setAllMatching(false)
+      setSelected(new Map(gyms.filter((g) => g.id !== gym.id).map((g) => [g.id, g])))
+      return
+    }
     setSelected((prev) => {
       const next = new Map(prev)
       if (next.has(gym.id)) {
@@ -170,8 +167,6 @@ export function GymsList() {
         render: (gym) =>
           gym.status === 'ACTIVE' ? (
             <StatusBadge tone="success">{t.gyms.active}</StatusBadge>
-          ) : gym.status === 'DRAFT' ? (
-            <StatusBadge tone="neutral">{t.gyms.draft}</StatusBadge>
           ) : (
             <StatusBadge tone="danger">{t.gyms.inactive}</StatusBadge>
           ),
@@ -196,8 +191,9 @@ export function GymsList() {
 
   async function handleExecuteExport(format: ExportFormat, scope: ExportScope) {
     const all = await getAdminGymsExport(listFilters)
-    const exportItems = scope === 'selected' ? all.filter((g) => selected.has(g.id)) : all
+    const exportItems = scope === 'selected' && !allMatching ? all.filter((g) => selected.has(g.id)) : all
     if (exportItems.length === 0) return
+    if (all.length >= EXPORT_LIMIT) toast.warning(`Yalnız ilk ${EXPORT_LIMIT} zal ixrac edildi (cəmi ${total}).`)
 
     const dateStr = new Date().toISOString().slice(0, 10)
 
@@ -415,9 +411,9 @@ export function GymsList() {
           isLoading={gymsQuery.isLoading}
           emptyTitle={t.common.noData}
           onRowClick={(gym) => router.push(`/gyms/${gym.id}`)}
-          selectedCount={selected.size}
-          selectedLabel={t.gyms.selectedCount.replace('{count}', String(selected.size))}
-          onClearSelection={() => setSelected(new Map())}
+          selectedCount={selectedCount}
+          selectedLabel={t.gyms.selectedCount.replace('{count}', String(selectedCount))}
+          onClearSelection={clearSelection}
           selectionActions={
             <button type="button" onClick={() => setExportModalOpen(true)} className="fn-control">
               <Image src="/export-icon.svg" width={15} height={15} alt="" />
@@ -428,8 +424,7 @@ export function GymsList() {
             headerChecked: allOnPage,
             headerIndeterminate: someOnPage && !allOnPage,
             onToggleAll: toggleAll,
-            isSelectingAll,
-            isRowSelected: (id) => selected.has(Number(id)),
+            isRowSelected: (id) => allMatching || selected.has(Number(id)),
             onToggleRow: (id) => {
               const gym = gyms.find((g) => g.id === Number(id))
               if (gym) toggleOne(gym)
@@ -443,7 +438,7 @@ export function GymsList() {
       <ExportGymsModal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
-        selectedGyms={selectedList}
+        selectedGyms={allMatching ? [] : selectedList}
         totalGymsCount={total}
         onExecuteExport={handleExecuteExport}
       />

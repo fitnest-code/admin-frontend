@@ -27,10 +27,22 @@ export async function getAllCustomers(params: Omit<GetCustomersParams, 'roles' |
   const size = 100
   const first = await getCustomerList({ ...params, page: 0, size })
   const pages = Math.ceil(first.total / size)
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => getCustomerList({ ...params, page: i + 1, size })),
-  )
+  const rest = await mapLimit(Math.max(0, pages - 1), 4, (i) => getCustomerList({ ...params, page: i + 1, size }))
   return [first, ...rest].flatMap((res) => res.items)
+}
+
+/** Runs fn(0..count-1) with at most `limit` in flight; results keep index order. */
+async function mapLimit<T>(count: number, limit: number, fn: (i: number) => Promise<T>): Promise<T[]> {
+  const out: T[] = new Array(count)
+  let next = 0
+  const worker = async () => {
+    while (next < count) {
+      const i = next++
+      out[i] = await fn(i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, count) }, worker))
+  return out
 }
 
 export function getCustomersSummary() {

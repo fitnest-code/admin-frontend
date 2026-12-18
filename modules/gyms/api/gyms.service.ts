@@ -24,17 +24,6 @@ export async function getAdminGyms({ query, status, sort, page = 1, pageSize = 2
   return { ...res, page }
 }
 
-/** Every gym matching the filters (for "select all" and export); the server caps a page at 100. */
-export async function getAllAdminGyms(params: Omit<GetAdminGymsParams, 'page' | 'pageSize'>) {
-  const pageSize = 100
-  const first = await getAdminGyms({ ...params, page: 1, pageSize })
-  const pages = Math.ceil(first.total / pageSize)
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => getAdminGyms({ ...params, page: i + 2, pageSize })),
-  )
-  return [first, ...rest].flatMap((res) => res.items)
-}
-
 /** Every gym matching the filters with contact and category data, in one request (for export). */
 export function getAdminGymsExport({ query, status, sort }: Omit<GetAdminGymsParams, 'page' | 'pageSize'> = {}) {
   return apiGet<AdminGymExportItem[]>('/api/admin/v1/gyms/export', {
