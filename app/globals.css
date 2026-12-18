@@ -294,6 +294,8 @@
 .fn-control.is-ghost:hover:not(:disabled) { background: #f4f8fa; color: #14234b; }
 .fn-control.is-danger { border-color: rgb(229 72 77 / 0.25); color: #c62a2f; }
 .fn-control.is-danger:hover:not(:disabled) { background: rgb(229 72 77 / 0.07); border-color: rgb(229 72 77 / 0.4); }
+/* Toolbar size: same height as .fn-select and the list search. */
+.fn-control.is-lg { min-height: 40px; padding: 0 14px; font-size: 13px; }
 .fn-control > svg, .fn-control > img { width: 15px; height: 15px; flex-shrink: 0; }
 
 /* The view bar above the table. */

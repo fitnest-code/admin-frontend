@@ -207,3 +207,52 @@ export interface GymSubscriptionsAdminResponse {
     benefits?: { description: string }[]
   }[]
 }
+
+export type GymEntryStatus = 'SUCCESSFUL' | 'UNSUCCESSFUL'
+export type GymEntrySort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'
+
+export interface GymEntryRow {
+  id: number
+  userId: number
+  fullName: string
+  phone: string | null
+  photoUrl: string | null
+  /** ISO local date-time (Asia/Baku). */
+  scannedAt: string
+  status: GymEntryStatus
+  reason: string | null
+  amount: number
+  categoryName: string | null
+}
+
+export interface GymEntriesResponse {
+  items: GymEntryRow[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface GymEntriesFilters {
+  search?: string
+  status?: GymEntryStatus
+  sort?: GymEntrySort
+  /** yyyy-MM-dd */
+  from?: string
+  to?: string
+}
+
+export interface GetGymEntriesParams extends GymEntriesFilters {
+  /** 1-based, like the other gym list params. */
+  page?: number
+  pageSize?: number
+}
+
+export interface GymEntriesSummary {
+  totalProfit: number
+  successful: number
+  failed: number
+  overridden: boolean
+  trends: { profit: number[]; successful: number[]; failed: number[] }
+  dateFrom: string
+  dateTo: string
+}

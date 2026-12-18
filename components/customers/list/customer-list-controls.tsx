@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { HourglassIcon, SnowIcon, UserCheck01Icon, UserGroupIcon, UserRemove01Icon } from '@hugeicons/core-free-icons'
-import { useCountUp } from '@/lib/use-count-up'
-import { TrendLine } from '@/components/ui/trend-line'
+import { StatCard } from '@/components/ui/stat-card'
 import { cn } from '@/lib/utils'
 import { FilterMenu } from '@/components/ui/list-toolbar'
 import { useT } from '@/lib/i18n'
@@ -13,47 +11,6 @@ import type { CustomerSubscriptionType, SubscriptionPackageName } from '@/module
 import { useI18nStore } from '@/lib/i18n'
 import { getDurationOptions, getSortOptions, getSubscriptionStatusOptions } from './customer-list-constants'
 import type { CustomerSortValue } from './customer-list-utils'
-
-/** KPI card, after crnet-aspm's inventory summary: tinted icon, label, counting number. */
-function StatCard({
-  icon,
-  color,
-  label,
-  value,
-  trend,
-  trendStart,
-  active,
-  onClick,
-}: {
-  icon: IconSvgElement
-  color: string
-  label: string
-  value: number
-  trend?: number[]
-  trendStart?: string
-  active?: boolean
-  onClick?: () => void
-}) {
-  const shown = useCountUp(Number(value) || 0)
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn('fn-stat', active && 'is-active')}
-      style={{ '--stat': color } as React.CSSProperties}
-    >
-      <span className="fn-stat-label">
-        <span aria-hidden="true" className="fn-stat-icon">
-          <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
-        </span>
-        {label}
-      </span>
-      <strong className="fn-stat-value">{shown.toLocaleString('az')}</strong>
-      <TrendLine values={trend} start={trendStart} />
-    </button>
-  )
-}
 
 function SortDropdown({
   value,

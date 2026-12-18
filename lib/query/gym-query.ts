@@ -332,30 +332,6 @@ export function useCreateGymCompleteV3() {
   return useCreateGymCompleteVersion('v3', true);
 }
 
-// 8. Analitik məlumatları çəkmək üçün
-export function useGymAnalytics(
-  gymId: number | string | null | undefined, 
-  params?: {
-    startDate?: string,
-    endDate?: string,
-    status?: string,
-    sort?: string,
-    page?: number,
-    pageSize?: number
-  }
-) {
-  const locale = useI18nStore((s) => s.locale)
-  return useQuery({
-    queryKey: ['gym-analytics', gymId ? Number(gymId) : null, params, locale],
-    queryFn: () => {
-      if (!gymId) return Promise.resolve(null)
-      return apiGet<GymAnalyticsResponse>(`/admin/gyms/${gymId}/analytics`, { params })
-    },
-    enabled: !!gymId,
-    staleTime: 60 * 1000,
-  })
-}
-
 // 8.1 Analitika xülasə göstəricilərini əl ilə yeniləmək üçün (Admin)
 export interface UpdateGymAnalyticsRequest {
   totalProfit?: number
@@ -370,6 +346,8 @@ export function useUpdateGymAnalytics(gymId: number | string | null | undefined)
       apiPatch<GymAnalyticsResponse>(`/admin/gyms/${gymId}/analytics`, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gym-analytics', gymId ? Number(gymId) : null] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries'] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries-summary'] })
     },
   })
 }
@@ -381,6 +359,8 @@ export function useDeleteGymEntranceHistory(gymId: number | string | null | unde
       apiDelete<void>(`/admin/gyms/${gymId}/history`, { body: { ids } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gym-analytics', gymId ? Number(gymId) : null] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries'] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries-summary'] })
     },
   })
 }

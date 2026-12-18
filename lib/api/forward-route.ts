@@ -88,6 +88,9 @@ async function forward(prefix: string, request: NextRequest, context: RouteConte
 
     const responseHeaders = new Headers()
     const responseType = backendResponse.headers.get('content-type')
+    // Lets the backend decide caching (e.g. the gym QR image); absent for JSON, which then stays uncached.
+    const cacheControl = backendResponse.headers.get('cache-control')
+    if (cacheControl) responseHeaders.set('cache-control', cacheControl)
     if (responseType) {
       responseHeaders.set('content-type', responseType)
       return new NextResponse(backendResponse.body, {

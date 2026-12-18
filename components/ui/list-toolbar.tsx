@@ -16,7 +16,7 @@ export function ListSearch({ value, onChange, placeholder }: { value: string; on
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-[40px] w-full rounded-lg border border-border bg-card pr-4 pl-11 text-sm font-medium shadow-sm outline-none transition-all duration-200 focus:border-[#00B4CC]"
+        className="h-[40px] w-full rounded-[8px] border border-[rgb(1_23_41/0.1)] bg-card pr-4 pl-11 text-[13px] font-medium outline-none transition-[border-color,box-shadow] duration-150 hover:border-[rgb(1_23_41/0.22)] focus:border-[#00B4CC] focus:shadow-[0_0_0_3px_rgb(0_180_204/0.12)]"
       />
     </div>
   )

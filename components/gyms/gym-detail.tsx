@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
-import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight, QrCode, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
 import { StatusSwitch } from '@/components/ui/status-switch'
@@ -39,14 +39,11 @@ import { useGymStore } from '@/lib/store/gym-store'
 import { useT } from '@/lib/i18n'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { apiGet } from '@/lib/api/client'
-import styles from './gym-detail.module.css'
+import { GymQrModal } from './modals/gym-qr-modal'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { useMembershipEditorState } from '@/lib/membership/editor-state'
 
-const getImageUrl = (urlOrFsId: string | undefined | null) => {
-  if (!urlOrFsId) return "";
-  if (urlOrFsId.startsWith("http") || urlOrFsId.startsWith("/")) return urlOrFsId;
-  return `/api/v1/media/stream/${urlOrFsId}`;
-};
+const GYM_STATUS_TONE: Record<string, StatusTone> = { ACTIVE: 'success', INACTIVE: 'danger', DRAFT: 'neutral' }
 
 const WIZARD_TABS = [
   { key: 'info', label: 'Zal məlumatları' },
@@ -120,39 +117,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const [adminGyms, setAdminGyms] = useState<any[]>([])
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false)
   const [isQrModalOpen, setIsQrModalOpen] = useState(false)
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (isQrModalOpen && gym?.id) {
-      apiGet<{ qrCodeUrl: string }>(`/admin/gyms/${gym.id}/qr`)
-        .then((res) => {
-          setQrCodeUrl(res.qrCodeUrl)
-        })
-        .catch((err) => {
-          console.error("Failed to load QR code", err)
-        })
-    }
-  }, [isQrModalOpen, gym?.id])
-
-  const handleExportQr = async () => {
-    if (!qrCodeUrl) return;
-    try {
-      const fullUrl = getImageUrl(qrCodeUrl);
-      const response = await fetch(fullUrl);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = `${gym.name.replace(/\s+/g, '_')}_qr.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error("Failed to export QR code:", error);
-    }
-  }
+  const closeQr = useCallback(() => setIsQrModalOpen(false), [])
 
   useEffect(() => {
     if (isGymAdmin) {
@@ -193,6 +158,11 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const tabParam = searchParams.get('tab')
 
   const [activeTab, setActiveTabState] = useState(tabParam || currentTab || (isNew ? 'info' : 'analitika'))
+  // A section opened from a link (e.g. ?tab=reviews) can sit past the right edge; bring it into view.
+  const activeTabRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeTab])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [showWarning, setShowWarning] = useState(false)
 
@@ -425,36 +395,31 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   }
 
   return (
-    <div className="flex flex-col gap-8 w-full font-sans">
-      {/* Breadcrumbs */}
-      {!isGymAdmin && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
+    <div className="flex w-full flex-col gap-5 font-sans">
+      {/* Header: back, name and QR on the left; gym switcher, delete and status on the right */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {!isGymAdmin && (
             <button
+              type="button"
               onClick={() => router.push('/gyms')}
-              className="text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-[#00B4CC] transition-colors flex items-center gap-2"
+              aria-label={t.gyms.goBack}
+              title={t.gyms.goBack}
+              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
             >
-              <ArrowLeft size={14} strokeWidth={3} />
-              {t.gyms.goBack}
+              <ArrowLeft size={18} />
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Header with Status */}
-      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ececed] pb-3 relative">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-[20px] font-bold text-[#101828] tracking-tight">{gym.name}</h1>
-            {!isGymAdmin && (
-              <button onClick={() => setIsQrModalOpen(true)} className={styles.qrcodeParent} title="QR Kod">
-                <Image src="/QrCode.svg" className={styles.qrcodeIcon} width={32} height={32} alt="QR" />
-              </button>
-            )}
-          </div>
+          )}
+          <h1 className="truncate text-lg font-semibold text-[#14234b]" title={gym.name}>{gym.name}</h1>
+          {!isGymAdmin && (
+            <button type="button" onClick={() => setIsQrModalOpen(true)} className="fn-control ml-1 shrink-0">
+              <QrCode />
+              <span>QR kod</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end sm:justify-start">
+        <div className="flex items-center gap-2">
           {isGymAdmin && adminGyms.length > 1 && (
             <div className="flex items-center gap-2">
               <div className="relative">
@@ -508,100 +473,46 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
               showLabel
             />
           ) : (
-            <>
-          {(gym.status?.toUpperCase() === 'ACTIVE' || !gym.status) && (
-            <div className="h-[28px] rounded-full bg-[#166728] flex items-center px-4 gap-2 shadow-sm border border-green-600/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.active}</span>
-            </div>
-          )}
-          {gym.status?.toUpperCase() === 'INACTIVE' && (
-            <div className="h-[28px] rounded-full bg-[#c9373a] flex items-center px-4 gap-2 shadow-sm border border-red-600/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.inactive}</span>
-            </div>
-          )}
-          {gym.status?.toUpperCase() === 'DRAFT' && (
-            <div className="h-[28px] rounded-full bg-slate-400 flex items-center px-4 gap-2 shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.draft}</span>
-            </div>
-          )}
-            </>
+            <StatusBadge tone={GYM_STATUS_TONE[gymStatus ?? 'ACTIVE'] ?? 'success'}>
+              {gymStatus === 'INACTIVE' ? t.gyms.inactive : gymStatus === 'DRAFT' ? t.gyms.draft : t.gyms.active}
+            </StatusBadge>
           )}
         </div>
-      </div>
+      </header>
 
       {deleteOpen && (
         <ConfirmDeleteModal name={gym.name} onConfirm={handleDelete} onCancel={() => setDeleteOpen(false)} isLoading={isDeleting} />
       )}
 
-      {/* STRETCHED TABS */}
-      {(!isGymAdmin || (isGymAdmin && isYogaOrPilates)) && (
-        <div className="w-full border-b border-[#ececed]">
-          <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={cn(
-                  'flex-1 min-w-[130px] border-b-[3px] pb-3 text-[13px] font-bold transition-all duration-200 whitespace-nowrap tracking-wide text-center',
-                  activeTab === tab.key
-                    ? 'border-[#00B4CC] text-[#101828]'
-                    : 'border-transparent text-slate-400 hover:text-slate-600 hover:border-slate-200',
-                )}
-                aria-current={activeTab === tab.key ? 'page' : undefined}
-              >
-                {getTabLabel(tab.key)}
-              </button>
-            ))}
+      {/* Sections: sized to their labels and scrollable, the open one kept in view */}
+      {(!isGymAdmin || isYogaOrPilates) && (
+        <div className="w-full border-b border-[#e6ebf0]">
+          <nav className="-mb-px flex w-full gap-1 overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
+            {visibleTabs.map((tab) => {
+              const isActive = activeTab === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  ref={isActive ? activeTabRef : undefined}
+                  onClick={() => setActiveTab(tab.key)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-[13.5px] font-medium transition-colors',
+                    isActive ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
+                  )}
+                >
+                  {getTabLabel(tab.key)}
+                </button>
+              )
+            })}
           </nav>
         </div>
       )}
 
-      {/* TAB CONTENT (BOX) */}
       <div className="w-full min-h-[500px]">{renderTab()}</div>
 
-      {/* QR Code Modal Overlay */}
-      {isQrModalOpen && (
-        <div className={styles.modalOverlay} onClick={() => setIsQrModalOpen(false)}>
-          <div className={styles.frameParent} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.frameGroup}>
-              <div className={styles.frame}>
-                <div className={styles.frame2}>
-                  <div className={styles.heading1}>
-                    <div className={styles.qrKod}>QR Kod</div>
-                  </div>
-                  <div className={styles.pencilsimple} onClick={() => setIsQrModalOpen(false)}>
-                    <div className={styles.x}>
-                      <Image src="/Sidebar/X.svg" className={styles.vectorIcon} width={15} height={15} sizes="100vw" alt="Close" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className={styles.fitclub}>{gym.name}</div>
-            </div>
-            <div className={styles.geminiGeneratedImageFsxjjjfParent}>
-              <Image 
-                src={getImageUrl(qrCodeUrl)} 
-                className={styles.geminiGeneratedImageFsxjjjfIcon} 
-                width={230} 
-                height={234} 
-                sizes="100vw" 
-                alt="QR Code" 
-              />
-              <button className={styles.button} onClick={handleExportQr}>
-                <div className={styles.exportQr}>Export QR</div>
-                <div className={styles.pencilsimple}>
-                  <div className={styles.x}>
-                    <Image src="/DownloadSimple.svg" className={styles.vectorIcon2} width={17.6} height={17.6} sizes="100vw" alt="Download" />
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {isQrModalOpen && <GymQrModal gymId={gym.id} gymName={gym.name} onClose={closeQr} />}
     </div>
   )
 }
