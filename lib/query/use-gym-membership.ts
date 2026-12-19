@@ -144,6 +144,26 @@ export function usePrimaryGym(userId: string, subscriptionId: number | undefined
     queryFn: () => loadPrimaryGym(subscriptionId!, packageId),
   });
 }
+export interface PrimaryGymOption {
+  gymId: string;
+  name: string;
+  coverImageUrl: string | null;
+  city: string | null;
+  location: string | null;
+}
+
+/** Gyms this subscription may use as primary (package + primary enabled), paged on the server. */
+export function usePrimaryGymOptions(subscriptionId: number, q: string, page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ["primary-gym-options", subscriptionId, q, page, pageSize],
+    queryFn: () =>
+      apiGet<{ items: PrimaryGymOption[]; total: number }>(`/api/v1/admin/subscriptions/${subscriptionId}/home-gym/gyms`, {
+        params: { q: q || undefined, page, pageSize },
+      }),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useChangePrimaryGym(userId: string, subscriptionId: number) {
   const client = useQueryClient();
   return useMutation({
