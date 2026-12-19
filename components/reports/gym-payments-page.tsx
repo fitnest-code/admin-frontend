@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import { QrCode, RotateCcw } from 'lucide-react'
 import { planTier } from '@/modules/subscriptions/plan-tier'
 import { presetRange, type LocalDateRangeParams } from '@/modules/dashboard/period'
@@ -21,6 +22,7 @@ const tier = (pkgName: string) => {
 
 export function GymPaymentsPage() {
   const t = useT()
+  const router = useRouter()
   const [range, setRange] = useState<LocalDateRangeParams>(() => presetRange('THIS_MONTH'))
   const [tableData, setTableData] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -142,6 +144,7 @@ export function GymPaymentsPage() {
         columns={columns}
         rows={tableData}
         getRowId={rowId}
+        onRowClick={(row) => row.gymId && router.push(`/gyms/${row.gymId}?tab=analitika`)}
         isLoading={loading}
         emptyTitle={t.common.noData}
         selection={{
