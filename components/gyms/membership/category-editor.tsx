@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Check, PencilLine, Plus, Trash2, X } from "lucide-react";
+import { Check, PencilLine, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
 import { SubscriptionBadge } from "@/components/ui/subscription-badge";
@@ -90,11 +90,6 @@ export function CategoryEditor({
     });
   const toggle = (n: string) =>
     update(categories.some((v) => sameName(v, n)) ? categories.filter((v) => !sameName(v, n)) : [...categories, n]);
-  const removeEverywhere = (n: string) =>
-    onChange({
-      ...draft,
-      packages: draft.packages.map((p) => ({ ...p, categories: p.categories.filter((v) => !sameName(v, n)) })),
-    });
 
   const renameEverywhere = (from: string, to: string) =>
     onChange({
@@ -192,21 +187,6 @@ export function CategoryEditor({
             <PencilLine size={14} />
           </button>
         )}
-        {svc.own ? (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={(e) => {
-              e.stopPropagation();
-              removeEverywhere(svc.name);
-            }}
-            title="Xidməti sil"
-            aria-label={`${c.remove}: ${svc.name}`}
-            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] transition-colors hover:bg-[#e5484d]/10 hover:text-[#c62a2f]"
-          >
-            <Trash2 size={14} />
-          </button>
-        ) : null}
       </div>
     );
   };
