@@ -177,6 +177,14 @@ export function AdminsTab() {
   const columns: AdminDataTableColumn<any>[] = useMemo(
     () => [
       {
+        id: "id",
+        label: t.common.id,
+        defaultWidth: 90,
+        minWidth: 70,
+        maxWidth: 120,
+        render: (admin) => <span className="block truncate tabular-nums text-muted-foreground">{admin.id}</span>,
+      },
+      {
         id: "name",
         label: `${t.common.name} / ${t.common.surname}`,
         defaultWidth: 240,
@@ -190,10 +198,7 @@ export function AdminsTab() {
               <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/[0.13] text-[11px] font-semibold text-[#007a85]">
                 {initials(full)}
               </span>
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate" title={full}>{full || "—"}</span>
-                <span className="text-[11px] text-muted-foreground">ID: {admin.id}</span>
-              </span>
+              <span className="truncate" title={full}>{full || "—"}</span>
             </span>
           );
         },
@@ -261,7 +266,7 @@ export function AdminsTab() {
         </div>
 
         <AdminDataTable
-          storageKey="gym-admins-v2"
+          storageKey="gym-admins-v3"
           columns={columns}
           rows={adminRows}
           getRowId={(admin) => admin.id}
