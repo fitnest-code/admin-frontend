@@ -1,8 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, Check, ChevronDown } from 'lucide-react'
+import { format } from 'date-fns'
+import { az } from 'date-fns/locale'
+import type { DateRange } from 'react-day-picker'
+import { CalendarDays, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { lastDays, presetRange, type DatePreset, type LocalDateRangeParams } from '@/modules/dashboard/period'
 import { formatDay } from './format'
@@ -31,7 +35,13 @@ function dayCount({ dateFrom, dateTo }: LocalDateRangeParams) {
   return (Date.parse(dateTo) - Date.parse(dateFrom)) / 86_400_000 + 1
 }
 
-/** The one date filter of the dashboard: named periods, and a range of one's own behind the last entry. */
+/** "2026-12-19" as a local Date, so the calendar shows that very day. */
+const toDate = (day: string) => new Date(`${day}T00:00:00`)
+const toDay = (date: Date) => format(date, 'yyyy-MM-dd')
+
+const toPicker = ({ dateFrom, dateTo }: LocalDateRangeParams): DateRange => ({ from: toDate(dateFrom), to: toDate(dateTo) })
+
+/** The one date filter of the dashboard: named periods on the left, a two-month range calendar on the right. */
 export function DateFilter({
   range,
   onChange,
@@ -47,30 +57,34 @@ export function DateFilter({
   compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<LocalDateRangeParams | null>(null)
-  const selected = presets.find((preset) => isSame(presetRange(preset), range))
+  const [draft, setDraft] = useState<DateRange | undefined>(() => toPicker(range))
   const today = lastDays(1).dateTo
-  const tooLong = draft !== null && dayCount(draft) > MAX_DAYS
-  const valid = draft !== null && dayCount(draft) >= 1 && !tooLong && draft.dateTo <= today
+  const selected = presets.find((preset) => isSame(presetRange(preset), range))
   const rangeText = `${formatDay(range.dateFrom)} – ${formatDay(range.dateTo)}`
 
-  function apply(next: LocalDateRangeParams) {
-    onChange(next)
-    setOpen(false)
-  }
+  // One click picks a single day; the second click closes the range.
+  const next: LocalDateRangeParams | null = draft?.from
+    ? { dateFrom: toDay(draft.from), dateTo: toDay(draft.to ?? draft.from) }
+    : null
+  const draftPreset = next ? presets.find((preset) => isSame(presetRange(preset), next)) : undefined
+  const tooLong = next !== null && dayCount(next) > MAX_DAYS
+  const valid = next !== null && !tooLong && next.dateTo <= today
 
-  const option = (active: boolean) =>
-    cn(
-      'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors',
-      active ? 'bg-[#00B4CC]/10 font-medium text-[#007f91]' : 'text-foreground hover:bg-secondary',
-    )
+  function setField(key: keyof LocalDateRangeParams, value: string) {
+    if (!value) return
+    const current = next ?? range
+    const updated = { ...current, [key]: value }
+    // Keep from ≤ to while typing either end.
+    if (updated.dateFrom > updated.dateTo) updated[key === 'dateFrom' ? 'dateTo' : 'dateFrom'] = value
+    setDraft(toPicker(updated))
+  }
 
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        setDraft(next && !selected ? range : null)
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen)
+        if (isOpen) setDraft(toPicker(range))
       }}
     >
       <PopoverTrigger
@@ -89,51 +103,86 @@ export function DateFilter({
           className={cn('text-muted-foreground transition-transform', open && 'rotate-180')}
         />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 rounded-xl p-1.5">
-        {presets.map((preset) => {
-          const active = draft === null && preset === selected
-          return (
-            <button key={preset} type="button" aria-pressed={active} onClick={() => apply(presetRange(preset))} className={option(active)}>
-              {PRESET_LABEL[preset]}
-              {active ? <Check size={14} aria-hidden="true" /> : null}
-            </button>
-          )
-        })}
-        <button type="button" aria-expanded={draft !== null} onClick={() => setDraft(range)} className={option(draft !== null)}>
-          Xüsusi aralıq
-        </button>
-        {draft ? (
-          <form
-            className="flex flex-col gap-2 px-3 pt-1 pb-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (valid) apply(draft)
-            }}
-          >
-            {(['dateFrom', 'dateTo'] as const).map((key) => (
-              <label key={key} className="flex flex-col gap-1 text-xs text-muted-foreground">
-                {key === 'dateFrom' ? 'Başlanğıc' : 'Son'}
-                <input
-                  type="date"
-                  required
-                  value={draft[key]}
-                  min={key === 'dateTo' ? draft.dateFrom : undefined}
-                  max={key === 'dateFrom' && draft.dateTo ? draft.dateTo : today}
-                  onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
-                  className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-[#00B4CC]"
-                />
-              </label>
+      <PopoverContent align="end" className="w-auto max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl p-0">
+        <div className="flex flex-col sm:flex-row">
+          <ul className="flex gap-1 overflow-x-auto border-b border-border p-2 sm:w-40 sm:flex-col sm:border-r sm:border-b-0">
+            {presets.map((preset) => (
+              <li key={preset}>
+                <button
+                  type="button"
+                  aria-pressed={preset === draftPreset}
+                  onClick={() => setDraft(toPicker(presetRange(preset)))}
+                  className={cn(
+                    'w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                    preset === draftPreset
+                      ? 'bg-secondary font-medium text-foreground'
+                      : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+                  )}
+                >
+                  {PRESET_LABEL[preset]}
+                </button>
+              </li>
             ))}
-            {tooLong ? <p className="text-xs text-destructive">Ən çoxu {MAX_DAYS} gün</p> : null}
-            <button
-              type="submit"
-              disabled={!valid}
-              className="mt-1 rounded-lg bg-[#007f91] py-2 text-sm font-medium text-white transition-colors hover:bg-[#006877] disabled:opacity-50"
+          </ul>
+          <div className="flex flex-col">
+            <Calendar
+              mode="range"
+              numberOfMonths={2}
+              locale={az}
+              selected={draft}
+              onSelect={setDraft}
+              defaultMonth={draft?.to ? new Date(draft.to.getFullYear(), draft.to.getMonth() - 1) : undefined}
+              disabled={{ after: toDate(today) }}
+              className={cn(
+                'p-4 [--cell-size:--spacing(9)]',
+                // House teal instead of the near-black primary.
+                '**:data-[range-start=true]:bg-[#007f91] **:data-[range-end=true]:bg-[#007f91] **:data-[selected-single=true]:bg-[#007f91]',
+                '**:data-[range-middle=true]:bg-[#00B4CC]/10 **:data-[range-middle=true]:text-foreground',
+              )}
+            />
+            <form
+              className="flex flex-wrap items-center gap-2 border-t border-border p-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (valid && next) {
+                  onChange(next)
+                  setOpen(false)
+                }
+              }}
             >
-              Tətbiq et
-            </button>
-          </form>
-        ) : null}
+              {(['dateFrom', 'dateTo'] as const).map((key, i) => (
+                <div key={key} className="contents">
+                  {i === 1 ? <span className="text-muted-foreground">–</span> : null}
+                  <input
+                    type="date"
+                    aria-label={key === 'dateFrom' ? 'Başlanğıc' : 'Son'}
+                    value={next?.[key] ?? ''}
+                    max={today}
+                    onChange={(event) => setField(key, event.target.value)}
+                    className="h-9 rounded-lg border border-border bg-card px-2.5 text-sm text-foreground tabular-nums outline-none focus:border-[#00B4CC]"
+                  />
+                </div>
+              ))}
+              {tooLong ? <span className="text-xs text-destructive">Ən çoxu {MAX_DAYS} gün</span> : null}
+              <div className="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="h-9 rounded-lg border border-border px-3.5 text-sm font-medium text-foreground hover:bg-secondary"
+                >
+                  Ləğv et
+                </button>
+                <button
+                  type="submit"
+                  disabled={!valid}
+                  className="h-9 rounded-lg bg-[#007f91] px-4 text-sm font-medium text-white transition-colors hover:bg-[#006877] disabled:opacity-50"
+                >
+                  Tətbiq et
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       </PopoverContent>
     </Popover>
   )

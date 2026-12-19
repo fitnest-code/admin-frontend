@@ -704,10 +704,12 @@ export function DashboardPage() {
           <Section title="Abunəliklər">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
-                title="Son 7 gündə abunə"
+                title="Yeni abunəliklər"
                 icon={Ticket}
                 color={COLOR.violet}
-                value={subscriptions ? formatCount(subscriptions.last7DaysCount) : null}
+                info="Seçilmiş dövrdə başlayan abunəliklər."
+                value={subscriptions ? formatCount(subscriptions.startedInPeriod) : null}
+                change={<Change value={subscriptions?.startedDeltaPct} suffix="%" />}
                 values={subscriptions?.startedSparkline}
                 dateTo={dateTo}
               />
