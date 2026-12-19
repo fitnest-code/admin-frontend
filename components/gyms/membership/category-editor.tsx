@@ -74,8 +74,18 @@ export function CategoryEditor({
       .filter((n, i, all) => all.findIndex((m) => sameName(m, n)) === i && !services.some((s) => sameName(s.name, n)))
       .map((n) => ({ name: n, icon: undefined as string | undefined, own: true, id: undefined as number | undefined })),
   ];
-  // ~200 services at most, all loaded: search and page in the browser.
-  const found = cards.filter((s) => matchesSearch(query, s.name));
+  // Selected services go first, but only when the search or package changes (not on each tick,
+  // so cards do not jump under the cursor).
+  const [pinned, setPinned] = useState<string[]>(categories);
+  useEffect(() => {
+    setPinned(categories);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-pin on search/package change only
+  }, [query, tier, services.length]);
+  const isPinned = (n: string) => pinned.some((v) => sameName(v, n));
+  // shortcut: GET /admin/gyms/services has no paging or search; ~200 shared rows are filtered and paged here. Add server params if it grows past a few thousand.
+  const found = cards
+    .filter((s) => matchesSearch(query, s.name))
+    .sort((a, b) => Number(isPinned(b.name)) - Number(isPinned(a.name)));
   const pageCards = found.slice((page - 1) * perPage, page * perPage);
   const update = (next: string[]) =>
     onChange({
@@ -151,6 +161,10 @@ export function CategoryEditor({
           <h2 id="category-heading" className={styles.title}>{c.servicesTitle}</h2>
           <p className={styles.subtitle}>{tierName(tier)}. {c.servicesSubtitle}</p>
         </div>
+        <span className={styles.pill} aria-live="polite">
+          <Check size={13} />
+          {categories.length} / {cards.length} seçilib
+        </span>
       </div>
       <div className={styles.tabs} role="tablist" aria-label={c.package}>
         {includedTiers.map((t) => (
@@ -172,7 +186,6 @@ export function CategoryEditor({
       <div className="mt-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
-        <span className="text-[12px] text-[#64748b]">{categories.length} seçilib</span>
       </div>
       {query.trim() && !found.length ? (
         <p className="rounded-[6px] border border-dashed border-[#dfe5eb] bg-[#fafbfc] px-4 py-4 text-[13px] text-[#64748b]">
