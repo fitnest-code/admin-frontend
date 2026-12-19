@@ -1,209 +1,116 @@
 "use client";
 
-import React from "react";
-import Image from "next/image";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  ArrowLeft, 
-  Search, 
-  User, 
-  LogOut, 
-  Edit3, 
-  LayoutDashboard, 
-  Users, 
-  Tags, 
-  Building2, 
-  CreditCard, 
-  Zap, 
-  FileText, 
-  Utensils, 
-  Dumbbell, 
-  Globe, 
-  Settings,
-  ChevronLeft,
-  Clock,
-  Upload,
-  RefreshCw,
-  Trash2,
-  ChevronDown
-} from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
 import { useAdminStoreDetailQuery } from "@/modules/stores";
 import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
-import styles from "./index.module.css";
-import { cn } from "@/lib/utils";
+import { PlanBadge } from "@/components/subscriptions/plan-face";
 import LocationPickerMap from "@/components/ui/location-picker-map";
 
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[140px_1fr] gap-4 py-2.5 text-sm">
+      <dt className="text-[#476c8c]">{label}</dt>
+      <dd className="min-w-0 break-words text-[#14234b]">{children || "—"}</dd>
+    </div>
+  );
+}
+
+const link = "text-[#007a85] hover:underline";
 
 export function AdminStoreDetailView({ storeId }: { storeId: number }) {
   const router = useRouter();
   const { data, isLoading, isError, error } = useAdminStoreDetailQuery(storeId);
   const { data: packages } = useSubscriptionPackages();
 
-  function packageLabel(packageId: number): string {
-    const pkg = packages?.find(p => p.id === packageId);
-    return pkg?.name ?? `Paket #${packageId}`;
-  }
-
-
-
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <RefreshCw className="animate-spin text-[#00B4CC]" size={32} />
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <RefreshCw className="animate-spin text-[#00B4CC]" size={28} />
       </div>
     );
   }
 
   if (isError || !data) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-        <p className="text-red-500 font-medium">{error instanceof Error ? error.message : "Məlumat tapılmadı"}</p>
-        <button onClick={() => router.push("/stores")} className="text-[#00B4CC] hover:underline">Geri qayıt</button>
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
+        <p className="font-medium text-red-500">{error instanceof Error ? error.message : "Mağaza tapılmadı"}</p>
+        <button type="button" onClick={() => router.push("/stores")} className="fn-control">Mağazalara qayıt</button>
       </div>
     );
   }
 
+  const active = data.status === "ACTIVE";
+  const hours = data.workHours.from && data.workHours.to ? `${data.workHours.from} – ${data.workHours.to}` : "";
+  const hasLocation = Number.isFinite(data.latitude) && Number.isFinite(data.longitude) && (data.latitude !== 0 || data.longitude !== 0);
+
   return (
-    <div className={styles.superAdminYeniMaaza}>
-      <main className={styles.mainContent}>
-        {/* Back Button */}
-        <div className={styles.backButton} onClick={() => router.push("/stores")}>
-          <ChevronLeft size={18} />
-          <span>Geri qayıt</span>
-        </div>
-
-        {/* Page Title & Edit */}
-        <div className={styles.pageHeader}>
-          <h1 className={styles.storeTitle}>{data.name}</h1>
-          <button className={styles.editButton} onClick={() => router.push(`/stores/${storeId}/edit`)}>
-            <Edit3 size={20} />
+    <div className="flex w-full flex-col gap-5 font-sans">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => router.push("/stores")}
+            aria-label="Mağazalara qayıt"
+            title="Mağazalara qayıt"
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+          >
+            <ArrowLeft size={18} />
           </button>
+          <h1 className="truncate text-lg font-semibold text-[#14234b]" title={data.name}>{data.name}</h1>
+          <span className={`ml-1 shrink-0 rounded-[4px] px-2 py-0.5 text-xs font-medium ${active ? "bg-[#00b4cc]/[0.13] text-[#007a85]" : "bg-[#011729]/[0.06] text-[#476c8c]"}`}>
+            {active ? "Aktiv" : "Deaktiv"}
+          </span>
         </div>
+        <button type="button" onClick={() => router.push(`/stores/${storeId}/edit`)} className="fn-control">
+          <Pencil />
+          <span>Redaktə et</span>
+        </button>
+      </header>
 
-        {/* Main Card */}
-        <div className={styles.detailCard}>
-          {/* Mağaza Məlumatları */}
-          <section className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>Mağaza məlumatları</h2>
-            </div>
-            <div className={styles.infoGroup}>
-              <span className={styles.label}>Mağaza adı</span>
-              <div className={styles.valueBox}>{data.name}</div>
-            </div>
-            <div className={styles.infoGroup}>
-              <span className={styles.label}>Mağaza şəkilləri</span>
-              <div className={styles.imageSection}>
-                <img 
-                  src={data.coverImageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2670&auto=format&fit=crop"} 
-                  className={styles.storeImage} 
-                  alt={data.name} 
-                />
-                <div className={styles.imageActions}>
-                  <div className={styles.imageAction}>
-                    <Upload size={20} />
-                    <span>Şəkil yüklə</span>
-                  </div>
-                  <div className={styles.imageAction}>
-                    <RefreshCw size={20} />
-                    <span>Şəkli dəyiş</span>
-                  </div>
-                  <div className={`${styles.imageAction} ${styles.imageActionDelete}`}>
-                    <Trash2 size={20} />
-                    <span>Şəkli sil</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+      <div className="grid gap-8 rounded-xl border border-[#ececed] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="flex flex-col gap-6">
+          {data.coverImageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- backend media stream URL
+            <img src={data.coverImageUrl} alt={data.name} className="aspect-[16/9] w-full rounded-lg object-cover" />
+          )}
+          <dl className="divide-y divide-[#eef1f4]">
+            <Row label="Ünvan">{[data.address, data.rayon, data.city].filter(Boolean).join(", ")}</Row>
+            <Row label="Telefon">{data.phone && <a href={`tel:${data.phone}`} className={link}>{data.phone}</a>}</Row>
+            <Row label="E-poçt">{data.email && <a href={`mailto:${data.email}`} className={link}>{data.email}</a>}</Row>
+            <Row label="Link">
+              {/^https?:\/\//i.test(data.socialUrl) ? (
+                <a href={data.socialUrl} target="_blank" rel="noopener noreferrer" className={link}>{data.socialUrl}</a>
+              ) : data.socialUrl}
+            </Row>
+            <Row label="İş saatları"><span className="tabular-nums">{hours}</span></Row>
+          </dl>
+        </section>
 
-          {/* Əlaqə */}
-          <section className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>Əlaqə</h2>
+        <section className="flex flex-col gap-6">
+          {hasLocation && (
+            <div className="overflow-hidden rounded-lg border border-[#ececed]">
+              <LocationPickerMap lat={data.latitude} lng={data.longitude} height="260px" disabled />
             </div>
-            <div className={styles.infoGroup}>
-              <span className={styles.label}>Ünvan</span>
-              <div className={styles.valueBox}>{typeof data.address === 'object' ? JSON.stringify(data.address) : data.address}</div>
-            </div>
-
-            {/* Map moved here */}
-            <div className="w-full rounded-xl overflow-hidden border border-[#ececed] mt-4">
-              <LocationPickerMap
-                lat={data.latitude}
-                lng={data.longitude}
-                height="240px"
-                disabled={true}
-              />
-            </div>
-
-            <div className={styles.grid2}>
-              <div className={styles.infoGroup}>
-                <span className={styles.label}>Telefon nömrəsi</span>
-                <div className={styles.valueBox}>{data.phone}</div>
-              </div>
-              <div className={styles.infoGroup}>
-                <span className={styles.label}>E-Poçt</span>
-                <div className={styles.valueBox}>{data.email}</div>
-              </div>
-            </div>
-
-            <div className={styles.infoGroup}>
-              <span className={styles.label}>Keçid üçün link (URL)</span>
-              <div className={styles.valueBox}>{data.socialUrl || "—"}</div>
-            </div>
-          </section>
-
-          {/* İş saatları */}
-          <section className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>İş saatları</h2>
-            </div>
-            <div className={styles.grid2}>
-              <div className={styles.infoGroup}>
-                <span className={styles.label}>Başlama saatı</span>
-                <div className={styles.valueBox}>
-                  {data.workHours.from}
-                  <Clock size={20} className="absolute right-4 text-[#00B4CC]" />
-                </div>
-              </div>
-              <div className={styles.infoGroup}>
-                <span className={styles.label}>Bitmə saatı</span>
-                <div className={styles.valueBox}>
-                  {data.workHours.to}
-                  <Clock size={20} className="absolute right-4 text-[#00B4CC]" />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Paketlər */}
-          <section className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>Paketlər və endirimlər</h2>
-            </div>
-            <div className={styles.packagesSection}>
-              <div className={styles.tableHeader}>
-                <span>Paket adı</span>
-                <span>Endirim (%)</span>
-              </div>
-              {data.discounts.length > 0 ? data.discounts.map((discount, idx) => (
-                <div key={idx} className={styles.tableRow}>
-                  <div className={styles.packageSelect}>
-                    <span>{packageLabel(discount.packageId)}</span>
-                    <ChevronDown size={20} className="text-gray-400" />
-                  </div>
-                  <div className={styles.packageSelect}>
-                    <span>{discount.discountPercent}%</span>
-                  </div>
-                </div>
-              )) : (
-                <div className="p-8 text-center text-gray-400 italic">Endirim təyin edilməyib</div>
-              )}
-            </div>
-          </section>
-        </div>
-      </main>
+          )}
+          <div>
+            <h2 className="mb-2 text-sm font-semibold text-[#14234b]">Paket endirimləri</h2>
+            {data.discounts.length > 0 ? (
+              <ul className="divide-y divide-[#eef1f4]">
+                {data.discounts.map((d) => (
+                  <li key={d.packageId} className="flex items-center justify-between py-2.5 text-sm">
+                    <PlanBadge id={d.packageId} name={packages?.find((p) => p.id === d.packageId)?.name ?? `Paket #${d.packageId}`} />
+                    <span className="font-medium tabular-nums text-[#14234b]">{d.discountPercent}%</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-2.5 text-sm text-[#476c8c]">Endirim təyin edilməyib</p>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
