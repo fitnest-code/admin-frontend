@@ -111,9 +111,9 @@ function CardShell({ color, accent, children }: { color: string; accent?: boolea
     <article
       style={{ '--metric': color } as CSSProperties}
       className={cn(
-        'relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))]',
-        // Same look as the selected stat card on the customers page.
-        accent && 'border-[color-mix(in_srgb,var(--metric)_60%,transparent)] bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))]',
+        'group relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))]',
+        // On hover, the same look as the customers page stat card.
+        accent && 'hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))]',
       )}
     >
       {children}
@@ -140,7 +140,8 @@ function CardTitle({
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-xl',
-          accent ? 'bg-[var(--metric)] text-white' : 'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)]',
+          'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)] transition-colors duration-200',
+          accent && 'group-hover:bg-[var(--metric)] group-hover:text-white',
         )}
       >
         <Icon size={18} aria-hidden="true" />
