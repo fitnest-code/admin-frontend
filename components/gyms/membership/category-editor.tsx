@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Check, PencilLine, Plus, Trash2 } from "lucide-react";
+import { Check, PencilLine, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
 import { SubscriptionBadge } from "@/components/ui/subscription-badge";
@@ -9,6 +9,7 @@ import { SERVICE_ICONS, ServiceIcon, isCustomIcon, serviceIcon } from "@/compone
 import { iconToPngFile } from "@/lib/icon-to-file";
 import { useCreateSupportedService, useSupportedServicesByNames, useSupportedServicesPage, useUpdateSupportedService } from "@/lib/query/gym-query";
 import { cn } from "@/lib/utils";
+import { foldSearch } from "@/lib/search";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { ListSearch } from "@/components/ui/list-toolbar";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -73,10 +74,11 @@ export function CategoryEditor({
     own: false,
     id: s.id as number | undefined,
   });
-  const byName = new Map((rows.data ?? []).map((s) => [s.name.trim().toLocaleLowerCase(), toCard(s)]));
+  // Same folding as the server's names lookup (case, Azerbaijani letters, spaces).
+  const byName = new Map((rows.data ?? []).map((s) => [foldSearch(s.name), toCard(s)]));
   // Selected package picks on top; a name with no service row (older free-text one) still shows, with a remove button.
   const selectedCards = categories.map(
-    (n) => byName.get(n.trim().toLocaleLowerCase()) ?? { name: n, icon: undefined as string | undefined, own: !rows.isFetching, id: undefined as number | undefined },
+    (n) => byName.get(foldSearch(n)) ?? { name: n, icon: undefined as string | undefined, own: !rows.isFetching, id: undefined as number | undefined },
   );
   const pageCards = (pageQuery.data?.items ?? []).map(toCard);
   const found = pageCards;
@@ -238,20 +240,47 @@ export function CategoryEditor({
           </button>
         ))}
       </div>
-      <div className="mt-5 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="mt-5 flex flex-col gap-5">
+      <section aria-label="Seçilmiş xidmətlər" className="rounded-[6px] border border-[#00b4cc]/30 bg-[#00b4cc]/[0.04] p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="text-[13px] font-semibold text-[#14234b]">
+            {tierName(tier)} paketinə daxil olan xidmətlər <span className="font-normal text-[#64748b]">({categories.length})</span>
+          </h3>
+        </div>
+        {selectedCards.length ? (
+          <ul className="flex flex-wrap gap-2">
+            {selectedCards.map((svc) => (
+              <li
+                key={svc.name}
+                className="inline-flex h-9 max-w-full items-center gap-2 rounded-[4px] border border-[#00b4cc]/40 bg-white pl-2.5 pr-1 text-[13px] font-medium text-[#14234b] animate-in fade-in duration-200 motion-reduce:animate-none"
+              >
+                <ServiceIcon text={svc.name} picked={svc.icon} size={18} className="rounded-[4px]" />
+                <span className="max-w-[260px] truncate" title={svc.name}>{svc.name}</span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => toggle(svc.name)}
+                  aria-label={`${c.remove}: ${svc.name}`}
+                  title="Paketdən çıxar"
+                  className="flex size-7 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] transition-colors hover:bg-[#fef2f2] hover:text-[#c62a2f] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-[#64748b]">Hələ xidmət seçilməyib. Aşağıdakı siyahıdan seçin.</p>
+        )}
+      </section>
+      <div className="flex flex-col gap-3">
+        <h3 className="text-[13px] font-semibold text-[#14234b]">Bütün xidmətlər</h3>
         <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
       </div>
       {debounced && !pageQuery.isFetching && !found.length ? (
         <p className="rounded-[6px] border border-dashed border-[#dfe5eb] bg-[#fafbfc] px-4 py-4 text-[13px] text-[#64748b]">
           “{debounced}” adlı xidmət yoxdur. Aşağıdakı “Yeni xidmət” ilə əlavə edin.
         </p>
-      ) : null}
-      {selectedCards.length ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-[#64748b]">Seçilmiş</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{selectedCards.map(renderCard)}</div>
-        </div>
       ) : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {pageCards.map(renderCard)}
