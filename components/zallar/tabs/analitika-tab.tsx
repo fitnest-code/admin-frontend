@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Download, Loader2, Pencil, UserRound } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -101,7 +101,13 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<GymEntryStatus | null>(null)
   const [sort, setSort] = useState<GymEntrySort>('date_desc')
-  const [range, setRange] = useState<{ choice: RangeChoice; from: string; to: string } | null>(null)
+  const searchParams = useSearchParams()
+  // Opened from another report (?from=&to=, YYYY-MM-DD): start on that period.
+  const [range, setRange] = useState<{ choice: RangeChoice; from: string; to: string } | null>(() => {
+    const from = searchParams.get('from')
+    const to = searchParams.get('to')
+    return from && to && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) ? { choice: 'custom', from, to } : null
+  })
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [draftRange, setDraftRange] = useState<DateRange | undefined>()
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -122,6 +128,11 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
   const rows = entriesQuery.data?.items ?? []
   const total = entriesQuery.data?.total ?? 0
   const hasFilters = Boolean(debouncedQuery || status || range)
+
+  // #entries in the link: jump past the cards to the entries list.
+  useEffect(() => {
+    if (window.location.hash === '#entries') document.getElementById('entries')?.scrollIntoView({ block: 'start' })
+  }, [])
 
   const updateAnalytics = useUpdateGymAnalytics(gymId)
   const deleteEntries = useDeleteGymEntranceHistory(gymId)
@@ -412,7 +423,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         onToggleStatus={toggleStatus}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div id="entries" className="flex scroll-mt-24 flex-wrap items-center gap-3">
         <ListSearch value={query} onChange={(v) => patchFilter(() => setQuery(v))} placeholder="Ad, telefon və ya ID" />
         <FilterMenu label="Nəticə" options={STATUS_OPTIONS} selected={status} onChange={(v) => patchFilter(() => setStatus(v))} />
         <FilterMenu label="Bütün vaxtlar" options={rangeOptions} selected={range?.choice ?? null} onChange={onRangeChange} />

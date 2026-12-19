@@ -144,7 +144,7 @@ export function GymPaymentsPage() {
         columns={columns}
         rows={tableData}
         getRowId={rowId}
-        onRowClick={(row) => row.gymId && router.push(`/gyms/${row.gymId}?tab=analitika`)}
+        onRowClick={(row) => row.gymId && router.push(`/gyms/${row.gymId}?tab=analitika&from=${range.dateFrom}&to=${range.dateTo}#entries`)}
         isLoading={loading}
         emptyTitle={t.common.noData}
         selection={{
