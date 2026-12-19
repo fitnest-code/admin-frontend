@@ -9,8 +9,6 @@ import { SERVICE_ICONS, ServiceIcon, isCustomIcon, serviceIcon } from "@/compone
 import { iconToPngFile } from "@/lib/icon-to-file";
 import { useCreateSupportedService, useSupportedServicesByNames, useSupportedServicesPage, useUpdateSupportedService } from "@/lib/query/gym-query";
 import { cn } from "@/lib/utils";
-import { apiGet } from "@/lib/api/client";
-import type { PaginatedResponse, SupportedServiceResponse } from "@/lib/types/gym";
 import { foldSearch } from "@/lib/search";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { ListSearch } from "@/components/ui/list-toolbar";
@@ -147,45 +145,6 @@ export function CategoryEditor({
     close();
   };
 
-  // One pass over every shared service without a stored icon: draw its automatic (name-based) icon into a PNG, as new services get.
-  const [filling, setFilling] = useState(false);
-  const fillMissingIcons = async () => {
-    setFilling(true);
-    try {
-      const missing: SupportedServiceResponse[] = [];
-      for (let page = 1; ; page++) {
-        // AZ names: the update sends the name back, a translated one would rename the service.
-        const res = await apiGet<PaginatedResponse<SupportedServiceResponse>>("/admin/gyms/services", {
-          params: { page, size: 100 },
-          headers: { "Accept-Language": "AZ" },
-        });
-        missing.push(...res.items.filter((s) => !s.iconUrl && !s.iconImageUrl));
-        // pageSize: the server may cap the size asked for.
-        if (res.items.length === 0 || page * (res.pageSize || res.items.length) >= res.total) break;
-      }
-      if (missing.length === 0) {
-        toast.success("Bütün xidmətlərin ikonu var");
-        return;
-      }
-      if (!window.confirm(`${missing.length} xidmətə avtomatik ikon verilsin?`)) return;
-      let failed = 0;
-      for (const svc of missing) {
-        try {
-          const file = await iconToPngFile(serviceIcon(svc.name));
-          await edit.mutateAsync({ id: svc.id, payload: { name: svc.name }, icon: file });
-        } catch {
-          failed++;
-        }
-      }
-      if (failed) toast.error(`${missing.length - failed} ikon yazıldı, ${failed} alınmadı`);
-      else toast.success(`${missing.length} xidmətə ikon verildi`);
-    } catch {
-      toast.error("Xidmətlər yüklənmədi");
-    } finally {
-      setFilling(false);
-    }
-  };
-
   const renderCard = (svc: { name: string; icon?: string; own: boolean; id?: number }) => {
     const on = categories.some((v) => sameName(v, svc.name));
     return (
@@ -239,15 +198,10 @@ export function CategoryEditor({
           <h2 id="category-heading" className={styles.title}>{c.servicesTitle}</h2>
           <p className={styles.subtitle}>{tierName(tier)}. {c.servicesSubtitle}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="fn-control" onClick={() => void fillMissingIcons()} disabled={filling || disabled}>
-            {filling ? "İkonlar yazılır…" : "İkonsuz xidmətlərə ikon ver"}
-          </button>
-          <span className={styles.pill} aria-live="polite">
-            <Check size={13} />
-            {categories.length} / {total} seçilib
-          </span>
-        </div>
+        <span className={styles.pill} aria-live="polite">
+          <Check size={13} />
+          {categories.length} / {total} seçilib
+        </span>
       </div>
       <div className={styles.tabs} role="tablist" aria-label={c.package}>
         {includedTiers.map((t) => (
