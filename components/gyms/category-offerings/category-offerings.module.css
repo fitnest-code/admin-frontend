@@ -284,6 +284,13 @@
   font-size: 11px;
 }
 
+/* The box shows focus; the input's own ring would be clipped to a bar beside "AZN". */
+.price.price input:focus,
+.price.price input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .price:focus-within {
   border-color: #00afc6;
   box-shadow: 0 0 0 2px #00afc61a;
