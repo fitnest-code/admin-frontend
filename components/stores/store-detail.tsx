@@ -7,6 +7,7 @@ import { ArrowLeft, Pencil, Trash2, Plus, Image as ImageIcon, X } from 'lucide-r
 import { cn } from '@/lib/utils'
 import { type Store, type StorePackage } from '@/lib/stores-data'
 import { emptyLanguageRecord, useLanguages } from '@/lib/query/use-languages'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 interface Props {
   store?: Store
@@ -80,20 +81,7 @@ export function StoreDetail({ store, isNew }: Props) {
       <section className="rounded-xl border border-border bg-card p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">Mağaza məlumatları</h2>
-          <div className="flex overflow-hidden rounded-lg border border-border">
-            {languages.map((l) => (
-              <button
-                key={l}
-                onClick={() => setLang(l)}
-                className={cn(
-                  'px-3 py-1 text-xs font-medium transition-colors',
-                  lang === l ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-                )}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          <LangSwitch languages={languages} value={lang} onChange={(l) => setLang(l as typeof lang)} />
         </div>
 
         <div className="flex flex-col gap-1.5">

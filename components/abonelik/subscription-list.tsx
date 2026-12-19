@@ -15,6 +15,7 @@ import { ConfirmDeleteModal } from '../gyms/modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
 import { useLanguages } from '@/lib/query/use-languages'
 import { apiGet } from '@/lib/api/client'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 const PAGE_SIZE = 6
 
@@ -357,27 +358,7 @@ function PackageForm({
       <div className="w-full h-[1px] border-t border-[#cecfd2]" />
 
       {/* Language Tabs */}
-      <div className="flex border-b border-[#ececed] gap-2">
-        {languages.map((lang) => (
-          <button
-            key={lang}
-            type="button"
-            onClick={() => {
-              setActiveTab(lang);
-              setEditingServiceIdx(null);
-              setEditingServiceValue("");
-            }}
-            className={cn(
-              "h-[40px] px-6 text-[14px] font-semibold transition-all border-b-2 outline-none",
-              activeTab === lang
-                ? "border-[#00b4cc] text-[#00b4cc]"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            )}
-          >
-            {lang}
-          </button>
-        ))}
-      </div>
+      <LangSwitch languages={languages} value={activeTab} onChange={(lang) => { setActiveTab(lang); setEditingServiceIdx(null); setEditingServiceValue(""); }} />
 
       {/* Content Body Grid (.frameGroup) */}
       <div className="w-full flex flex-col md:flex-row items-stretch justify-between gap-6 text-[16px]">

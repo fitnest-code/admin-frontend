@@ -20,6 +20,7 @@ import { useGymStore } from "@/lib/store/gym-store";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { useLanguages } from "@/lib/query/use-languages";
 import { useI18nStore } from "@/lib/i18n";
+import { LangSwitch } from "@/components/ui/lang-switch";
 import { CHOICE, CHOICE_ON, FIELD, Section, StepFooter } from "@/components/gyms/wizard/wizard-ui";
 
 const MAX_PHOTOS = 9;
@@ -306,11 +307,7 @@ export function ImagesTab() {
         title={`${activeName} ${lt.photos}`}
         hint={editing ? `${lt.hint} (${count} / ${MAX_PHOTOS}). ${lt.formats}` : `${count} / ${MAX_PHOTOS}`}
         action={editing && languages.length > 1 ? (
-          <div className="flex gap-1.5" role="group" aria-label={lt.nameLang}>
-            {languages.map((l) => (
-              <button key={l} type="button" onClick={() => setLang(l)} className={cn(CHOICE, "h-8 px-3", lang === l && CHOICE_ON)}>{l}</button>
-            ))}
-          </div>
+          <LangSwitch languages={languages} value={lang} onChange={setLang} label={lt.nameLang} />
         ) : undefined}
       >
         <input type="file" ref={coverInput} className="hidden" accept={ACCEPT} onChange={pickCover} />

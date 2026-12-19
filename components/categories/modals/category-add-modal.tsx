@@ -11,6 +11,7 @@ import { emptyLanguageRecord, useLanguages } from "@/lib/query/use-languages";
 import { Field, FIELD, FIELD_ERROR, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
 import { cn } from "@/lib/utils";
 import { ImageField } from "../image-field";
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 /** GET /admin/v1/categories/{id}: names by language code (AZ is the base name). */
 interface CategoryDetail {
@@ -286,23 +287,7 @@ export default function CategoryModal({
             {mode === "create" ? t.categories.createHeader : t.categories.editHeader}
           </h2>
           {mode === "edit" && (
-          <div role="tablist" className="ml-auto mr-3 flex rounded-[4px] bg-[#eef3f6] p-0.5">
-            {languages.map((lang) => (
-              <button
-                key={lang}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === lang}
-                onClick={() => setActiveTab(lang)}
-                className={cn(
-                  "h-8 min-w-11 cursor-pointer rounded-[4px] px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40",
-                  activeTab === lang ? "bg-white text-[#14234b] shadow-sm" : "text-[#476c8c] hover:text-[#14234b]",
-                )}
-              >
-                {lang}
-              </button>
-            ))}
-          </div>
+          <LangSwitch languages={languages} value={activeTab} onChange={setActiveTab} className="ml-auto mr-3" />
           )}
           <button onClick={() => onOpenChange(false)} className="w-6 h-6 text-[#101828] hover:text-gray-600 transition-colors flex items-center justify-center">
             <X size={18} />

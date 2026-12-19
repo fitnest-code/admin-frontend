@@ -4,7 +4,8 @@ import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy, Check, X } from "lucide-react";
 import { StepFooter } from "@/components/gyms/wizard/wizard-ui"
-import { PhoneInput } from "@/components/ui/phone-input";
+import { PhoneInput } from "@/components/ui/phone-input"
+import { LangSwitch } from "@/components/ui/lang-switch";
 import { cn } from "@/lib/utils";
 import { 
   useGymDetailsAdmin, 
@@ -154,7 +155,7 @@ function FormSection({ title, aside, children, index = 0 }: { title: string; asi
   return (
     <section
       style={{ animationDelay: `${index * 70}ms` }}
-      className="flex w-full flex-col gap-4 border-t border-[#f1f5f9] pt-5 first-of-type:border-t-0 first-of-type:pt-0 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
+      className="relative flex w-full flex-col gap-4 border-t border-[#f1f5f9] pt-5 has-[[data-dropdown-open]]:z-30 first-of-type:border-t-0 first-of-type:pt-0 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-[15px] font-semibold text-[#0f172a]">{title}</h3>
@@ -185,15 +186,15 @@ function SelectBox(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 
 function Segmented({ options, value, onChange }: { options: { value: string; label: string }[]; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-[#f1f5f9] p-0.5">
+    <div className="inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-[4px] bg-[#eef3f6] p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors",
-            o.value === value ? "bg-white text-[#0f172a] shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-[#64748b] hover:text-[#0f172a]",
+            "h-8 cursor-pointer rounded-[4px] px-3 text-xs font-semibold transition-colors duration-200",
+            o.value === value ? "bg-white text-[#14234b] shadow-[0_1px_2px_rgba(20,35,75,0.12)]" : "text-[#476c8c] hover:text-[#14234b]",
           )}
         >
           {o.label}
@@ -248,7 +249,7 @@ function CategoryMultiSelect({
         <ChevronDown size={16} className={cn("pointer-events-none absolute right-3 top-3 text-[#64748b] transition-transform", open && "rotate-180")} />
       </div>
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-[#e2e8f0] bg-white p-1 shadow-lg">
+        <div data-dropdown-open className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-[#e2e8f0] bg-white p-1 shadow-lg">
           {options.length === 0 ? (
             <div className="px-3 py-2 text-sm text-[#94a3b8]">{emptyText}</div>
           ) : (
@@ -881,7 +882,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
       <FormSection
         index={1}
         title={lt.about}
-        aside={<Segmented options={languages.map((l) => ({ value: l, label: l }))} value={infoLangTab} onChange={(v) => setInfoLangTab(v as typeof infoLangTab)} />}
+        aside={<LangSwitch languages={languages} value={infoLangTab} onChange={setInfoLangTab} />}
       >
         {allCategories.length > 1 ? (
           <Segmented

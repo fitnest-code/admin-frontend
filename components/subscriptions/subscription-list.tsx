@@ -16,6 +16,7 @@ import { SuccessAnimationModal } from '../ui/success-animation-modal'
 import { useT } from '@/lib/i18n'
 import { useLanguages } from '@/lib/query/use-languages'
 import { apiGet, apiRequest } from '@/lib/api/client'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 const PAGE_SIZE = 8
 
@@ -363,27 +364,7 @@ function PackageFormModal({
         <section className="flex min-h-0 flex-col">
           <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[rgb(1_23_41/0.08)] bg-white px-4 py-3 sm:px-6 sm:py-4 md:static">
             <h2 className="mr-auto text-lg font-semibold text-[#14234b]">{initial ? t.subscriptions.editPackage : t.subscriptions.newPackageForm}</h2>
-            <div role="tablist" className="flex rounded-[4px] bg-[#eef3f6] p-0.5">
-              {languages.map((lang) => (
-                <button
-                  key={lang}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === lang}
-                  onClick={() => {
-                    setActiveTab(lang)
-                    setEditingServiceIdx(null)
-                    setEditingServiceValue('')
-                  }}
-                  className={cn(
-                    'h-8 min-w-11 cursor-pointer rounded-[4px] px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40',
-                    activeTab === lang ? 'bg-white text-[#14234b] shadow-sm' : 'text-[#476c8c] hover:text-[#14234b]',
-                  )}
-                >
-                  {lang}
-                </button>
-              ))}
-            </div>
+            <LangSwitch languages={languages} value={activeTab} onChange={(lang) => { setActiveTab(lang); setEditingServiceIdx(null); setEditingServiceValue(""); }} />
             <button
               type="button"
               onClick={onClose}
