@@ -1,460 +1,196 @@
 'use client'
 
+import { useMemo, useState } from 'react'
+import { Copy, Download, Eye, MoreHorizontal } from 'lucide-react'
+import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
-import { useState, useMemo } from 'react'
-import Image from 'next/image'
-import { Copy, Download, RefreshCw, Check } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
-import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
-import { PaymentId } from '@/components/payments/payment-id'
-import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.types'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { PaymentId } from '@/components/payments/payment-id'
+import { PaymentMethod, paymentMethodName } from '@/components/payments/payment-method'
+import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
+import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.types'
 
-const PAGE_SIZE = 5
+// shortcut: the history endpoint returns every payment, so paging is client-side; move to server paging if a customer gets hundreds.
+const PAGE_SIZE = 10
+const CARD = 'flex flex-col gap-4 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5'
+const MENU_ITEM = 'flex cursor-pointer items-center gap-2 px-2.5 py-2 text-[13px] text-[#14234b]'
 
-type ModalState = 'detail' | 'refund-confirm' | 'refund-success' | null
-
-function getStatusPillConfig(status: string): { tone: StatusTone; label: string } {
-  const s = status.trim().toLowerCase()
-  if (s === 'success' || s === 'completed' || s === 'uğurlu') {
-    return { tone: 'success', label: 'Uğurlu' }
-  }
-  if (s.includes('pending_user_action')) {
-    return { tone: 'neutral', label: 'Gözlənilir' }
-  }
-  if (s.includes('pending') || s === 'processing' || s === 'icradadır') {
-    return { tone: 'warning', label: 'Gözləmədə' }
-  }
-  if (s === 'failed' || s === 'error' || s === 'xəta' || s === 'xata' || s === 'uğursuz') {
-    return { tone: 'danger', label: 'Uğursuz' }
-  }
-  if (s === 'refunded' || s === 'geri qaytarıldı') {
-    return { tone: 'violet', label: 'Geri qaytarıldı' }
-  }
-  return { tone: 'neutral', label: status || 'Naməlum' }
+// payment-backend sends these already in Azerbaijani; English kept for older rows.
+const STATUS: Record<string, [string, StatusTone]> = {
+  'uğurlu': ['Uğurlu', 'success'],
+  success: ['Uğurlu', 'success'],
+  completed: ['Uğurlu', 'success'],
+  'uğursuz': ['Uğursuz', 'danger'],
+  failed: ['Uğursuz', 'danger'],
+  error: ['Uğursuz', 'danger'],
+  'gözləmədə': ['Gözləmədə', 'warning'],
+  pending: ['Gözləmədə', 'warning'],
+  processing: ['Gözləmədə', 'warning'],
+  'natamam ödəniş': ['Natamam ödəniş', 'neutral'],
+  pending_user_action: ['Natamam ödəniş', 'neutral'],
+  'geri qaytarıldı': ['Geri qaytarıldı', 'violet'],
+  reversed: ['Geri qaytarıldı', 'violet'],
+  'i̇adə edildi': ['İadə edildi', 'violet'],
+  'iadə edildi': ['İadə edildi', 'violet'],
+  refunded: ['İadə edildi', 'violet'],
 }
 
-function PaymentMethodBadge({ method }: { method: string }) {
-  const lower = method.toLowerCase()
-  if (lower.includes('apple')) {
-    return (
-      <div className="flex items-center justify-center gap-2">
-        <div className="h-6 px-2 rounded bg-black text-white flex items-center justify-center font-bold text-[11px] tracking-tighter shrink-0">
-           Pay
-        </div>
-        <span className="text-sm font-medium leading-none text-foreground whitespace-nowrap">Apple Pay</span>
-      </div>
-    )
-  }
-  if (lower.includes('google') || lower.includes('gpay')) {
-    return (
-      <div className="flex items-center justify-center gap-2">
-        <div className="h-6 px-2 rounded bg-white border border-gray-200 shadow-2xs text-gray-800 flex items-center justify-center font-bold text-[11px] tracking-tight shrink-0">
-          <span className="text-blue-500">G</span>Pay
-        </div>
-        <span className="text-sm font-medium leading-none text-foreground whitespace-nowrap">Google Pay</span>
-      </div>
-    )
-  }
-  if (lower.includes('master') || lower.includes('kapital')) {
-    return (
-      <div className="flex items-center justify-center gap-2">
-        <div className="flex items-center shrink-0">
-          <div className="w-3.5 h-3.5 rounded-full bg-red-500/80 -mr-1.5 mix-blend-multiply" />
-          <div className="w-3.5 h-3.5 rounded-full bg-yellow-500/80 mix-blend-multiply" />
-        </div>
-        <span className="text-sm font-medium leading-none text-foreground whitespace-nowrap">
-          {lower.includes('kapital') ? 'Kapital Bank' : 'Mastercard'}
-        </span>
-      </div>
-    )
-  }
-  if (lower === 'unknown') {
-    return (
-      <span className="text-sm font-medium leading-none text-muted-foreground whitespace-nowrap italic">
-        Naməlum
-      </span>
-    )
-  }
+function statusOf(raw: string): [string, StatusTone] {
+  return STATUS[(raw || '').trim().toLowerCase()] ?? [raw || '—', 'neutral']
+}
 
-  return (
-    <div className="flex items-center justify-center gap-2">
-      <div className="h-5 px-1.5 rounded bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center shrink-0">
-        VISA
-      </div>
-      <span className="text-sm font-medium leading-none text-foreground whitespace-nowrap">{method || 'Kredit Kartı'}</span>
-    </div>
+/** "337.5 AZN" -> "337.50 ₼". */
+function money(raw: string): string {
+  const n = Number.parseFloat(raw)
+  if (!Number.isFinite(n)) return raw || '—'
+  return /AZN|₼/i.test(raw) || !/[A-Z]{3}/.test(raw) ? `${n.toFixed(2)} ₼` : `${n.toFixed(2)} ${raw.replace(/[\d.,\s]/g, '')}`
+}
+
+const shownDate = (v: string) => (v && v !== 'N/A' ? v : '—')
+
+function copy(value: string | undefined, label: string) {
+  if (!value) return
+  navigator.clipboard.writeText(value).then(
+    () => toast.success(`${label} kopyalandı`),
+    () => toast.error('Kopyalamaq alınmadı'),
   )
 }
 
+function downloadReceipt(row: UserPaymentHistoryItem) {
+  const content = [
+    'FitNest qəbz',
+    '=========================',
+    `Tranzaksiya ID: ${row.transactionId || '—'}`,
+    `Sifariş ID: ${row.orderId || '—'}`,
+    `RRN: ${row.rrn || '—'}`,
+    `Tarix: ${shownDate(row.dateTime)}`,
+    `Məbləğ: ${money(row.amount)}`,
+    `Ödəniş üsulu: ${paymentMethodName(row.paymentMethod) ?? '—'}`,
+    `Status: ${statusOf(row.status)[0]}`,
+    '=========================',
+  ].join('\n')
+  downloadBlob(`qebz-${row.transactionId || row.orderId || 'odenis'}.txt`, content, 'text/plain;charset=utf-8')
+}
+
 export function PaymentsTab({ userId }: { userId: string }) {
-  const [page, setPage]             = useState(1)
-  const [selected, setSelected]     = useState<UserPaymentHistoryItem | null>(null)
-  const [modalState, setModalState] = useState<ModalState>(null)
-  const [copied, setCopied]         = useState(false)
-  const [copiedTx, setCopiedTx]     = useState(false)
-  const [copiedOrder, setCopiedOrder] = useState(false)
-
-  const { data = [], isLoading, isError } = useCustomerPaymentsQuery(userId)
-
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<UserPaymentHistoryItem | null>(null)
+  const { data = [], isLoading, isError, refetch } = useCustomerPaymentsQuery(userId)
   const rows = data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const columns: AdminDataTableColumn<UserPaymentHistoryItem>[] = useMemo(
     () => [
-      {
-        id: 'transactionId',
-        label: 'Tranzaksiya ID',
-        defaultWidth: 150,
-        minWidth: 120,
-        maxWidth: 240,
-        render: (row) => (
-          <PaymentId value={row.transactionId} fromBank={row.bankIdField === 'transactionId'} truncate />
-        ),
-      },
-      {
-        id: 'orderId',
-        label: 'Sifariş ID',
-        defaultWidth: 150,
-        minWidth: 120,
-        maxWidth: 240,
-        render: (row) => (
-          <PaymentId value={row.orderId} fromBank={row.bankIdField === 'orderId'} truncate />
-        ),
-      },
-      {
-        id: 'rrn',
-        label: 'RRN',
-        defaultWidth: 165,
-        minWidth: 100,
-        maxWidth: 200,
-        render: (row) => (
-          <PaymentId value={row.rrn} fromBank truncate />
-        ),
-      },
-      {
-        id: 'date',
-        label: 'Tarix',
-        defaultWidth: 150,
-        minWidth: 120,
-        maxWidth: 200,
-        render: (row) => {
-          const formattedDate = row.dateTime ? row.dateTime.replace('T', ' / ').slice(0, 16) : '20.08.26 / 13:00'
-          return (
-            <span className="block truncate whitespace-nowrap" title={formattedDate}>
-              {formattedDate}
-            </span>
-          )
-        },
-      },
-      {
-        id: 'amount',
-        label: 'Məbləğ',
-        defaultWidth: 110,
-        minWidth: 90,
-        maxWidth: 160,
-        render: (row) => (
-          <span className="block truncate whitespace-nowrap">
-            {row.amount ? (row.amount.includes('AZN') ? row.amount : `${row.amount} AZN`) : ''}
-          </span>
-        ),
-      },
-      {
-        id: 'method',
-        label: 'Ödəniş metodu',
-        defaultWidth: 170,
-        minWidth: 130,
-        maxWidth: 280,
-        render: (row) => (
-          <div className="flex justify-center truncate">
-            <PaymentMethodBadge method={row.paymentMethod} />
-          </div>
-        ),
-      },
+      { id: 'date', label: 'Tarix', defaultWidth: 160, minWidth: 140, maxWidth: 220, render: (r) => <span className="whitespace-nowrap tabular-nums">{shownDate(r.dateTime)}</span> },
+      { id: 'amount', label: 'Məbləğ', defaultWidth: 110, minWidth: 90, maxWidth: 160, render: (r) => <span className="font-medium tabular-nums text-[#14234b]">{money(r.amount)}</span> },
+      { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 180, minWidth: 140, maxWidth: 280, render: (r) => <PaymentMethod method={r.paymentMethod} /> },
       {
         id: 'status',
         label: 'Status',
-        defaultWidth: 130,
+        defaultWidth: 160,
         minWidth: 110,
         maxWidth: 200,
-        render: (row) => {
-          const pill = getStatusPillConfig(row.status)
-          return (
-            <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
-          )
+        render: (r) => {
+          const [label, tone] = statusOf(r.status)
+          return <StatusBadge tone={tone}>{label}</StatusBadge>
         },
       },
+      { id: 'transactionId', label: 'Tranzaksiya ID', defaultWidth: 150, minWidth: 120, maxWidth: 260, render: (r) => <PaymentId value={r.transactionId} fromBank={r.bankIdField === 'transactionId'} truncate /> },
+      { id: 'orderId', label: 'Sifariş ID', defaultWidth: 120, minWidth: 110, maxWidth: 240, render: (r) => <PaymentId value={r.orderId} fromBank={r.bankIdField === 'orderId'} truncate /> },
+      { id: 'rrn', label: 'RRN', defaultWidth: 130, minWidth: 100, maxWidth: 220, render: (r) => <PaymentId value={r.rrn} fromBank truncate /> },
       {
         id: 'actions',
-        label: 'Ətraflı',
-        defaultWidth: 72,
-        minWidth: 64,
-        maxWidth: 96,
+        label: '',
+        defaultWidth: 56,
+        minWidth: 56,
+        maxWidth: 56,
         reorderable: false,
         hideable: false,
-        render: (row) => (
-          <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+        render: (r) => (
+          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-full outline-none hover:bg-secondary/80"
-                  aria-label="Ətraflı"
-                >
-                  <Image src="/more.png" width={24} height={24} alt="Ətraflı" className="object-contain" />
+                <button type="button" aria-label="Əməliyyatlar" className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] hover:bg-[#eef3f6] hover:text-[#14234b]">
+                  <MoreHorizontal size={16} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="flex w-[200px] flex-col gap-3 rounded-[12px] border border-[#ececed] bg-white p-3 font-sans text-black shadow-2xl">
-                <DropdownMenuItem
-                  onClick={() => openDetail(row)}
-                  className="block w-full cursor-pointer rounded-none border-b border-[#00b4cc] pb-2 text-left text-[16px] font-medium leading-[24px] text-black"
-                >
-                  Bax
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => copyTx(row.transactionId)}
-                  className="flex w-full cursor-pointer items-center justify-between border-b border-[#ececed] pb-2 text-left text-[16px] font-medium leading-[24px] text-black"
-                >
-                  <span>Tranzaksiya ID-ni kopyala</span>
-                  {copiedTx && <Check size={14} className="ml-1 shrink-0 text-[#00b4cc]" />}
-                </DropdownMenuItem>
-                {row.orderId ? (
-                  <DropdownMenuItem
-                    onClick={() => copyOrder(row.orderId!)}
-                    className="flex w-full cursor-pointer items-center justify-between border-b border-[#ececed] pb-2 text-left text-[16px] font-medium leading-[24px] text-black"
-                  >
-                    <span>Sifariş ID-ni kopyala</span>
-                    {copiedOrder && <Check size={14} className="ml-1 shrink-0 text-[#00b4cc]" />}
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem
-                  onClick={() => downloadDirectReceipt(row)}
-                  className="block w-full cursor-pointer pt-0.5 text-left text-[16px] font-medium leading-[24px] text-black"
-                >
-                  Qəbzi yüklə
-                </DropdownMenuItem>
+              <DropdownMenuContent align="end" className="w-[220px] rounded-[8px] border border-[#e6ebf0] p-1">
+                <DropdownMenuItem className={MENU_ITEM} onClick={() => setSelected(r)}><Eye size={14} />Ətraflı bax</DropdownMenuItem>
+                {r.transactionId ? <DropdownMenuItem className={MENU_ITEM} onClick={() => copy(r.transactionId, 'Tranzaksiya ID')}><Copy size={14} />Tranzaksiya ID-ni kopyala</DropdownMenuItem> : null}
+                {r.orderId ? <DropdownMenuItem className={MENU_ITEM} onClick={() => copy(r.orderId, 'Sifariş ID')}><Copy size={14} />Sifariş ID-ni kopyala</DropdownMenuItem> : null}
+                <DropdownMenuItem className={MENU_ITEM} onClick={() => downloadReceipt(r)}><Download size={14} />Qəbzi yüklə</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         ),
       },
     ],
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-    [copiedTx, copiedOrder],
+    [],
   )
 
-  function openDetail(row: UserPaymentHistoryItem) {
-    setSelected(row)
-    setModalState('detail')
-  }
-
-  function copyId(id: string) {
-    navigator.clipboard.writeText(id).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
-  function copyTx(id?: string) {
-    if (!id) return
-    navigator.clipboard.writeText(id).catch(() => {})
-    setCopiedTx(true)
-    setTimeout(() => setCopiedTx(false), 1500)
-  }
-
-  function copyOrder(id: string) {
-    if (!id) return
-    navigator.clipboard.writeText(id).catch(() => {})
-    setCopiedOrder(true)
-    setTimeout(() => setCopiedOrder(false), 1500)
-  }
-
-  function closeModal() {
-    setModalState(null)
-    setSelected(null)
-  }
-
-  function downloadDirectReceipt(row: UserPaymentHistoryItem) {
-    const pill = getStatusPillConfig(row.status)
-    const content = `FitNest Qəbz\n=========================\nTranzaksiya ID: ${row.transactionId || '—'}\nSifariş ID: ${row.orderId || '—'}\nRRN: ${row.rrn || '—'}\nTarix: ${row.dateTime}\nMəbləğ: ${row.amount}\nÖdəniş Metodu: ${row.paymentMethod}\nStatus: ${pill.label}\n=========================`
-    downloadBlob(`qebz-${row.transactionId || row.orderId}.txt`, content, 'text/plain;charset=utf-8')
-  }
-
   return (
-    <div className="flex flex-col gap-6 rounded-2xl bg-white border border-border p-7 shadow-xs w-full animate-in fade-in-50 duration-300 font-sans text-black">
-      {/* Container Header */}
-      <div className="border-b border-border pb-3.5 flex items-center justify-between">
-        <h2 className="text-lg font-medium text-black tracking-tight">Ödəniş məlumatları</h2>
+    <div className={CARD}>
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-[15px] font-semibold text-[#14234b]">Ödəniş məlumatları</h2>
+        <p className="text-[12.5px] text-[#64748b]">{isLoading ? ' ' : `${data.length} ödəniş`}</p>
       </div>
 
       {isError ? (
-        <p className="text-center text-sm text-red-500">Ödəniş məlumatları yüklənmədi.</p>
+        <div className="flex flex-col items-center gap-3 rounded-[8px] border border-dashed border-[#d6dde4] bg-[#fafbfc] px-4 py-10 text-center text-[13px] text-[#64748b]">
+          Ödəniş məlumatları yüklənmədi.
+          <button type="button" className="fn-control" onClick={() => refetch()}>Yenidən yoxla</button>
+        </div>
       ) : (
         <AdminDataTable
-          storageKey="customer-payments"
+          fixed
+          storageKey="customer-payments-v2"
           columns={columns}
           rows={rows}
-          getRowId={(row) => row.transactionId || row.orderId || row.dateTime}
+          getRowId={(r) => r.transactionId || r.orderId || r.dateTime}
           isLoading={isLoading}
-          emptyTitle="Bu müştəri üçün heç bir ödəniş əməliyyatı tapılmadı."
-          className="pb-2"
+          emptyTitle="Bu müştərinin ödənişi yoxdur."
         />
       )}
 
-      {/* Pagination Container Component */}
-      <TablePagination total={data.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      {data.length > PAGE_SIZE ? <TablePagination total={data.length} page={page} perPage={PAGE_SIZE} onChange={setPage} /> : null}
 
-      {/* Invoked State Modals */}
-      {selected && modalState === 'detail' && (
-        <PaymentDetailModal
-          payment={selected}
-          onClose={closeModal}
-          onRefund={() => setModalState('refund-confirm')}
-        />
-      )}
-      {selected && modalState === 'refund-confirm' && (
-        <ConfirmModal
-          message="Ödənişi geri qaytarmaq istədiyinizə əminsiniz?"
-          onCancel={() => setModalState('detail')}
-          onConfirm={() => setModalState('refund-success')}
-        />
-      )}
-      {selected && modalState === 'refund-success' && (
-        <ResultModal
-          success
-          message="Ödəniş uğurla geri qaytarıldı."
-          onClose={closeModal}
-        />
-      )}
+      {selected ? <PaymentDetail payment={selected} onClose={() => setSelected(null)} /> : null}
     </div>
   )
 }
 
-function PaymentDetailModal({
-  payment, onClose, onRefund,
-}: {
-  payment: UserPaymentHistoryItem; onClose: () => void; onRefund: () => void
-}) {
-  const pill = getStatusPillConfig(payment.status)
-
+function PaymentDetail({ payment, onClose }: { payment: UserPaymentHistoryItem; onClose: () => void }) {
+  const [label, tone] = statusOf(payment.status)
+  const rows: [string, React.ReactNode][] = [
+    ['Status', <StatusBadge key="s" tone={tone}>{label}</StatusBadge>],
+    ['Məbləğ', <span key="a" className="font-semibold tabular-nums">{money(payment.amount)}</span>],
+    ['Tarix', <span key="d" className="tabular-nums">{shownDate(payment.dateTime)}</span>],
+    ['Ödəniş üsulu', <PaymentMethod key="m" method={payment.paymentMethod} />],
+    ['Tranzaksiya ID', <PaymentId key="t" value={payment.transactionId} fromBank={payment.bankIdField === 'transactionId'} />],
+    ['Sifariş ID', <PaymentId key="o" value={payment.orderId} fromBank={payment.bankIdField === 'orderId'} />],
+    ['RRN', <PaymentId key="r" value={payment.rrn} fromBank />],
+  ]
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in-50 duration-200 font-sans text-black" onClick={onClose}>
-      <div 
-        className="w-full max-w-md rounded-[12px] bg-white border border-[#ececed] p-5 shadow-2xl flex flex-col items-end gap-7 text-left text-[20px]" 
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header Strip */}
-        <div className="w-full border-b border-[#ececed] pb-1 flex items-center justify-between gap-5">
-          <div className="text-[20px] leading-[30px] font-medium text-black">Ətraflı məlumat</div>
-          <button 
-            type="button"
-            onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-black transition-colors cursor-pointer"
-            aria-label="Bağla"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[520px]">
+        <DialogHeader className="border-b border-[#eef1f4] px-5 pt-5 pb-4 text-left">
+          <DialogTitle className="text-[16px] font-semibold text-[#14234b]">Ödəniş</DialogTitle>
+        </DialogHeader>
+        <dl className="divide-y divide-[#f1f5f9] px-5 py-2">
+          {rows.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[130px_1fr] items-center gap-4 py-3">
+              <dt className="text-[13px] text-[#64748b]">{k}</dt>
+              <dd className="min-w-0 break-all text-sm text-[#0f172a]">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex justify-end gap-2 border-t border-[#eef1f4] px-5 py-4">
+          <button type="button" className="fn-control" onClick={() => downloadReceipt(payment)}><Download size={14} />Qəbzi yüklə</button>
         </div>
-
-        {/* Outer Group wrapper */}
-        <div className="w-full flex flex-col gap-10 text-[18px]">
-          {/* Rows List Container */}
-          <div className="w-full flex flex-col gap-5">
-            {/* Row 1a: Tranzaksiya ID */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500 whitespace-nowrap">Tranzaksiya ID:</div>
-              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.transactionId} fromBank={payment.bankIdField === 'transactionId'} /></span>
-            </div>
-
-            {/* Row 1b: Sifariş ID */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500 whitespace-nowrap">Sifariş ID:</div>
-              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.orderId} fromBank={payment.bankIdField === 'orderId'} /></span>
-            </div>
-            {/* Row 1c: RRN */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">RRN:</div>
-              <span className="min-w-0 break-all text-right leading-5 text-black text-base font-medium"><PaymentId value={payment.rrn} fromBank /></span>
-            </div>
-
-            {/* Row 2: Tarix */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Tarix:</div>
-              <span className="leading-[28px] text-black text-base font-medium">{payment.dateTime ? payment.dateTime.replace('T', ' / ') : '20/08/26- 18:00'}</span>
-            </div>
-
-            {/* Row 3: Məbləğ */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Məbləğ :</div>
-              <span className="leading-[28px] text-[#00b4cc] text-base font-medium">{payment.amount ? (payment.amount.includes('AZN') || payment.amount.includes('Azn') ? payment.amount : `${payment.amount} Azn`) : '1000 Azn'}</span>
-            </div>
-
-            {/* Row 4: Ödəniş metodu */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Ödəniş metodu :</div>
-              <div className="flex items-center justify-end">
-                <PaymentMethodBadge method={payment.paymentMethod} />
-              </div>
-            </div>
-
-            {/* Row 5: Status */}
-            <div className="w-full h-[60px] flex items-center justify-between px-3 box-border gap-2.5 bg-[#fafafa]/50 rounded-lg border border-gray-100/60">
-              <div className="leading-[28px] font-medium text-gray-500">Status :</div>
-              <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
-            </div>
-          </div>
-
-          {/* Action Button Wrapper */}
-          {pill.label === 'Uğurlu' && (
-            <div className="w-full px-3 text-center text-[16px] text-white box-border">
-              <button
-                type="button"
-                onClick={onRefund}
-                className="w-full h-[48px] rounded-[10px] bg-[#00b4cc] flex items-center justify-center px-4 py-2 box-border hover:bg-[#008799] transition-all cursor-pointer shadow-sm active:scale-[0.98]"
-              >
-                <span className="leading-[24px] font-medium text-white">Ödənişi geri qaytar</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
-
-function ConfirmModal({ message, onCancel, onConfirm }: { message: string; onCancel: () => void; onConfirm: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in-50 duration-200 font-sans text-black">
-      <div className="w-full max-w-xs rounded-2xl bg-white p-6 shadow-2xl flex flex-col gap-5 border border-border">
-        <p className="text-center text-sm font-bold text-foreground leading-relaxed">{message}</p>
-        <div className="flex gap-3">
-          <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary transition-colors cursor-pointer">Ləğv et</button>
-          <button type="button" onClick={onConfirm} className="flex-1 rounded-xl bg-[#00B4CC] py-2.5 text-sm font-semibold text-white hover:bg-[#008799] transition-colors cursor-pointer shadow-2xs">Təsdiqlə</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ResultModal({ success, message, onClose }: { success: boolean; message: string; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in-50 duration-200 font-sans text-black">
-      <div className="w-full max-w-xs rounded-2xl bg-white p-6 shadow-2xl flex flex-col items-center gap-5 border border-border">
-        <div className={cn('flex items-center gap-2 text-base font-bold', success ? 'text-[#00B4CC]' : 'text-red-500')}>
-          {success ? <Check size={20} className="stroke-[3]" /> : <RefreshCw size={20} />} {message}
-        </div>
-        <button type="button" onClick={onClose} className="w-full rounded-xl border border-border py-2.5 text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer">Bağla</button>
-      </div>
-    </div>
-  )
-}
-

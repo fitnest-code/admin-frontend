@@ -59,6 +59,19 @@ function reasonLabel(reason: string | null, c: MembershipCopy) {
   return reason ? labels[reason] ?? c.reasonChanged : c.ongoing;
 }
 
+/** Source label; for admin changes also who did it (name and id, linked to their admin page). */
+function SourceCell({ row, c }: { row: { source: string; selectedBy?: number | null; selectedByName?: string | null }; c: MembershipCopy }) {
+  if (!row.selectedBy) return <>{sourceLabel(row.source, c)}</>;
+  return (
+    <span className="flex min-w-0 flex-col leading-5">
+      <span>{sourceLabel(row.source, c)}</span>
+      <Link href={`/admins/${row.selectedBy}`} className="truncate text-[12px] text-[#0e7c8c] hover:underline">
+        {row.selectedByName ? `${row.selectedByName} · ` : ""}ID {row.selectedBy}
+      </Link>
+    </span>
+  );
+}
+
 const PAGE_SIZE = 8;
 
 function ChangePrimaryDialog({ userId, current, onClose }: { userId: string; current: PrimaryGymStatus; onClose: () => void }) {
@@ -253,7 +266,7 @@ export function PrimaryGymCard({ userId, subscriptionId, packageId }: { userId: 
           rows={[
             [c.gym, gymLink(data.gymId, data.gymName)],
             [c.selected, formatMembershipDate(data.selectedAt)],
-            [c.source, sourceLabel(data.source ?? "", c)],
+            [c.source, <SourceCell key="src" row={data.history.find((h) => !h.endedAt) ?? { source: data.source ?? "" }} c={c} />],
             [c.currentCycle, `${formatMembershipDate(data.cycle.start)} – ${formatMembershipEndDate(data.cycle.end)}`],
             ...(data.accessibleHours.length
               ? [[c.hours, data.accessibleHours
@@ -290,7 +303,7 @@ export function PrimaryGymCard({ userId, subscriptionId, packageId }: { userId: 
               maxWidth: 200,
               render: (h) => (h.endedAt ? <span className="tabular-nums">{formatMembershipDate(h.endedAt)}</span> : <span className="text-[#94a3b8]">—</span>),
             },
-            { id: "source", label: c.source, defaultWidth: 170, minWidth: 120, maxWidth: 240, render: (h) => sourceLabel(h.source, c) },
+            { id: "source", label: c.source, defaultWidth: 220, minWidth: 140, maxWidth: 320, render: (h) => <SourceCell row={h} c={c} /> },
             {
               id: "status",
               label: c.status,

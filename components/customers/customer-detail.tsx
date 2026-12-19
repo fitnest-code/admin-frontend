@@ -178,7 +178,7 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
       </header>
 
       <div className="w-full border-b border-[#e6ebf0]">
-        <nav className="-mb-px flex w-full gap-1 overflow-x-auto no-scrollbar" aria-label={fullName}>
+        <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label={fullName}>
           {CUSTOMER_TABS.map((item) => (
             <button
               key={item.key}
@@ -186,7 +186,7 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
               onClick={() => setTab(item.key)}
               aria-current={tab === item.key ? 'page' : undefined}
               className={cn(
-                'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-[13.5px] font-medium transition-colors',
+                'flex-1 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:bg-[#00b4cc]/[0.06]',
                 tab === item.key ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
               )}
             >

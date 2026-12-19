@@ -17,7 +17,7 @@ import { PlanBadge } from '@/components/subscriptions/plan-face'
 import { CHOICE, CHOICE_ON, EmptyBox, PRIMARY_BUTTON, SECONDARY_BUTTON, StepFooter } from '@/components/gyms/wizard/wizard-ui'
 import { AssignSubscriptionModal } from '../modals/assign-subscription-modal'
 import { PrimaryGymCard } from '../membership/primary-gym-card'
-import { getPaymentMethodLabel } from '../list/customer-list-utils'
+import { PaymentMethod } from '@/components/payments/payment-method'
 
 const AZ_MONTHS = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
@@ -261,7 +261,7 @@ export function SubscriptionTab({ userId }: { userId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <PlanBadge id={data.packageId} name={data.packageName || '—'} />
-            <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
+            <StatusBadge tone={statusTone} className="h-7 rounded-[4px] text-[13px]">{statusLabel}</StatusBadge>
             <span className="text-[13px] text-[#64748b]">{data.optionDuration || 1} aylıq</span>
             <span className="text-[13px] text-[#cbd5e1]" aria-hidden>|</span>
             <span className="text-sm font-semibold text-[#14234b] tabular-nums">{money(effectivePrice)}</span>
@@ -317,7 +317,7 @@ export function SubscriptionTab({ userId }: { userId: string }) {
           rows={[
             ['Başlama tarixi', formatDate(data.startDate)],
             ['Bitmə tarixi', formatDate(data.endDate)],
-            ['Ödəniş üsulu', getPaymentMethodLabel(data.paymentMethod)],
+            ['Ödəniş üsulu', <PaymentMethod key="m" method={data.paymentMethod} />],
           ]}
         />
 

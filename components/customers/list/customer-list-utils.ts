@@ -77,18 +77,6 @@ export function getSubscriptionStatusLabel(
   return t.subNone
 }
 
-export function getPaymentMethodLabel(method?: string | null): string {
-  if (!method) return '—'
-  switch (method.toUpperCase()) {
-    case 'BIRBANK_BOL_ODE':
-      return 'Birbank - Böl ödə'
-    case 'ABB_BNPL':
-      return 'ABB BNPL'
-    default:
-      return method
-  }
-}
-
 export function sortCustomers(customers: CustomerListItem[], sortBy: CustomerSortValue | null) {
   const list = [...customers]
 
