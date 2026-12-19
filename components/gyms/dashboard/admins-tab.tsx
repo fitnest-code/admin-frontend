@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import Image from "next/image";
-import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound } from "lucide-react";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound, Plus, Shield, ShieldCheck } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useGymAdmins, useAddGymAdmin, useDeleteGymAdmin, useUpdateGymAdmin, useResetGymAdminPassword } from "@/lib/query/gym-query";
@@ -15,18 +13,21 @@ import { useT } from "@/lib/i18n";
 import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
 import { PhoneInput } from "@/components/ui/phone-input";
 
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+
 export function AdminsTab() {
   const t = useT();
   const { gymId } = useGymStore();
   const { data: admins, isLoading } = useGymAdmins(gymId);
   const { mutate: addAdmin, isPending: isAdding } = useAddGymAdmin();
   const { mutate: updateAdmin, isPending: isUpdating } = useUpdateGymAdmin();
-  const { mutate: deleteAdmin, isPending: isDeletingAdmin } = useDeleteGymAdmin();
+  const { mutateAsync: deleteAdminAsync, isPending: isDeletingAdmin } = useDeleteGymAdmin();
   const { mutate: resetPassword, isPending: isResettingPassword } = useResetGymAdminPassword();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [deleteAdminId, setDeleteAdminId] = useState<number | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingAdminId, setEditingAdminId] = useState<number | null>(null);
   const [resetPasswordAdminId, setResetPasswordAdminId] = useState<{ id: number; userId: number } | null>(null);
   const [modalConfig, setModalConfig] = useState<{ isOpen: boolean; message: string; type: "success" | "error" }>({
@@ -114,19 +115,20 @@ export function AdminsTab() {
     }
   };
 
-  const handleDelete = () => {
-    if (!gymId || !deleteAdminId) return;
-    deleteAdmin({ gymId: Number(gymId), adminId: deleteAdminId }, {
-      onSuccess: () => {
-        setDeleteAdminId(null);
-        setModalConfig({ isOpen: true, message: t.admin.adminDeleted || "Admin silindi", type: "success" });
-      },
-      onError: (err: any) => {
-        setDeleteAdminId(null);
-        const msg = err?.response?.data?.message || err?.message || t.error.generic;
-        setModalConfig({ isOpen: true, message: msg, type: "error" });
+  const handleDelete = async () => {
+    if (!gymId || picked.length === 0) return;
+    try {
+      for (const admin of picked) {
+        await deleteAdminAsync({ gymId: Number(gymId), adminId: admin.id });
       }
-    });
+      setModalConfig({ isOpen: true, message: t.admin.adminDeleted || "Admin silindi", type: "success" });
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.error.generic;
+      setModalConfig({ isOpen: true, message: msg, type: "error" });
+    } finally {
+      setDeleteOpen(false);
+      setSelected(new Set());
+    }
   };
 
   const handleResetPassword = (e: React.FormEvent) => {
@@ -152,52 +154,70 @@ export function AdminsTab() {
     });
   };
 
-  const adminRows = admins ?? [];
+  const adminRows: any[] = admins ?? [];
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const picked = adminRows.filter((a) => selected.has(a.id));
+  const single = picked.length === 1 ? picked[0] : null;
+  const allPicked = adminRows.length > 0 && picked.length === adminRows.length;
+
+  const openEdit = (admin: any) => {
+    setEditingAdminId(admin.id);
+    setForm({
+      name: admin.name,
+      surname: admin.surname,
+      phoneNumber: admin.phone || "",
+      email: admin.email || "",
+      password: "",
+      role: admin.role || "Admin",
+    });
+    setFormErrors({});
+    setModalOpen(true);
+  };
 
   const columns: AdminDataTableColumn<any>[] = useMemo(
     () => [
+      {
+        id: "name",
+        label: `${t.common.name} / ${t.common.surname}`,
+        defaultWidth: 240,
+        minWidth: 180,
+        maxWidth: 360,
+        flex: true,
+        render: (admin) => {
+          const full = `${admin.name ?? ""} ${admin.surname ?? ""}`.trim();
+          return (
+            <span className="flex min-w-0 items-center gap-3">
+              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/[0.13] text-[11px] font-semibold text-[#007a85]">
+                {initials(full)}
+              </span>
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate" title={full}>{full || "—"}</span>
+                <span className="text-[11px] text-muted-foreground">ID: {admin.id}</span>
+              </span>
+            </span>
+          );
+        },
+      },
       {
         id: "role",
         label: t.common.role,
         defaultWidth: 140,
         minWidth: 120,
         maxWidth: 180,
-        render: (admin) => (
-          <div className="inline-flex w-[120px] items-center justify-center gap-2 rounded border border-[#ececed] bg-[#00b4cc] px-2 py-0.5 text-white">
-            <div className="relative h-4 w-4 shrink-0">
-              <Image
-                src={admin.role === "Super admin" ? "/superAdmin.svg" : "/admin.svg"}
-                fill
-                alt="Role"
-                className={cn("object-contain", admin.role === "Super admin" ? "p-[2px]" : "p-[1px]")}
-              />
-            </div>
-            <span className="truncate text-[13px] font-medium leading-[20px]">
-              {admin.role === "Super admin" ? t.admin.superAdmin : t.admin.adminRole}
+        skeleton: "badge",
+        render: (admin) => {
+          const isSuper = admin.role === "Super admin";
+          const Icon = isSuper ? ShieldCheck : Shield;
+          return (
+            <span className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[13px] font-medium whitespace-nowrap",
+              isSuper ? "bg-[#e6f8fb] text-[#007a85] dark:bg-[#00dbdb]/10 dark:text-[#00dbdb]" : "bg-[#f1f6f9] text-[#476c8c] dark:bg-white/5 dark:text-[#8fb1c6]",
+            )}>
+              <Icon size={14} aria-hidden />
+              {isSuper ? t.admin.superAdmin : t.admin.adminRole}
             </span>
-          </div>
-        ),
-      },
-      {
-        id: "id",
-        label: t.common.id,
-        defaultWidth: 90,
-        minWidth: 70,
-        maxWidth: 120,
-        render: (admin) => <span className="block truncate tabular-nums">{String(admin.id).padStart(6, "0")}</span>,
-      },
-      {
-        id: "name",
-        label: `${t.common.name} / ${t.common.surname}`,
-        defaultWidth: 200,
-        minWidth: 140,
-        maxWidth: 320,
-        flex: true,
-        render: (admin) => (
-          <span className="block truncate">
-            {admin.name} {admin.surname}
-          </span>
-        ),
+          );
+        },
       },
       {
         id: "phone",
@@ -205,110 +225,91 @@ export function AdminsTab() {
         defaultWidth: 160,
         minWidth: 120,
         maxWidth: 220,
-        render: (admin) => <span className="block truncate">{admin.phone || "—"}</span>,
+        render: (admin) => <span className="block truncate tabular-nums">{admin.phone || "—"}</span>,
       },
       {
         id: "email",
         label: t.common.email,
-        defaultWidth: 200,
+        defaultWidth: 220,
         minWidth: 140,
         maxWidth: 320,
         flex: true,
-        render: (admin) => <span className="block truncate">{admin.email}</span>,
-      },
-      {
-        id: "actions",
-        label: t.common.more,
-        defaultWidth: 72,
-        minWidth: 64,
-        maxWidth: 96,
-        reorderable: false,
-        hideable: false,
-        render: (admin) => (
-          <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="mx-auto flex h-8 w-8 items-center justify-center transition-opacity hover:opacity-70">
-                  <Image src="/more.png" width={20} height={20} alt="More" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[160px]">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setEditingAdminId(admin.id);
-                    setForm({
-                      name: admin.name,
-                      surname: admin.surname,
-                      phoneNumber: admin.phone || "",
-                      email: admin.email || "",
-                      password: "",
-                      role: admin.role || "Admin",
-                    });
-                    setFormErrors({});
-                    setModalOpen(true);
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Edit size={16} className="text-[#6a7282]" /> Məlumatı yenilə
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setResetPasswordAdminId({ id: admin.id, userId: admin.userId });
-                    setForm({ ...form, password: "" });
-                    setFormErrors({});
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <KeyRound size={16} className="text-[#6a7282]" /> Şifrəni yenilə
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setDeleteAdminId(admin.id)} className="flex items-center gap-2 text-red-600">
-                  <Trash size={16} /> {t.common.delete}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
+        render: (admin) => <span className="block truncate">{admin.email || "—"}</span>,
       },
     ],
-    [t, form],
+    [t],
   );
 
   return (
     <div className="flex flex-col gap-6 py-2 font-sans text-black">
-      {/* Main Container */}
-      <div className="w-full bg-white rounded-[12px] border border-[#ececed] flex flex-col items-start p-4 gap-5">
-        
-        {/* Title Section */}
-        <div className="w-full border-b border-[#ececed] flex items-center justify-between pb-1">
+      <div className="w-full bg-white rounded-[12px] border border-[#ececed] flex flex-col p-4 gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[18px] font-semibold leading-[28px] text-black">{t.admin.title}</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingAdminId(null);
+              setForm({ name: "", surname: "", phoneNumber: "", email: "", password: "", role: adminRows.length === 0 ? "Super admin" : "Admin" });
+              setFormErrors({});
+              setModalOpen(true);
+            }}
+            className="fn-control is-lg"
+          >
+            <Plus size={15} aria-hidden />
+            {t.admin.addAdmin}
+          </button>
         </div>
 
         <AdminDataTable
-          storageKey="gym-admins"
+          storageKey="gym-admins-v2"
           columns={columns}
           rows={adminRows}
           getRowId={(admin) => admin.id}
           isLoading={isLoading}
           emptyTitle={t.admin.noAdmins}
+          onRowClick={openEdit}
+          selection={{
+            headerChecked: allPicked,
+            headerIndeterminate: picked.length > 0 && !allPicked,
+            onToggleAll: () => setSelected(allPicked ? new Set() : new Set(adminRows.map((a) => a.id))),
+            isRowSelected: (id) => selected.has(Number(id)),
+            onToggleRow: (id) => setSelected((prev) => {
+              const next = new Set(prev);
+              if (next.has(Number(id))) next.delete(Number(id));
+              else next.add(Number(id));
+              return next;
+            }),
+          }}
+          selectedCount={picked.length}
+          onClearSelection={() => setSelected(new Set())}
+          selectionActions={
+            <>
+              {single ? (
+                <>
+                  <button type="button" className="fn-control" onClick={() => openEdit(single)}>
+                    <Edit size={15} aria-hidden /> Məlumatı yenilə
+                  </button>
+                  {single.userId ? (
+                    <button
+                      type="button"
+                      className="fn-control"
+                      onClick={() => {
+                        setResetPasswordAdminId({ id: single.id, userId: single.userId });
+                        setForm({ ...form, password: "" });
+                        setFormErrors({});
+                      }}
+                    >
+                      <KeyRound size={15} aria-hidden /> Şifrəni yenilə
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              <button type="button" className="fn-control text-red-600" onClick={() => setDeleteOpen(true)}>
+                <Trash size={15} aria-hidden /> {t.common.delete}
+              </button>
+            </>
+          }
         />
-
-        {/* Footer Action */}
-        <div className="w-full flex justify-end mt-1">
-          <button 
-            onClick={() => {
-              setEditingAdminId(null);
-              setForm({ name: "", surname: "", phoneNumber: "", email: "", password: "", role: admins?.length === 0 ? "Super admin" : "Admin" });
-              setFormErrors({});
-              setModalOpen(true);
-            }}
-            className="w-[180px] h-10 bg-[#00b4cc] rounded-lg flex items-center justify-end px-3 gap-3 text-[#fafafa] hover:opacity-90 transition-opacity shadow-sm"
-          >
-            <span className="text-sm font-medium leading-[20px]">{t.admin.addAdmin}</span>
-            <div className="w-5 h-5 flex items-center justify-center">
-              <Image src="/trainer-add.svg" width={20} height={20} alt="Add" />
-            </div>
-          </button>
-        </div>
       </div>
 
       {/* Add Admin Modal */}
@@ -433,11 +434,11 @@ export function AdminsTab() {
           </div>
         </div>
       )}
-      {deleteAdminId !== null && (
+      {deleteOpen && picked.length > 0 && (
         <ConfirmDeleteModal
-          name={admins?.find((a: any) => a.id === deleteAdminId)?.name || "Admin"}
+          name={single ? `${single.name} ${single.surname}` : `${picked.length} admin`}
           onConfirm={handleDelete}
-          onCancel={() => setDeleteAdminId(null)}
+          onCancel={() => setDeleteOpen(false)}
           isLoading={isDeletingAdmin}
         />
       )}
