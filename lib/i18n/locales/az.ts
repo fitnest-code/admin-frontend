@@ -511,7 +511,7 @@ const az = {
     deleteUserConfirmTitle: "İstifadəçini silmək istədiyinizdən əminsiniz?",
     userDeleted: "İstifadəçi uğurla silindi!",
     userDeleteFailed: "İstifadəçini silmək mümkün olmadı",
-    block: "Block",
+    block: "Blokla",
     unblock: "Bloku aç",
     noData: "Məlumat yoxdur",
     goBack: "Geri qayıt",
