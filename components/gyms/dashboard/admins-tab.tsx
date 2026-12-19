@@ -244,8 +244,8 @@ export function AdminsTab() {
   );
 
   return (
-    <div className="flex flex-col py-2 font-sans text-black">
-      <div className="flex flex-col gap-4">
+    <div className="flex w-full flex-col font-sans text-black">
+      <div className="flex flex-col gap-5">
         {/* The tab already names the page; only the add control sits above the table. */}
         <div className="flex justify-end">
           <button

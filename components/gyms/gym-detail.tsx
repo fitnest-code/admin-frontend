@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight, QrCode, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -160,6 +160,22 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   useEffect(() => {
     activeTabRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeTab])
+  // One underline that slides to the open section (measured, so it follows label widths and resizes).
+  const tabNavRef = useRef<HTMLElement>(null)
+  const [indicator, setIndicator] = useState<{ left: number; width: number; animate: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const nav = tabNavRef.current
+    if (!nav) return
+    const measure = (animate: boolean) => {
+      const el = activeTabRef.current
+      setIndicator(el ? { left: el.offsetLeft, width: el.offsetWidth, animate } : null)
+    }
+    measure(indicator !== null)
+    const observer = new ResizeObserver(() => measure(false))
+    observer.observe(nav)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-measure when the open section or the set of sections changes
+  }, [activeTab, visibleTabs.length, isGymAdmin, isYogaOrPilates])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [showWarning, setShowWarning] = useState(false)
 
@@ -480,7 +496,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
       {/* Sections: share the row width, scroll when they no longer fit; the open one kept in view */}
       {(!isGymAdmin || isYogaOrPilates) && (
         <div className="w-full border-b border-[#e6ebf0]">
-          <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
+          <nav ref={tabNavRef} className="relative -mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
             {visibleTabs.map((tab) => {
               const isActive = activeTab === tab.key
               return (
@@ -491,14 +507,21 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
                   onClick={() => setActiveTab(tab.key)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex-1 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:bg-[#00b4cc]/[0.06]',
-                    isActive ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
+                    'flex-1 shrink-0 cursor-pointer whitespace-nowrap rounded-t-md px-3 pb-3 pt-1.5 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b4cc]/40',
+                    isActive ? 'text-[#14234b]' : 'text-[#476c8c] hover:bg-[#011729]/[0.03] hover:text-[#14234b]',
                   )}
                 >
                   {getTabLabel(tab.key)}
                 </button>
               )
             })}
+            {indicator ? (
+              <span
+                aria-hidden
+                className={cn('pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[#00b4cc]', indicator.animate && 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none')}
+                style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
+              />
+            ) : null}
           </nav>
         </div>
       )}

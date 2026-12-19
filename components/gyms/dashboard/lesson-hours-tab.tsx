@@ -22,7 +22,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { format } from 'date-fns'
 import { az } from 'date-fns/locale'
 import { DateRange } from 'react-day-picker'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 
@@ -234,22 +234,18 @@ const LessonHoursTab = () => {
     )
 
     return (
-        <div className={styles.container}>
-            <div className={styles.header}>
-                <h2 className={styles.title}>{t.lessonHours.title}</h2>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                    {isAdmin && (
-                        <button 
-                            className={cn(styles.addBtn, "bg-white border border-[#00B4CC] text-[#00B4CC] hover:bg-slate-50")} 
-                            onClick={() => setIsRulesModalOpen(true)}
-                        >
-                            {t.lessonHours.addRulesBtn}
-                        </button>
-                    )}
-                    <button className={styles.addBtn} onClick={() => setIsAddModalOpen(true)}>
-                        {t.lessonHours.addBtn}
+        <div className="flex w-full flex-col">
+            {/* The tab already names the page; only its actions sit above the list. */}
+            <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+                {isAdmin && (
+                    <button type="button" className="fn-control is-lg" onClick={() => setIsRulesModalOpen(true)}>
+                        {t.lessonHours.addRulesBtn}
                     </button>
-                </div>
+                )}
+                <button type="button" className="fn-control is-lg" onClick={() => setIsAddModalOpen(true)}>
+                    <Plus size={15} aria-hidden />
+                    {t.lessonHours.addBtn}
+                </button>
             </div>
 
             {/* Active / Archive Switcher */}
