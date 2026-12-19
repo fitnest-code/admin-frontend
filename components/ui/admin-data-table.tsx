@@ -16,6 +16,8 @@ import {
 const CHECKBOX_COL = 48
 export type AdminDataTableColumn<T> = Omit<AdminTableColumnDef, 'label'> & {
   label: string
+  /** Header content when plain text is not enough (e.g. a plan badge); label stays for menus and a11y. */
+  header?: ReactNode
   render: (row: T) => ReactNode
   /** When set, header shows sort affordance; parent owns server/client sort. */
   sortState?: 'asc' | 'desc' | 'none'
@@ -82,7 +84,7 @@ export function AdminDataTable<T>({
 }) {
   const t = useT()
   const viewColumns: AdminTableColumnDef[] = columns.map(
-    ({ render: _r, sortState: _s, onSort: _o, skeleton: _k, ...rest }) => rest,
+    ({ render: _r, sortState: _s, onSort: _o, skeleton: _k, header: _h, ...rest }) => rest,
   )
 
   const {
@@ -261,7 +263,7 @@ export function AdminDataTable<T>({
                           )}
                         </button>
                       ) : (
-                        <span className="min-w-0 flex-1 truncate">{column.label}</span>
+                        <span className="min-w-0 flex-1 truncate">{column.header ?? column.label}</span>
                       )}
                     </div>
                     {fixed ? null : columnResizeHandles({

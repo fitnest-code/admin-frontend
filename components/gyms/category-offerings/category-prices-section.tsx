@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
+import { PlanBadge } from "@/components/subscriptions/plan-face";
 import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
 import { ApiError } from "@/lib/api/client";
 import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
@@ -86,7 +87,8 @@ export function CategoryPricesSection({
       label: copy.category,
       defaultWidth: 220,
       minWidth: 160,
-      maxWidth: 320,
+      maxWidth: 360,
+      flex: true,
       render: (chip) => (
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{chip.name}</span>
@@ -99,10 +101,10 @@ export function CategoryPricesSection({
     ...includedPackages.map((pkg) => ({
       id: `pkg-${pkg.id}`,
       label: `${pkg.name} · AZN`,
-      defaultWidth: 160,
-      minWidth: 120,
-      maxWidth: 260,
-      flex: true,
+      header: <PlanBadge id={pkg.id} name={pkg.name} />,
+      defaultWidth: 180,
+      minWidth: 140,
+      maxWidth: 220,
       render: (chip: GymCategoryChip) => {
         if (chip.role !== "SUB") return <span className={styles.muted} title={copy.mainPriceRowHint}>—</span>;
         const key = `${chip.categoryId}:${pkg.id}`;
