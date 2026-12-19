@@ -1,14 +1,13 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Copy, Download, Eye, MoreHorizontal } from 'lucide-react'
+import { Check, Copy, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { PaymentId } from '@/components/payments/payment-id'
 import { PaymentMethod, paymentMethodName } from '@/components/payments/payment-method'
 import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
@@ -17,7 +16,6 @@ import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.
 // shortcut: the history endpoint returns every payment, so paging is client-side; move to server paging if a customer gets hundreds.
 const PAGE_SIZE = 10
 const CARD = 'flex flex-col gap-4 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5'
-const MENU_ITEM = 'flex cursor-pointer items-center gap-2 px-2.5 py-2 text-[13px] text-[#14234b]'
 
 // payment-backend sends these already in Azerbaijani; English kept for older rows.
 const STATUS: Record<string, [string, StatusTone]> = {
@@ -101,32 +99,6 @@ export function PaymentsTab({ userId }: { userId: string }) {
       { id: 'transactionId', label: 'Tranzaksiya ID', defaultWidth: 140, minWidth: 120, maxWidth: 260, render: (r) => <PaymentId value={r.transactionId} fromBank={r.bankIdField === 'transactionId'} truncate /> },
       { id: 'orderId', label: 'Sifariş ID', defaultWidth: 110, minWidth: 110, maxWidth: 240, render: (r) => <PaymentId value={r.orderId} fromBank={r.bankIdField === 'orderId'} truncate /> },
       { id: 'rrn', label: 'RRN', defaultWidth: 150, minWidth: 100, maxWidth: 220, render: (r) => <PaymentId value={r.rrn} fromBank truncate /> },
-      {
-        id: 'actions',
-        label: '',
-        defaultWidth: 56,
-        minWidth: 56,
-        maxWidth: 56,
-        reorderable: false,
-        hideable: false,
-        render: (r) => (
-          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label="Əməliyyatlar" className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] hover:bg-[#eef3f6] hover:text-[#14234b]">
-                  <MoreHorizontal size={16} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[220px] rounded-[8px] border border-[#e6ebf0] p-1">
-                <DropdownMenuItem className={MENU_ITEM} onClick={() => setSelected(r)}><Eye size={14} />Ətraflı bax</DropdownMenuItem>
-                {r.transactionId ? <DropdownMenuItem className={MENU_ITEM} onClick={() => copy(r.transactionId, 'Tranzaksiya ID')}><Copy size={14} />Tranzaksiya ID-ni kopyala</DropdownMenuItem> : null}
-                {r.orderId ? <DropdownMenuItem className={MENU_ITEM} onClick={() => copy(r.orderId, 'Sifariş ID')}><Copy size={14} />Sifariş ID-ni kopyala</DropdownMenuItem> : null}
-                <DropdownMenuItem className={MENU_ITEM} onClick={() => downloadReceipt(r)}><Download size={14} />Qəbzi yüklə</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
-      },
     ],
     [],
   )
@@ -146,7 +118,8 @@ export function PaymentsTab({ userId }: { userId: string }) {
       ) : (
         <AdminDataTable
           fixed
-          storageKey="customer-payments-v2"
+          storageKey="customer-payments-v3"
+          onRowClick={setSelected}
           columns={columns}
           rows={rows}
           getRowId={(r) => r.transactionId || r.orderId || r.dateTime}
@@ -162,31 +135,57 @@ export function PaymentsTab({ userId }: { userId: string }) {
   )
 }
 
+function CopyButton({ value, label }: { value?: string; label: string }) {
+  const [done, setDone] = useState(false)
+  if (!value) return null
+  return (
+    <button
+      type="button"
+      aria-label={`${label} kopyala`}
+      title="Kopyala"
+      onClick={() => { copy(value, label); setDone(true); setTimeout(() => setDone(false), 1500) }}
+      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#64748b] hover:bg-[#eef3f6] hover:text-[#14234b]"
+    >
+      {done ? <Check size={14} className="text-[#0e7c8c]" /> : <Copy size={14} />}
+    </button>
+  )
+}
+
 function PaymentDetail({ payment, onClose }: { payment: UserPaymentHistoryItem; onClose: () => void }) {
   const [label, tone] = statusOf(payment.status)
-  const rows: [string, React.ReactNode][] = [
-    ['Status', <StatusBadge key="s" tone={tone}>{label}</StatusBadge>],
-    ['Məbləğ', <span key="a" className="font-semibold tabular-nums">{money(payment.amount)}</span>],
-    ['Tarix', <span key="d" className="tabular-nums">{shownDate(payment.dateTime)}</span>],
-    ['Ödəniş üsulu', <PaymentMethod key="m" method={payment.paymentMethod} />],
-    ['Tranzaksiya ID', <PaymentId key="t" value={payment.transactionId} fromBank={payment.bankIdField === 'transactionId'} />],
-    ['Sifariş ID', <PaymentId key="o" value={payment.orderId} fromBank={payment.bankIdField === 'orderId'} />],
-    ['RRN', <PaymentId key="r" value={payment.rrn} fromBank />],
+  const ids: [string, string | undefined, boolean][] = [
+    ['Tranzaksiya ID', payment.transactionId, payment.bankIdField === 'transactionId'],
+    ['Sifariş ID', payment.orderId, payment.bankIdField === 'orderId'],
+    ['RRN', payment.rrn, true],
   ]
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[520px]">
-        <DialogHeader className="border-b border-[#eef1f4] px-5 pt-5 pb-4 text-left">
-          <DialogTitle className="text-[16px] font-semibold text-[#14234b]">Ödəniş</DialogTitle>
+        <DialogHeader className="sr-only">
+          <DialogTitle>Ödəniş</DialogTitle>
         </DialogHeader>
-        <dl className="divide-y divide-[#f1f5f9] px-5 py-2">
-          {rows.map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[130px_1fr] items-center gap-4 py-3">
+
+        {/* What happened: amount, state, when and how */}
+        <div className="flex flex-col gap-3 border-b border-[#eef1f4] px-5 pt-5 pb-5">
+          <span className="text-[12.5px] text-[#64748b]">Ödəniş · {shownDate(payment.dateTime)}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[26px] leading-8 font-semibold tabular-nums text-[#14234b]">{money(payment.amount)}</span>
+            <StatusBadge tone={tone} className="h-7 rounded-[4px] text-[13px]">{label}</StatusBadge>
+          </div>
+          <PaymentMethod method={payment.paymentMethod} />
+        </div>
+
+        {/* Numbers to look the payment up with; bank ones are tagged */}
+        <dl className="flex flex-col px-5 py-2">
+          {ids.map(([k, v, fromBank]) => (
+            <div key={k} className="grid grid-cols-[120px_1fr_auto] items-center gap-3 border-b border-[#f1f5f9] py-2.5 last:border-0">
               <dt className="text-[13px] text-[#64748b]">{k}</dt>
-              <dd className="min-w-0 break-all text-sm text-[#0f172a]">{v}</dd>
+              <dd className="min-w-0 text-sm text-[#0f172a]"><PaymentId value={v} fromBank={fromBank} /></dd>
+              <CopyButton value={v} label={k} />
             </div>
           ))}
         </dl>
+
         <div className="flex justify-end gap-2 border-t border-[#eef1f4] px-5 py-4">
           <button type="button" className="fn-control" onClick={() => downloadReceipt(payment)}><Download size={14} />Qəbzi yüklə</button>
         </div>
