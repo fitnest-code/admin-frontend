@@ -65,7 +65,8 @@ export function ColumnResizeHandle({
       title={`${label}. Drag to resize; double-click resets.`}
       className={cn(
         'absolute bottom-0 top-0 z-20 w-2 -translate-x-1/2 cursor-col-resize touch-none border-0 bg-transparent p-0',
-        edge === 'end' ? 'right-0 translate-x-1/2' : 'left-0',
+        // The last column's handle stays inside the table, so it never adds horizontal scroll.
+        edge === 'end' ? (trailingEnd ? 'right-0 translate-x-0' : 'right-0 translate-x-1/2') : 'left-0',
         'before:absolute before:inset-y-2 before:left-1/2 before:w-px before:-translate-x-1/2 before:rounded before:bg-[#d0d5dd] before:transition-colors',
         'hover:before:bg-[#00B4CC] focus-visible:outline-none focus-visible:before:bg-[#00B4CC]',
       )}

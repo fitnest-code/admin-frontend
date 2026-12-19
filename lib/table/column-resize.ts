@@ -109,7 +109,37 @@ export function layoutColumnWidths(
     total += width
   }
 
-  if (!containerWidth || containerWidth <= total || !list.length) {
+  if (!containerWidth || !list.length || containerWidth === total) {
+    return next
+  }
+
+  // Saved widths wider than the row (a smaller window, a wider sidebar): shrink the resizable
+  // columns, each in proportion to its room above its minimum, so the table stays inside the row.
+  if (total > containerWidth) {
+    let excess = total - Math.floor(containerWidth)
+    const shrinkers = list.filter((column) => column.resizable !== false)
+    const slack = (column: ResizableColumnDef) => next[column.id] - columnMinWidth(column)
+    const totalSlack = shrinkers.reduce((sum, column) => sum + slack(column), 0)
+    if (totalSlack <= excess) {
+      // Even at their minimums the columns do not fit; the table scrolls instead.
+      for (const column of shrinkers) next[column.id] = columnMinWidth(column)
+      return next
+    }
+    let taken = 0
+    for (const column of shrinkers) {
+      const cut = Math.floor((slack(column) * excess) / totalSlack)
+      next[column.id] -= cut
+      taken += cut
+    }
+    // Rounding leftovers, a pixel at a time from columns that still have room.
+    excess -= taken
+    for (const column of shrinkers) {
+      if (excess <= 0) break
+      if (slack(column) > 0) {
+        next[column.id] -= 1
+        excess -= 1
+      }
+    }
     return next
   }
 
