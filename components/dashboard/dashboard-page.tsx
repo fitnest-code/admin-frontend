@@ -146,22 +146,19 @@ function CardTitle({
       >
         <Icon size={18} aria-hidden="true" />
       </span>
-      {/* The explanation shows on hovering the title; a dotted underline says there is one. */}
+      {/* The explanation shows on hovering the title. */}
       {href ? (
         <Link
           href={href}
           title={info}
-          className={cn(
-            'text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]',
-            info && 'underline decoration-dotted decoration-muted-foreground/40 underline-offset-4',
-          )}
+          className="text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
         >
           {children}
         </Link>
       ) : (
         <span
           title={info}
-          className={cn('text-sm text-muted-foreground', info && 'cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-4')}
+          className="text-sm text-muted-foreground"
         >
           {children}
         </span>
@@ -189,7 +186,6 @@ function MetricCard({
   info,
   value,
   change,
-  note,
   values,
   kind,
   dateTo,
@@ -205,8 +201,6 @@ function MetricCard({
   /** null when its data failed to load, so a failure never reads as zero */
   value: string | null
   change?: ReactNode
-  /** One line each; empty ones are left out */
-  note?: Array<string | null>
   values?: number[] | null
   /** Bars for what happens on a day, a line for a running total */
   kind?: 'line' | 'bars'
@@ -230,11 +224,6 @@ function MetricCard({
           </p>
           {value === null ? null : change}
         </div>
-        {value === null
-          ? null
-          : note?.filter(Boolean).map((line) => (
-              <p key={line} className="mt-1 text-xs text-muted-foreground">{line}</p>
-            ))}
       </div>
       {percent === undefined ? (
         <Trend
@@ -583,14 +572,6 @@ export function DashboardPage() {
                 info="Uğurlu bank ödənişləri çıxılsın bankın təsdiqlədiyi geri qaytarmalar. FitCoin ilə tam ödənişlər və bankdan hələ köçürülməmiş taksitlər daxil deyil."
                 value={incomeFailed ? null : formatManat(finance.totalIncome)}
                 change={<Change value={finance?.incomeDeltaPct} suffix="%" />}
-                note={[
-                  refunds && refunds.count > 0
-                    ? `o cümlədən −${formatManat(refunds.amount)} geri qaytarma (${formatCount(refunds.count)})`
-                    : null,
-                  finance && finance.pendingBnplAmount > 0
-                    ? `taksit, köçürmə gözlənilir: ${formatManat(finance.pendingBnplAmount)}`
-                    : null,
-                ]}
                 values={finance?.incomeSparkline}
                 accent
                 dateTo={dateTo}
@@ -604,11 +585,6 @@ export function DashboardPage() {
                 info="Bankın seçilmiş dövrdə təsdiqlədiyi geri qaytarmalar. Faiz ödənilən məbləğdəki payıdır."
                 value={refunds ? formatManat(refunds.amount) : null}
                 change={<Change value={refunds?.deltaCount} invert />}
-                note={[
-                  refunds && refunds.pending.count > 0
-                    ? `gözləyir: ${formatCount(refunds.pending.count)}, ${formatManat(refunds.pending.amount)}`
-                    : null,
-                ]}
                 values={refunds?.sparkline}
                 accent
                 dateTo={dateTo}
@@ -622,11 +598,6 @@ export function DashboardPage() {
                 info="Müştərilərin uğurlu QR girişlərinə görə zallara hesablanmış məbləğ."
                 value={obligationFailed ? null : formatManat(finance.totalObligation)}
                 change={<Change value={finance?.obligationDeltaPct} suffix="%" invert />}
-                note={[
-                  finance && finance.obligationFromRefundedCustomers > 0
-                    ? `${formatManat(finance.obligationFromRefundedCustomers)} pulu qaytarılan müştərilərdən`
-                    : null,
-                ]}
                 values={finance?.obligationSparkline}
                 accent
                 dateTo={dateTo}
