@@ -123,7 +123,7 @@ export function GymPaymentsPage() {
         minWidth: 110,
         maxWidth: 180,
         render: (row) => (
-          <span className="block truncate text-right font-semibold tabular-nums">{AZN.format(Number(row.baseAmount) || 0)} ₼</span>
+          <span className="block truncate font-semibold tabular-nums">{AZN.format(Number(row.baseAmount) || 0)} ₼</span>
         ),
       },
     ],
