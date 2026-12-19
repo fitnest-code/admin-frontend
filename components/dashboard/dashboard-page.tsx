@@ -8,6 +8,7 @@ import {
   ArrowDown,
   BadgeCheck,
   Hourglass,
+  Layers,
   Medal,
   QrCode,
   RefreshCw,
@@ -289,42 +290,47 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
   return (
     <article
       style={{ '--metric': COLOR.cyan } as CSSProperties}
-      className="relative grid gap-5 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))] lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-10"
+      className="group relative grid gap-6 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))] lg:grid-cols-[200px_1fr_220px] lg:items-center lg:gap-8"
     >
       <div>
-        <Link
-          href={ACTIVE_LIST}
-          className="text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
-        >
+        <CardTitle icon={Layers} href={ACTIVE_LIST}>
           Bütün abunəliklər
-        </Link>
-        <div className="mt-1 flex items-center gap-3">
-          <p className="text-3xl font-semibold tracking-tight text-foreground">{formatCount(total.activeCount)}</p>
+        </CardTitle>
+        <div className="mt-3 flex items-center gap-3">
+          <p className="text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">{formatCount(total.activeCount)}</p>
           <Change value={total.delta} />
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+        <div className="flex h-2.5 gap-0.5" aria-hidden="true">
           {total.byDuration.map(({ months, share }, i) => (
-            <div key={months} style={{ width: `${share}%`, background: DURATION_COLOR[i] }} />
+            <div key={months} className="min-w-1 rounded-[3px]" style={{ width: `${share}%`, background: DURATION_COLOR[i] }} />
           ))}
         </div>
-        <ul className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-1.5 text-sm sm:grid-cols-4">
           {total.byDuration.map(({ months, count, share }, i) => (
-            <li key={months} className="flex items-center gap-2 text-muted-foreground">
-              <span className="size-2.5 rounded-full" style={{ background: DURATION_COLOR[i] }} aria-hidden="true" />
-              {months} ay
-              <span className="font-medium text-foreground">{formatCount(count)}</span>
-              <span className="text-xs">{share.toFixed(0)}%</span>
+            <li
+              key={months}
+              className="rounded-[6px] px-3 py-2"
+              style={{ background: `color-mix(in srgb, ${DURATION_COLOR[i]} 10%, transparent)` }}
+            >
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="size-2 rounded-[2px]" style={{ background: DURATION_COLOR[i] }} aria-hidden="true" />
+                {months} ay
+              </span>
+              <span className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
+              </span>
             </li>
           ))}
         </ul>
       </div>
-      <dl className="space-y-1.5 text-sm lg:w-56">
+      <dl className="divide-y divide-border text-sm lg:border-l lg:border-border lg:pl-6">
         {facts.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4">
+          <div key={label} className="flex justify-between gap-4 py-2 first:pt-0 last:pb-0">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium text-foreground">{value}</dd>
+            <dd className="font-semibold text-foreground tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -345,7 +351,7 @@ function PackageCard({ card }: { card: DashboardV2PackageCard }) {
           {card.packageName}
         </CardTitle>
         <div className="flex items-center gap-3">
-          <p className="text-3xl font-semibold tracking-tight text-foreground">
+          <p className="text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">
             {formatCount(card.activeCount)}
           </p>
           <Change value={card.activeDelta} />
