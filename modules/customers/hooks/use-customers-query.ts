@@ -74,14 +74,12 @@ export function useCustomerQrHistoryQuery(userId: string, params: QrHistoryParam
   })
 }
 
-export function useCustomerPaymentsQuery(userId: string) {
-  const locale = useI18nStore((s) => s.locale)
+export function useCustomerPaymentsQuery(userId: string, page: number, pageSize: number) {
   return useQuery({
-    queryKey: [...queryKeys.customers.payments(userId), locale],
-    queryFn: () => getUserPaymentHistory(userId),
+    queryKey: [...queryKeys.customers.payments(userId), page, pageSize],
+    queryFn: () => getUserPaymentHistory(userId, page, pageSize),
     enabled: Boolean(userId),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    placeholderData: (prev) => prev,
   })
 }
 

@@ -13,7 +13,6 @@ import { PaymentMethod, paymentMethodName } from '@/components/payments/payment-
 import { useCustomerPaymentsQuery } from '@/modules/customers/hooks/use-customers-query'
 import type { UserPaymentHistoryItem } from '@/modules/customers/types/customer.types'
 
-// shortcut: the history endpoint returns every payment, so paging is client-side; move to server paging if a customer gets hundreds.
 const PAGE_SIZE = 10
 const CARD = 'flex flex-col gap-4 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5'
 
@@ -58,8 +57,10 @@ function copy(value: string | undefined, label: string) {
   )
 }
 
-function downloadReceipt(row: UserPaymentHistoryItem) {
-  const content = [
+const rowId = (r: UserPaymentHistoryItem) => r.transactionId || r.orderId || r.dateTime
+
+function receiptText(row: UserPaymentHistoryItem) {
+  return [
     'FitNest qəbz',
     '=========================',
     `Tranzaksiya ID: ${row.transactionId || '—'}`,
@@ -71,14 +72,36 @@ function downloadReceipt(row: UserPaymentHistoryItem) {
     `Status: ${statusOf(row.status)[0]}`,
     '=========================',
   ].join('\n')
-  downloadBlob(`qebz-${row.transactionId || row.orderId || 'odenis'}.txt`, content, 'text/plain;charset=utf-8')
+}
+
+function downloadReceipt(row: UserPaymentHistoryItem) {
+  downloadBlob(`qebz-${row.transactionId || row.orderId || 'odenis'}.txt`, receiptText(row), 'text/plain;charset=utf-8')
+}
+
+/** One file with every selected receipt (browsers block many separate downloads). */
+function downloadReceipts(rows: UserPaymentHistoryItem[]) {
+  if (rows.length === 1) return downloadReceipt(rows[0])
+  downloadBlob(`qebzler-${rows.length}.txt`, rows.map(receiptText).join('\n\n'), 'text/plain;charset=utf-8')
 }
 
 export function PaymentsTab({ userId }: { userId: string }) {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<UserPaymentHistoryItem | null>(null)
-  const { data = [], isLoading, isError, refetch } = useCustomerPaymentsQuery(userId)
-  const rows = data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  // Kept across pages: id -> row, so receipts can be built without refetching.
+  const [picked, setPicked] = useState<Map<string, UserPaymentHistoryItem>>(new Map())
+  const { data, isLoading, isError, refetch } = useCustomerPaymentsQuery(userId, page, PAGE_SIZE)
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
+  const pickedOnPage = rows.filter((r) => picked.has(rowId(r))).length
+  const toggle = (list: UserPaymentHistoryItem[], on: boolean) =>
+    setPicked((prev) => {
+      const next = new Map(prev)
+      for (const r of list) {
+        if (on) next.set(rowId(r), r)
+        else next.delete(rowId(r))
+      }
+      return next
+    })
 
   const columns: AdminDataTableColumn<UserPaymentHistoryItem>[] = useMemo(
     () => [
@@ -107,7 +130,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
     <div className={CARD}>
       <div className="flex flex-col gap-0.5">
         <h2 className="text-[15px] font-semibold text-[#14234b]">Ödəniş məlumatları</h2>
-        <p className="text-[12.5px] text-[#64748b]">{isLoading ? ' ' : `${data.length} ödəniş`}</p>
+        <p className="text-[12.5px] text-[#64748b]">{isLoading ? '\u00a0' : `${total} ödəniş`}</p>
       </div>
 
       {isError ? (
@@ -122,13 +145,32 @@ export function PaymentsTab({ userId }: { userId: string }) {
           onRowClick={setSelected}
           columns={columns}
           rows={rows}
-          getRowId={(r) => r.transactionId || r.orderId || r.dateTime}
+          getRowId={rowId}
+          selection={{
+            headerChecked: rows.length > 0 && pickedOnPage === rows.length,
+            headerIndeterminate: pickedOnPage > 0 && pickedOnPage < rows.length,
+            onToggleAll: () => toggle(rows, pickedOnPage < rows.length),
+            isRowSelected: (id) => picked.has(String(id)),
+            onToggleRow: (id) => {
+              const row = rows.find((r) => rowId(r) === String(id))
+              if (row) toggle([row], !picked.has(rowId(row)))
+            },
+          }}
+          selectedCount={picked.size}
+          selectedLabel={`${picked.size} ödəniş seçilib`}
+          onClearSelection={() => setPicked(new Map())}
+          selectionActions={
+            <button type="button" className="fn-control" onClick={() => downloadReceipts([...picked.values()])}>
+              <Download size={14} />
+              Qəbzləri yüklə
+            </button>
+          }
           isLoading={isLoading}
           emptyTitle="Bu müştərinin ödənişi yoxdur."
         />
       )}
 
-      {data.length > PAGE_SIZE ? <TablePagination total={data.length} page={page} perPage={PAGE_SIZE} onChange={setPage} /> : null}
+      {!isError && total > 0 ? <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} /> : null}
 
       {selected ? <PaymentDetail payment={selected} onClose={() => setSelected(null)} /> : null}
     </div>

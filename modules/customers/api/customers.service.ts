@@ -93,8 +93,10 @@ export function getUserQrHistory(userId: string, p: QrHistoryParams) {
   )
 }
 
-export function getUserPaymentHistory(userId: string) {
-  return apiGet<UserPaymentHistoryItem[]>(`/api/v1/admin/payments/user/${userId}/history`)
+export function getUserPaymentHistory(userId: string, page: number, pageSize: number) {
+  return apiGet<{ items: UserPaymentHistoryItem[]; total: number }>(`/api/v1/admin/payments/user/${userId}/history`, {
+    params: { page, pageSize },
+  })
 }
 
 export function getCustomerCurrentSubscription(userId: string) {
