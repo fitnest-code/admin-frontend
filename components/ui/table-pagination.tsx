@@ -30,6 +30,7 @@ export function TablePagination({
   perPage,
   onChange,
   onPerPageChange,
+  perPageOptions = PER_PAGE_OPTIONS,
   className,
 }: {
   total: number
@@ -37,6 +38,8 @@ export function TablePagination({
   perPage: number
   onChange: (page: number) => void
   onPerPageChange?: (perPage: number) => void
+  /** Page sizes offered; grids use multiples of their column count. */
+  perPageOptions?: number[]
   className?: string
 }) {
   const t = useT().common
@@ -112,7 +115,7 @@ export function TablePagination({
               onChange={(e) => onPerPageChange(Number(e.target.value))}
               className="h-8 cursor-pointer appearance-none rounded-lg bg-transparent pr-6 pl-2 font-medium text-[#00b4cc] tabular-nums outline-none hover:bg-[#00b4cc]/10 focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
             >
-              {PER_PAGE_OPTIONS.map((n) => (
+              {perPageOptions.map((n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>

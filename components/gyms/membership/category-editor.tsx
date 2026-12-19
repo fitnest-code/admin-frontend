@@ -169,6 +169,7 @@ export function CategoryEditor({
           </button>
         ))}
       </div>
+      <div className="mt-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
         <span className="text-[12px] text-[#64748b]">{categories.length} seçilib</span>
@@ -196,7 +197,7 @@ export function CategoryEditor({
                 }
               }}
               className={cn(
-                "group flex h-11 cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 text-[13.5px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-[#00b4cc]/20",
+                "group flex h-10 cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 text-[13.5px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-[#00b4cc]/20",
                 on ? "border-[#00b4cc] bg-[#00b4cc]/[0.06] text-[#14234b]" : "border-[#e6ebf0] bg-white text-[#476c8c] hover:border-[#c9d3dc]",
                 disabled && "cursor-not-allowed opacity-60",
               )}
@@ -205,7 +206,7 @@ export function CategoryEditor({
                 {on && <Check size={12} strokeWidth={3} />}
               </span>
               <ServiceIcon text={svc.name} picked={svc.icon} size={20} className="rounded-[4px]" />
-              <span className="min-w-0 flex-1 truncate">{svc.name}</span>
+              <span className="min-w-0 flex-1 truncate" title={svc.name}>{svc.name}</span>
               {(
                 <button
                   type="button"
@@ -288,13 +289,14 @@ export function CategoryEditor({
               setName(query.trim());
               setCreating({ mode: "new" });
             }}
-            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-dashed border-[#c9d3dc] bg-[#fafbfc] text-[13px] font-medium text-[#476c8c] transition-colors hover:border-[#00b4cc] hover:text-[#00b4cc] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-dashed border-[#c9d3dc] bg-[#fafbfc] text-[13px] font-medium text-[#476c8c] transition-colors hover:border-[#00b4cc] hover:text-[#00b4cc] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={16} /> Yeni xidmət
           </button>
         )}
       </div>
-      <TablePagination total={found.length} page={page} perPage={perPage} onChange={setPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />
+      <TablePagination total={found.length} page={page} perPage={perPage} perPageOptions={[12, 24, 48, 96]} onChange={setPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />
+      </div>
     </section>
   );
 }
