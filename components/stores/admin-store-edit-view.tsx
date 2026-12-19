@@ -4,7 +4,7 @@ import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ImagePlus, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Edit3, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api/client";
 import { IStoreStep2Payload } from "@/lib/types/stores";
@@ -17,10 +17,13 @@ import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
 import { useGetAddressByCoords } from "@/lib/query/location-query";
 import { AZ_CITIES, BAKI_RAYONS, isBakiCity } from "@/lib/constants/az-cities";
 import LocationPickerMap from "@/components/ui/location-picker-map";
+import { SearchSelect } from "@/components/ui/search-select";
+import { PlanBadge } from "@/components/subscriptions/plan-face";
 
 const field =
   "h-9 w-full min-w-0 rounded-[8px] border border-[#011729]/[0.1] bg-white px-3 text-sm text-[#14234b] outline-none transition-colors placeholder:text-[#94a3b8] hover:border-[#011729]/[0.18] focus:border-[#00b4cc] focus:ring-2 focus:ring-[#00b4cc]/20";
-const newRowId = () => Math.random().toString(36).slice(2, 11);
+const compactSelect = "h-9 rounded-[8px] border-[#011729]/[0.1] text-sm font-normal";
+const PHOTO_BTN = "flex size-7 cursor-pointer items-center justify-center rounded-[4px] bg-white shadow-sm transition-colors hover:bg-[#f6f8fa]";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -52,7 +55,9 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
   const [rayon, setRayon] = useState("");
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState<IStoreStep2Payload>(defaultContact);
-  const [discounts, setDiscounts] = useState<{ id: string; packageId: string; discount: string }[]>([]);
+  // packageId -> percent as typed; an empty field means no discount for that package
+  const [discounts, setDiscounts] = useState<Record<string, string>>({});
+  const photoInput = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const imagePreview = useObjectUrl(imageFile) ?? coverUrl;
@@ -146,15 +151,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
       workHours: { ...data.workHours },
     });
     setIsUpdatingFromCoords(false);
-    setDiscounts(
-      data.discounts.length > 0
-        ? [...data.discounts].sort((a, b) => a.packageId - b.packageId).map((d) => ({
-            id: newRowId(),
-            packageId: String(d.packageId),
-            discount: String(d.discountPercent),
-          }))
-        : [{ id: newRowId(), packageId: "", discount: "10" }]
-    );
+    setDiscounts(Object.fromEntries(data.discounts.map((d) => [String(d.packageId), String(d.discountPercent)])));
   }, [data]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -167,6 +164,8 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
   async function handleSave() {
     if (!name.trim()) return toast.error("Mağaza adı mütləqdir");
     if (!address.trim()) return toast.error("Ünvan mütləqdir");
+    const badPercent = Object.values(discounts).some((v) => v.trim() !== "" && !(Number(v) >= 0 && Number(v) <= 100));
+    if (badPercent) return toast.error("Endirim 0 ilə 100 arasında olmalıdır");
 
     const patchData: AdminStorePatchData = {
       name: name.trim(),
@@ -178,9 +177,9 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
       socialUrlProvided: true,
       workHours: { ...contact.workHours },
       workHoursProvided: true,
-      discounts: discounts
-        .filter(d => d.packageId)
-        .map(d => ({ packageId: Number(d.packageId), discountPercent: Number(d.discount) })),
+      discounts: Object.entries(discounts)
+        .filter(([, v]) => v.trim() !== "")
+        .map(([packageId, v]) => ({ packageId: Number(packageId), discountPercent: Number(v) })),
       address: address.trim(),
       city: city.trim() || undefined,
       rayon: isBakiCity(city) ? (rayon.trim() || undefined) : undefined,
@@ -209,9 +208,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
   );
 
   const back = () => router.push(`/stores/${storeId}`);
-  const updateDiscount = (id: string, patch: Partial<{ packageId: string; discount: string }>) =>
-    setDiscounts((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const canAddDiscount = !allPackages || discounts.length < allPackages.length;
+  const packages = [...(allPackages ?? [])].sort((a, b) => a.id - b.id);
 
   return (
     <div className="flex w-full flex-col gap-5 font-sans">
@@ -244,28 +241,34 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
 
       <div className="grid gap-8 rounded-xl border border-[#ececed] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <div className="overflow-hidden rounded-lg border border-[#ececed]">
-              {imagePreview ? (
-                // eslint-disable-next-line @next/next/no-img-element -- local preview or backend media stream URL
+          <div className="group relative overflow-hidden rounded-lg border border-[#ececed]">
+            <input ref={photoInput} type="file" hidden accept="image/*" onChange={handleImageChange} />
+            {imagePreview ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- local preview or backend media stream URL */}
                 <img src={imagePreview} alt={name} className="h-[260px] w-full object-cover" />
-              ) : (
-                <div className="flex h-[260px] items-center justify-center bg-[#f7f9fb] text-sm text-[#476c8c]">Şəkil yoxdur</div>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <label className="fn-control">
-                <ImagePlus />
-                <span>{imagePreview ? "Şəkli dəyiş" : "Şəkil yüklə"}</span>
-                <input type="file" hidden accept="image/*" onChange={handleImageChange} />
-              </label>
-              {imageFile && (
-                <button type="button" onClick={() => setImageFile(null)} className="fn-control is-ghost">
-                  <Undo2 />
-                  <span>Seçimi ləğv et</span>
-                </button>
-              )}
-            </div>
+                <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <button type="button" title="Dəyiş" aria-label="Şəkli dəyiş" onClick={() => photoInput.current?.click()} className={`${PHOTO_BTN} text-[#14234b]`}>
+                    <Edit3 size={14} />
+                  </button>
+                  {/* The update API can't remove a stored photo, so Sil only drops a newly chosen one. */}
+                  {imageFile && (
+                    <button type="button" title="Sil" aria-label="Seçilmiş şəkli sil" onClick={() => setImageFile(null)} className={`${PHOTO_BTN} text-[#e5484d]`}>
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => photoInput.current?.click()}
+                className="flex h-[260px] w-full cursor-pointer flex-col items-center justify-center gap-2 bg-[#f7f9fb] text-sm text-[#476c8c] transition-colors hover:bg-[#f0f4f7]"
+              >
+                <ImagePlus size={20} />
+                <span>Şəkil yüklə</span>
+              </button>
+            )}
           </div>
 
           <div>
@@ -311,26 +314,30 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
           <div>
             <h2 className="mb-2 text-sm font-semibold text-[#14234b]">Ünvan</h2>
             <Field label="Şəhər">
-              <select
-                className={field}
+              <SearchSelect
                 value={city}
-                onChange={(e) => {
-                  setCity(e.target.value);
-                  if (!isBakiCity(e.target.value)) setRayon("");
+                onChange={(next) => {
+                  setCity(next);
+                  if (!isBakiCity(next)) setRayon("");
                 }}
-              >
-                <option value="">Şəhər seçin</option>
-                {city && !(AZ_CITIES as readonly string[]).includes(city) && <option value={city}>{city}</option>}
-                {AZ_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+                options={AZ_CITIES}
+                placeholder="Şəhər seçin"
+                searchPlaceholder="Şəhər axtar..."
+                aria-label="Şəhər"
+                className={compactSelect}
+              />
             </Field>
             {isBakiCity(city) && (
               <Field label="Rayon">
-                <select className={field} value={rayon} onChange={(e) => setRayon(e.target.value)}>
-                  <option value="">Rayon seçin</option>
-                  {rayon && !(BAKI_RAYONS as readonly string[]).includes(rayon) && <option value={rayon}>{rayon}</option>}
-                  {BAKI_RAYONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
+                <SearchSelect
+                  value={rayon}
+                  onChange={setRayon}
+                  options={BAKI_RAYONS}
+                  placeholder="Rayon seçin"
+                  searchPlaceholder="Rayon axtar..."
+                  aria-label="Rayon"
+                  className={compactSelect}
+                />
               </Field>
             )}
             <Field label="Küçə, bina">
@@ -370,47 +377,23 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#14234b]">Paket endirimləri</h2>
-              <button
-                type="button"
-                disabled={!canAddDiscount}
-                onClick={() => setDiscounts([...discounts, { id: newRowId(), packageId: "", discount: "10" }])}
-                className="fn-control is-ghost"
-              >
-                <Plus />
-                <span>Əlavə et</span>
-              </button>
-            </div>
-            {discounts.map((d) => (
-              <div key={d.id} className="grid min-h-12 grid-cols-[1fr_96px_32px] items-center gap-2">
-                <select aria-label="Paket" className={field} value={d.packageId} onChange={(e) => updateDiscount(d.id, { packageId: e.target.value })}>
-                  <option value="">Paket seçin</option>
-                  {allPackages
-                    ?.filter((p) => String(p.id) === d.packageId || !discounts.some((o) => o.packageId === String(p.id)))
-                    .map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <div className="relative">
+            <h2 className="mb-2 text-sm font-semibold text-[#14234b]">Paket endirimləri</h2>
+            {packages.map((p) => (
+              <div key={p.id} className="flex min-h-12 items-center justify-between gap-4">
+                <PlanBadge className="min-w-[96px]" id={p.id} name={p.name} />
+                <div className="relative w-28">
                   <input
-                    aria-label="Endirim faizi"
+                    aria-label={`${p.name} endirimi`}
                     type="number"
                     min={0}
                     max={100}
-                    className={`${field} pr-7 tabular-nums`}
-                    value={d.discount}
-                    onChange={(e) => updateDiscount(d.id, { discount: e.target.value })}
+                    placeholder="—"
+                    className={`${field} pr-7 text-right tabular-nums`}
+                    value={discounts[String(p.id)] ?? ""}
+                    onChange={(e) => setDiscounts((prev) => ({ ...prev, [String(p.id)]: e.target.value }))}
                   />
                   <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-[#476c8c]">%</span>
                 </div>
-                <button
-                  type="button"
-                  aria-label="Sil"
-                  title="Sil"
-                  onClick={() => setDiscounts(discounts.filter((r) => r.id !== d.id))}
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#fdecec] hover:text-[#c62a2f]"
-                >
-                  <Trash2 size={16} />
-                </button>
               </div>
             ))}
           </div>

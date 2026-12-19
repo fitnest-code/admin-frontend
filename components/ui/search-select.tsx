@@ -17,6 +17,7 @@ export function SearchSelect({
   emptyText = 'Heç nə tapılmadı',
   invalid = false,
   'aria-label': ariaLabel,
+  className,
 }: {
   value: string
   onChange: (value: string) => void
@@ -26,6 +27,8 @@ export function SearchSelect({
   emptyText?: string
   invalid?: boolean
   'aria-label'?: string
+  /** Trigger overrides, e.g. a smaller height in dense forms. */
+  className?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -78,6 +81,7 @@ export function SearchSelect({
             'transition-[border-color,box-shadow] hover:border-[#c9d3dc] focus-visible:border-[#00b4cc] focus-visible:ring-3 focus-visible:ring-[#00b4cc]/15',
             open && 'border-[#00b4cc] ring-3 ring-[#00b4cc]/15',
             invalid && 'border-[#e5484d] hover:border-[#e5484d]',
+            className,
           )}
         >
           <span className={cn('truncate', value ? 'text-[#14234b]' : 'font-normal text-[#94a3b8]')}>{value || placeholder}</span>
