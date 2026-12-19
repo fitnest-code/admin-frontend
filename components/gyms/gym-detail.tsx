@@ -180,9 +180,9 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const [showWarning, setShowWarning] = useState(false)
 
   useEffect(() => {
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTabState(tabParam)
-    }
+    if (!tabParam) return
+    if (tabParam !== activeTab) setActiveTabState(tabParam)
+    if (tabParam !== currentTab) setCurrentTab(tabParam)
   }, [tabParam])
 
   const setActiveTab = (tabKey: string) => {
@@ -199,9 +199,17 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
   }
 
+  // A ?tab= link (e.g. from the gym payouts report) beats the last tab kept from an earlier visit,
+  // including when that saved tab is restored from localStorage after this page has mounted.
   useEffect(() => {
-    if (currentTab && currentTab !== activeTab) {
-      setActiveTab(currentTab)
+    if (!tabParam) return
+    return useGymStore.persist.onFinishHydration(() => useGymStore.getState().setCurrentTab(tabParam))
+  }, [tabParam])
+  useEffect(() => {
+    // Read the live value: the render's copy can still hold the restored tab that the effects above just replaced.
+    const wanted = useGymStore.getState().currentTab
+    if (wanted && wanted !== activeTab) {
+      setActiveTab(wanted)
     }
   }, [currentTab])
 
