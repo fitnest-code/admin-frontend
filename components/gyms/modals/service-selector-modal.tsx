@@ -6,6 +6,7 @@ import { useSupportedServices, useCreateSupportedService } from "@/lib/query/gym
 import { useGymStore } from "@/lib/store/gym-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { matchesSearch } from "@/lib/search";
 
 interface ServiceSelectorModalProps {
   onClose: () => void;
@@ -30,7 +31,7 @@ export function ServiceSelectorModal({
   const [localSelection, setLocalSelection] = useState<string[]>(selectedServiceNames);
 
   const filteredServices = allServices?.filter(s => 
-    s.name.toLowerCase().includes(search.toLowerCase())
+    matchesSearch(search, s.name)
   ) || [];
 
   const toggleService = (name: string) => {

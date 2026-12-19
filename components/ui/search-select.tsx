@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { matchesSearch } from '@/lib/search'
 
-const fold = (text: string) => text.toLocaleLowerCase('az')
 
 /** A form dropdown in the admin style, with a search box for long lists (cities, districts). */
 export function SearchSelect({
@@ -34,7 +34,7 @@ export function SearchSelect({
 
   // A saved value that is no longer in the list still shows and stays selectable.
   const all = useMemo(() => (value && !options.includes(value) ? [value, ...options] : [...options]), [options, value])
-  const shown = useMemo(() => all.filter((o) => fold(o).includes(fold(query.trim()))), [all, query])
+  const shown = useMemo(() => all.filter((o) => matchesSearch(query, o)), [all, query])
 
   useEffect(() => {
     if (!open) return

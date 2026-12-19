@@ -13,6 +13,7 @@ export function ListSearch({ value, onChange, placeholder }: { value: string; on
       <input
         type="search"
         value={value}
+        maxLength={100}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}

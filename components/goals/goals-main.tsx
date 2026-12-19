@@ -9,6 +9,7 @@ import GoalModal, { GoalFormData } from "./modals/goal-modal";
 import { SuccessAnimationModal } from "../ui/success-animation-modal";
 import { ConfirmDeleteModal } from "../gyms/modals/confirm-delete-modal";
 import { useI18nStore, useT } from "@/lib/i18n";
+import { matchesSearch } from "@/lib/search";
 
 export default function GoalsMain() {
   const t = useT();
@@ -30,8 +31,7 @@ export default function GoalsMain() {
 
   const filteredGoals = (goals || []).filter(
     (g: IGoal) =>
-      g.title.toLowerCase().includes(search.toLowerCase()) ||
-      g.code.toLowerCase().includes(search.toLowerCase())
+      matchesSearch(search, g.title, g.code)
   );
 
   const handleSave = async (data: GoalFormData, translations?: Record<string, Record<string, string>>) => {

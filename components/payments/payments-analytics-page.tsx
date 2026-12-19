@@ -183,6 +183,7 @@ function getRangeDateValues(range?: DateRange) {
 }
 
 import { useT } from '@/lib/i18n'
+import { matchesSearch } from '@/lib/search'
 
 function FinanceTabs({ active, onChange }: { active: FinanceTab; onChange: (tab: FinanceTab) => void }) {
   const t = useT()
@@ -818,14 +819,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
     return rows.filter((item) => {
       if (kind !== 'all' && item.cardBrand && !item.cardBrand.toLowerCase().includes(kind.toLowerCase())) return false
       if (status !== 'all' && item.status && !item.status.toLowerCase().includes(status.toLowerCase())) return false
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const matchOwner = item.owner?.toLowerCase().includes(q)
-        const matchId = [item.transactionId, item.orderId, item.rrn].some((id) => id?.toLowerCase().includes(q))
-        const matchPan = item.maskedPan?.toLowerCase().includes(q)
-        const matchDesc = item.description?.toLowerCase().includes(q)
-        if (!matchOwner && !matchId && !matchPan && !matchDesc) return false
-      }
+      if (!matchesSearch(searchQuery, item.owner, item.transactionId, item.orderId, item.rrn, item.maskedPan, item.description)) return false
       if (startDate && item.occurredAt) {
         if (parseOccurredAt(item.occurredAt) < startDate) return false
       }

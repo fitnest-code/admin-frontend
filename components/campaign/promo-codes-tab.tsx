@@ -10,6 +10,7 @@ import {
   usePromoCampaigns,
   usePromoCampaignSummary,
 } from '@/lib/query/use-promo-campaigns'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 
 const statusLabels: Record<PromoCampaignStatus, string> = {
   DRAFT: 'Qaralama', SCHEDULED: 'Planlaşdırılmış', ACTIVE: 'Aktiv',
@@ -34,7 +35,9 @@ export function PromoCodesTab({ createRequested = false, onCreateOpenChange }: {
   const [status, setStatus] = useState<PromoCampaignStatus | undefined>()
   const [showCreate, setShowCreate] = useState(false)
   const { data: summary, isLoading: summaryLoading } = usePromoCampaignSummary()
-  const { data, isLoading } = usePromoCampaigns(search, status)
+  // Wait until typing pauses: one request per search, not per keystroke.
+  const debouncedSearch = useDebouncedValue(search.trim())
+  const { data, isLoading } = usePromoCampaigns(debouncedSearch, status)
   const campaigns = data?.content ?? []
 
   useEffect(() => {

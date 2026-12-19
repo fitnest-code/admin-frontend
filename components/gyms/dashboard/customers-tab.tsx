@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { ChevronDown, Check, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { matchesSearch } from '@/lib/search'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type EntryResult = 'success' | 'error'
@@ -65,15 +66,7 @@ export function CustomersTab() {
   const filtered = MOCK_ENTRIES
     .filter((e) => {
       if (filter !== 'all' && e.result !== filter) return false
-      if (query) {
-        const q = query.toLowerCase()
-        return (
-          e.fullName.toLowerCase().includes(q) ||
-          e.customerId.includes(q) ||
-          e.phone.includes(q)
-        )
-      }
-      return true
+      return matchesSearch(query, e.fullName, e.customerId, e.phone)
     })
 
   const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)

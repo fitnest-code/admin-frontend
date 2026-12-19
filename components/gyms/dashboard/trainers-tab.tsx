@@ -15,6 +15,7 @@ import { useI18nStore } from "@/lib/i18n";
 import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
 import { ListSearch } from "@/components/ui/list-toolbar";
 import { ITrainer } from "@/lib/types/gym";
+import { foldSearch } from "@/lib/search";
 
 const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   AZ: {
@@ -97,11 +98,7 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
 // shortcut: loads up to 100 trainers per gym and searches/pages in the browser (the API has no search); add a server-side search param if a gym ever has more.
 const FETCH_LIMIT = 100;
 
-const fold = (v: unknown) =>
-  String(v ?? "")
-    .replace(/İ/g, "i").replace(/I/g, "ı")
-    .toLocaleLowerCase("az")
-    .replace(/ı/g, "i").replace(/ə/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g");
+const fold = foldSearch;
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 type TrainerRow = ITrainer & { categoryIds?: number[]; lessonTypeIds?: number[] };
 const namesOf = (ids: number[] | undefined, names: Map<number, string>) =>

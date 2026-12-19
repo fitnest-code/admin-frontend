@@ -10,6 +10,9 @@ import { iconToPngFile } from "@/lib/icon-to-file";
 import { useCreateSupportedService, useUpdateSupportedService } from "@/lib/query/gym-query";
 import type { SupportedServiceResponse } from "@/lib/types/gym";
 import { cn } from "@/lib/utils";
+import { matchesSearch } from "@/lib/search";
+import { ListSearch } from "@/components/ui/list-toolbar";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { useMembershipCopy } from "@/lib/i18n/membership";
 import { TIERS, type PolicyDraft, type Tier } from "@/lib/types/membership";
 import { tierName } from "@/lib/membership/policy";
@@ -50,6 +53,9 @@ export function CategoryEditor({
   const [name, setName] = useState("");
   const [icon, setIcon] = useState<string | undefined>();
   const [iconFile, setIconFile] = useState<File | null>(null);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(12);
   useEffect(() => {
     if (!includedTiers.includes(tier) && includedTiers[0]) setTier(includedTiers[0]);
   }, [includedTiers, tier]);
@@ -68,6 +74,9 @@ export function CategoryEditor({
       .filter((n, i, all) => all.findIndex((m) => sameName(m, n)) === i && !services.some((s) => sameName(s.name, n)))
       .map((n) => ({ name: n, icon: undefined as string | undefined, own: true, id: undefined as number | undefined })),
   ];
+  // ~200 services at most, all loaded: search and page in the browser.
+  const found = cards.filter((s) => matchesSearch(query, s.name));
+  const pageCards = found.slice((page - 1) * perPage, page * perPage);
   const update = (next: string[]) =>
     onChange({
       ...draft,
@@ -160,8 +169,17 @@ export function CategoryEditor({
           </button>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
+        <span className="text-[12px] text-[#64748b]">{categories.length} seçilib</span>
+      </div>
+      {query.trim() && !found.length ? (
+        <p className="rounded-[6px] border border-dashed border-[#dfe5eb] bg-[#fafbfc] px-4 py-4 text-[13px] text-[#64748b]">
+          “{query.trim()}” adlı xidmət yoxdur. Aşağıdakı “Yeni xidmət” ilə əlavə edin.
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((svc) => {
+        {pageCards.map((svc) => {
           const on = categories.some((v) => sameName(v, svc.name));
           return (
             <div
@@ -266,13 +284,17 @@ export function CategoryEditor({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => setCreating({ mode: "new" })}
+            onClick={() => {
+              setName(query.trim());
+              setCreating({ mode: "new" });
+            }}
             className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-dashed border-[#c9d3dc] bg-[#fafbfc] text-[13px] font-medium text-[#476c8c] transition-colors hover:border-[#00b4cc] hover:text-[#00b4cc] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={16} /> Yeni xidmət
           </button>
         )}
       </div>
+      <TablePagination total={found.length} page={page} perPage={perPage} onChange={setPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />
     </section>
   );
 }

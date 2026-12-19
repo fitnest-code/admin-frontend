@@ -13,6 +13,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
+import { matchesSearch } from '@/lib/search'
 
 export function ZallarList() {
   const router = useRouter()
@@ -100,15 +101,7 @@ export function ZallarList() {
 
   const filtered = useMemo(() => {
     let list = [...zallar]
-    if (query.trim()) {
-      const q = query.toLowerCase()
-      list = list.filter(
-        (z) =>
-          z.name.toLowerCase().includes(q) ||
-          z.city.toLowerCase().includes(q) ||
-          z.address.toLowerCase().includes(q),
-      )
-    }
+    list = list.filter((z) => matchesSearch(query, z.name, z.city, z.address))
     switch (sortValue) {
       case 'az':      list.sort((a, b) => a.name.localeCompare(b.name)); break
       case 'za':      list.sort((a, b) => b.name.localeCompare(a.name)); break

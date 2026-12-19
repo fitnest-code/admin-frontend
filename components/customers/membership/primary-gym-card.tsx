@@ -72,7 +72,7 @@ function ChangePrimaryDialog({
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
-      setQuery(search);
+      setQuery(search.trim());
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);

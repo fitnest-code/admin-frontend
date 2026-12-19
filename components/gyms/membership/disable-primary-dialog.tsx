@@ -65,7 +65,7 @@ export function DisablePrimaryDialog({
   }));
   useEffect(() => {
     const timer = setTimeout(() => {
-      setQuery(search);
+      setQuery(search.trim());
       setPage(0);
     }, 300);
     return () => clearTimeout(timer);

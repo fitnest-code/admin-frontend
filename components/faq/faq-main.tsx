@@ -9,6 +9,7 @@ import { SuccessAnimationModal } from "../ui/success-animation-modal";
 import { CustomerPagination as Pagination } from "../customers/list/customer-list-table";
 import FAQModal from "./modals/faq-modal";
 import FAQCategoryModal from "./modals/category-modal";
+import { matchesSearch } from "@/lib/search";
 
 export default function FaqPage() {
   const t = useT();
@@ -65,8 +66,7 @@ export default function FaqPage() {
   const filteredFaqs = searchQuery
     ? faqItems.filter(
         (faq: FAQ) =>
-          faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
+          matchesSearch(searchQuery, faq.question, faq.answer)
       )
     : faqItems;
 

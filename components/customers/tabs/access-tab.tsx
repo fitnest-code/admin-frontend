@@ -8,6 +8,7 @@ import { useCustomerQrHistoryQuery } from '@/modules/customers/hooks/use-custome
 import type { QrHistoryItem } from '@/modules/customers/types/customer.types'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { matchesSearch } from '@/lib/search'
 
 const PAGE_SIZE = 5
 
@@ -64,14 +65,7 @@ export function AccessTab({ userId }: { userId: string }) {
   }, [])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const base = q
-      ? data.filter((r) =>
-          r.gymName.toLowerCase().includes(q) ||
-          r.platform.toLowerCase().includes(q) ||
-          r.status.toLowerCase().includes(q),
-        )
-      : data
+    const base = data.filter((r) => matchesSearch(search, r.gymName, r.platform, r.status))
     return sortRows(base, sort)
   }, [data, search, sort])
 
