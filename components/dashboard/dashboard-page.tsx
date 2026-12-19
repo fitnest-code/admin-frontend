@@ -106,14 +106,14 @@ function Change({
   )
 }
 
-function CardShell({ color, accent, children }: { color: string; accent?: boolean; children: ReactNode }) {
+function CardShell({ color, children }: { color: string; children: ReactNode }) {
   return (
     <article
       style={{ '--metric': color } as CSSProperties}
       className={cn(
         'group relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))]',
         // On hover, the same look as the customers page stat card.
-        accent && 'hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))]',
+        'hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))]',
       )}
     >
       {children}
@@ -125,11 +125,9 @@ function CardTitle({
   icon: Icon,
   href,
   info,
-  accent,
   children,
 }: {
   icon: LucideIcon
-  accent?: boolean
   /** Makes the whole card open this page */
   href?: string
   info?: string
@@ -141,7 +139,7 @@ function CardTitle({
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-xl',
           'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)] transition-colors duration-200',
-          accent && 'group-hover:bg-[var(--metric)] group-hover:text-white',
+          'group-hover:bg-[var(--metric)] group-hover:text-white',
         )}
       >
         <Icon size={18} aria-hidden="true" />
@@ -187,11 +185,9 @@ function MetricCard({
   value,
   change,
   values,
-  kind,
   dateTo,
   formatValue = formatCount,
   percent,
-  accent,
 }: {
   title: string
   icon: LucideIcon
@@ -202,24 +198,20 @@ function MetricCard({
   value: string | null
   change?: ReactNode
   values?: number[] | null
-  /** Bars for what happens on a day, a line for a running total */
-  kind?: 'line' | 'bars'
   /** Day of the last value */
   dateTo?: string
   formatValue?: (value: number) => string
   /** Shows a share bar in place of the trend line */
   percent?: number
-  /** Tinted card with a solid icon */
-  accent?: boolean
 }) {
   return (
-    <CardShell color={color} accent={accent}>
+    <CardShell color={color}>
       <div className="px-5 pt-5 pb-3">
-        <CardTitle icon={icon} href={href} info={info} accent={accent}>
+        <CardTitle icon={icon} href={href} info={info}>
           {title}
         </CardTitle>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className={cn('text-3xl font-semibold tracking-tight', accent ? 'text-[#14234b] dark:text-white' : 'text-foreground')}>
+          <p className="text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">
             {value ?? '—'}
           </p>
           {value === null ? null : change}
@@ -230,7 +222,6 @@ function MetricCard({
           values={value === null ? null : values}
           labels={dayLabels(dateTo, values?.length)}
           format={formatValue}
-          kind={kind}
         />
       ) : (
         <div className="mt-auto px-5 pb-6">
@@ -573,7 +564,6 @@ export function DashboardPage() {
                 value={incomeFailed ? null : formatManat(finance.totalIncome)}
                 change={<Change value={finance?.incomeDeltaPct} suffix="%" />}
                 values={finance?.incomeSparkline}
-                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -586,7 +576,6 @@ export function DashboardPage() {
                 value={refunds ? formatManat(refunds.amount) : null}
                 change={<Change value={refunds?.deltaCount} invert />}
                 values={refunds?.sparkline}
-                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -599,7 +588,6 @@ export function DashboardPage() {
                 value={obligationFailed ? null : formatManat(finance.totalObligation)}
                 change={<Change value={finance?.obligationDeltaPct} suffix="%" invert />}
                 values={finance?.obligationSparkline}
-                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -660,7 +648,6 @@ export function DashboardPage() {
                 color={COLOR.violet}
                 value={subscriptions ? formatCount(subscriptions.last7DaysCount) : null}
                 values={subscriptions?.startedSparkline}
-                kind="bars"
                 dateTo={dateTo}
               />
               <MetricCard
@@ -682,7 +669,6 @@ export function DashboardPage() {
                 value={subscriptions ? formatCount(subscriptions.endedInPeriod) : null}
                 change={<Change value={subscriptions?.endedDelta} invert />}
                 values={subscriptions?.endedSparkline}
-                kind="bars"
                 dateTo={dateTo}
               />
               <MetricCard
@@ -693,7 +679,6 @@ export function DashboardPage() {
                 value={subscriptions ? formatCount(subscriptions.renewedInPeriod) : null}
                 change={<Change value={subscriptions?.renewedDelta} />}
                 values={subscriptions?.renewedSparkline}
-                kind="bars"
                 dateTo={dateTo}
               />
             </div>
@@ -724,7 +709,6 @@ export function DashboardPage() {
                 value={qr ? formatCount(qr.totalScans) : null}
                 change={<Change value={qr?.totalDeltaPct} suffix="%" />}
                 values={qr?.sparkline}
-                kind="bars"
                 dateTo={dateTo}
               />
             </div>
