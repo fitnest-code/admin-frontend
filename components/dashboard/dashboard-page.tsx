@@ -33,7 +33,7 @@ import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
 import { PlanMark, planTier } from '@/components/subscriptions/plan-face'
-import { lastDays, type DatePreset } from '@/modules/dashboard/period'
+import { lastDays, presetRange, type DatePreset } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
 import type {
   DashboardV2PackageCard,
@@ -54,7 +54,12 @@ const FAILED_LABEL: Record<string, string> = {
   refunds: 'geri qaytarmalar',
 }
 
-const REGISTRATION_PRESETS: DatePreset[] = ['TODAY', 'YESTERDAY', 'LAST_7_DAYS', 'LAST_30_DAYS', 'THIS_MONTH']
+const REGISTRATION_PRESETS: Array<[DatePreset, string]> = [
+  ['TODAY', 'Bu gün'],
+  ['YESTERDAY', 'Dünən'],
+  ['LAST_7_DAYS', '7 gün'],
+  ['LAST_30_DAYS', '30 gün'],
+]
 
 const TIER_COLOR: Record<string, string> = {
   // The plan faces' emblem colours (components/subscriptions/plan-face.tsx).
@@ -231,8 +236,8 @@ function MetricCard({
           format={formatValue}
         />
       ) : (
-        <div className="mt-auto px-5 pb-6">
-          <Meter percent={percent} />
+        <div className="mt-auto px-5 pb-5">
+          <Cells percent={percent} />
         </div>
       )}
     </CardShell>
@@ -247,27 +252,57 @@ const ACTIVE_LIST = '/dashboard/subscriptions'
 
 /** People who registered, over a period of its own: today until another one is picked. */
 function NewRegistrationsCard() {
-  const [range, setRange] = useState(() => lastDays(1))
+  const [preset, setPreset] = useState<DatePreset>('TODAY')
+  const range = presetRange(preset)
   const { data, isError } = useNewRegistrationsQuery(range)
   return (
     <CardShell color={COLOR.violet}>
       <div className="flex flex-1 flex-col px-5 pt-5 pb-5">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle icon={UserPlus}>Yeni qeydiyyatlar</CardTitle>
-          <DateFilter compact label="Qeydiyyat dövrü" range={range} onChange={setRange} presets={REGISTRATION_PRESETS} />
-        </div>
-        <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+        <CardTitle icon={UserPlus} href={href('/customers', { registrationFrom: range.dateFrom, registrationTo: range.dateTo })}>
+          Yeni qeydiyyatlar
+        </CardTitle>
+        <p className="mt-3 text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">
           {isError ? '—' : formatCount(data?.count)}
         </p>
-        {isError ? <p className="mt-1 text-xs text-destructive">Yüklənmədi</p> : null}
-        <Link
-          href={href('/customers', { registrationFrom: range.dateFrom, registrationTo: range.dateTo })}
-          className="mt-auto text-sm font-medium text-[var(--metric)] outline-none after:absolute after:inset-0 after:rounded-2xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
-        >
-          Siyahıya bax
-        </Link>
+        {/* Above the card-wide link, so a chip picks the period instead of opening the list. */}
+        <div role="group" aria-label="Qeydiyyat dövrü" className="relative z-10 mt-auto flex gap-1 pt-4">
+          {REGISTRATION_PRESETS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={preset === key}
+              onClick={() => setPreset(key)}
+              className={cn(
+                'h-7 flex-1 rounded-[6px] px-1 text-xs font-medium whitespace-nowrap transition-colors',
+                preset === key
+                  ? 'bg-[var(--metric)] text-white'
+                  : 'bg-[color-mix(in_srgb,var(--metric)_8%,transparent)] text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </CardShell>
+  )
+}
+
+/** A share as 20 cells of 5% each, filled from the start. */
+function Cells({ percent }: { percent: number }) {
+  const filled = Math.round(Math.min(100, Math.max(0, percent)) / 5)
+  return (
+    <div className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1" aria-hidden="true">
+      {Array.from({ length: 20 }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-7 rounded-[3px]',
+            i < filled ? 'bg-[var(--metric)]' : 'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)]',
+          )}
+        />
+      ))}
+    </div>
   )
 }
 
