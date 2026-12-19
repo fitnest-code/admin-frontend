@@ -71,6 +71,35 @@ export function useAdminPaymentsHistory() {
   })
 }
 
+export interface AdminPaymentPage {
+  items: PaymentRecordResponse[]
+  total: number
+  page: number
+  pageSize: number
+  /** Sum of amount over all rows matching the filters (AZN), not just this page. */
+  totalAmount: number
+}
+
+export interface AdminPaymentFilters {
+  page: number
+  size: number
+  search?: string
+  status?: string
+  cardBrand?: string
+  from?: string
+  to?: string
+}
+
+/** One page of payments, filtered, searched and summed by payment-backend. */
+export function useAdminPaymentsPage(filters: AdminPaymentFilters) {
+  return useQuery<AdminPaymentPage>({
+    queryKey: ['admin', 'payments', 'history', 'page', filters],
+    queryFn: () => apiRequest<AdminPaymentPage>('/api/v1/admin/payments', { params: { ...filters } }),
+    placeholderData: (previous) => previous,
+    staleTime: 30 * 1000,
+  })
+}
+
 export function useRequestTransfer() {
   const queryClient = useQueryClient()
   return useMutation<TransferRequestResponse, Error, TransferRequestPayload>({

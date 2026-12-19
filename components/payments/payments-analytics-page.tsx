@@ -22,7 +22,7 @@ import type { DateRange } from 'react-day-picker'
 import {
   usePaymentsAnalytics,
   useRequestTransfer,
-  useAdminPaymentsHistory,
+  useAdminPaymentsPage,
   type PaymentRecordResponse,
 } from '@/lib/query/use-payments-analytics'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
@@ -183,7 +183,7 @@ function getRangeDateValues(range?: DateRange) {
 }
 
 import { useT } from '@/lib/i18n'
-import { matchesSearch } from '@/lib/search'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 
 function FinanceTabs({ active, onChange }: { active: FinanceTab; onChange: (tab: FinanceTab) => void }) {
   const t = useT()
@@ -800,6 +800,10 @@ function parseOccurredAt(value: string) {
   return new Date(Date.UTC(year, month - 1, day, hour, minute))
 }
 
+/** Local calendar day as yyyy-mm-dd (the backend reads date-only bounds as whole days). */
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   const [showFilter, setShowFilter] = useState(false)
   const [status, setStatus] = useState(STATUS_OPTIONS[0].value)
@@ -812,35 +816,19 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   const [currentPage, setCurrentPage] = useState(1)
   const PER_PAGE = 10
 
-  const { data: paymentsList, isLoading } = useAdminPaymentsHistory()
-
-  const rows = paymentsList ?? []
-  const filteredRows = useMemo(() => {
-    return rows.filter((item) => {
-      if (kind !== 'all' && item.cardBrand && !item.cardBrand.toLowerCase().includes(kind.toLowerCase())) return false
-      if (status !== 'all' && item.status && !item.status.toLowerCase().includes(status.toLowerCase())) return false
-      if (!matchesSearch(searchQuery, item.owner, item.transactionId, item.orderId, item.rrn, item.maskedPan, item.description)) return false
-      if (startDate && item.occurredAt) {
-        if (parseOccurredAt(item.occurredAt) < startDate) return false
-      }
-      if (endDate && item.occurredAt) {
-        const end = new Date(endDate)
-        end.setHours(23, 59, 59, 999)
-        if (parseOccurredAt(item.occurredAt) > end) return false
-      }
-      return true
-    })
-  }, [rows, kind, status, searchQuery, startDate, endDate])
-
-
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * PER_PAGE
-    return filteredRows.slice(start, start + PER_PAGE)
-  }, [filteredRows, currentPage])
-
-  const totalSum = useMemo(() => {
-    return filteredRows.reduce((acc, curr) => acc + (curr.amount || 0), 0)
-  }, [filteredRows])
+  // Filtering, search, paging and the total all run in payment-backend; search waits for typing to pause.
+  const debouncedSearch = useDebouncedValue(searchQuery.trim())
+  const { data: paymentsPage, isLoading } = useAdminPaymentsPage({
+    page: currentPage,
+    size: PER_PAGE,
+    search: debouncedSearch || undefined,
+    status: status !== 'all' ? status : undefined,
+    cardBrand: kind !== 'all' ? kind : undefined,
+    from: startDate ? isoDay(startDate) : undefined,
+    to: endDate ? isoDay(endDate) : undefined,
+  })
+  const paginatedRows = paymentsPage?.items ?? []
+  const totalSum = paymentsPage?.totalAmount ?? 0
 
   const expandedRow = expanded !== null ? paginatedRows.find((row) => row.paymentId === expanded) : undefined
 
@@ -996,6 +984,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               placeholder="Axtarış"
+              maxLength={100}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)
@@ -1003,8 +992,8 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
               }}
               className="h-10 sm:h-11 rounded-lg sm:rounded-xl border border-[#ececed] bg-[#fafafa] px-3.5 text-sm text-[#101828] outline-none placeholder:text-[#9ca3af] focus:border-[#00b4cc] focus:bg-white transition-all"
             />
-            <DateFieldPicker value={startDate} onChange={setStartDate} placeholder="Başlanğıc tarixi" />
-            <DateFieldPicker value={endDate} onChange={setEndDate} placeholder="Bitiş tarixi" />
+            <DateFieldPicker value={startDate} onChange={(d) => { setStartDate(d); setCurrentPage(1) }} placeholder="Başlanğıc tarixi" />
+            <DateFieldPicker value={endDate} onChange={(d) => { setEndDate(d); setCurrentPage(1) }} placeholder="Bitiş tarixi" />
             <SelectFilter
               value={kind}
               onChange={(v) => {
@@ -1081,7 +1070,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         </div>
       ) : null}
 
-      <TablePagination total={filteredRows.length} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />
+      <TablePagination total={paymentsPage?.total ?? 0} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />
 
       <div className="flex items-center justify-end px-4 py-3 text-[18px] font-medium text-[#001028]">
         Cəmi: {totalSum.toFixed(2)} AZN
