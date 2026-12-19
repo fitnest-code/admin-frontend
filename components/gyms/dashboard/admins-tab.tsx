@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound, Plus, Shield, ShieldCheck } from "lucide-react";
+import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound, Plus } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useGymAdmins, useAddGymAdmin, useDeleteGymAdmin, useUpdateGymAdmin, useResetGymAdminPassword } from "@/lib/query/gym-query";
@@ -212,13 +212,11 @@ export function AdminsTab() {
         skeleton: "badge",
         render: (admin) => {
           const isSuper = admin.role === "Super admin";
-          const Icon = isSuper ? ShieldCheck : Shield;
           return (
             <span className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[13px] font-medium whitespace-nowrap",
+              "inline-flex h-6 items-center rounded-[4px] px-2 text-[13px] font-medium whitespace-nowrap",
               isSuper ? "bg-[#e6f8fb] text-[#007a85] dark:bg-[#00dbdb]/10 dark:text-[#00dbdb]" : "bg-[#f1f6f9] text-[#476c8c] dark:bg-white/5 dark:text-[#8fb1c6]",
             )}>
-              <Icon size={14} aria-hidden />
               {isSuper ? t.admin.superAdmin : t.admin.adminRole}
             </span>
           );
@@ -246,10 +244,10 @@ export function AdminsTab() {
   );
 
   return (
-    <div className="flex flex-col gap-6 py-2 font-sans text-black">
-      <div className="w-full bg-white rounded-[12px] border border-[#ececed] flex flex-col p-4 gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[18px] font-semibold leading-[28px] text-black">{t.admin.title}</h2>
+    <div className="flex flex-col py-2 font-sans text-black">
+      <div className="flex flex-col gap-4">
+        {/* The tab already names the page; only the add control sits above the table. */}
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={() => {
