@@ -280,19 +280,18 @@ export function ImagesTab() {
       ? setNames((prev) => ({ ...prev, [roomId]: v }))
       : (setTranslated(true), setNamesByLang((prev) => ({ ...prev, [lang]: { ...prev[lang], [roomId]: v } })));
 
+  // Sits in the first section's title row, so it never takes a row of its own.
+  const editButton = editing ? undefined : (
+    <button type="button" onClick={() => setEditing(true)} className="fn-control">
+      <Pencil size={14} />
+      <span>{lt.edit}</span>
+    </button>
+  );
+
   return (
     <div className="flex w-full flex-col gap-6 rounded-[12px] border border-[#ececed] bg-white p-4 text-left text-sm sm:p-5">
-      {!editing ? (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => setEditing(true)} className="fn-control">
-            <Pencil size={14} />
-            <span>{lt.edit}</span>
-          </button>
-        </div>
-      ) : null}
-
       {categories.length > 1 ? (
-        <Section title={lt.category}>
+        <Section title={lt.category} action={editButton}>
           <div className="flex flex-wrap gap-2">
             {categories.map((c) => (
               <button key={c.id} type="button" onClick={() => setActiveId(c.id)} className={cn(CHOICE, activeId === c.id && CHOICE_ON)}>
@@ -306,9 +305,7 @@ export function ImagesTab() {
       <Section
         title={`${activeName} ${lt.photos}`}
         hint={editing ? `${lt.hint} (${count} / ${MAX_PHOTOS}). ${lt.formats}` : `${count} / ${MAX_PHOTOS}`}
-        action={editing && languages.length > 1 ? (
-          <LangSwitch languages={languages} value={lang} onChange={setLang} label={lt.nameLang} />
-        ) : undefined}
+        action={editing ? (languages.length > 1 ? <LangSwitch languages={languages} value={lang} onChange={setLang} label={lt.nameLang} /> : undefined) : categories.length > 1 ? undefined : editButton}
       >
         <input type="file" ref={coverInput} className="hidden" accept={ACCEPT} onChange={pickCover} />
         <input type="file" ref={replaceInput} className="hidden" accept={ACCEPT} onChange={replacePhoto} />
