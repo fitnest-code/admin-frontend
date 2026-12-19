@@ -42,6 +42,13 @@ export function ObligationSplit({
   if (total <= 0 || slices.length === 0) return null
 
   const percent = (amount: number) => (amount / total) * 100
+  // Where each segment's middle sits along the bar, in percent.
+  let before = 0
+  const mids = slices.map((slice) => {
+    const mid = percent(before + slice.amount / 2)
+    before += slice.amount
+    return mid
+  })
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 lg:px-6">
@@ -55,18 +62,41 @@ export function ObligationSplit({
         </Link>
       </div>
       {/* One bar for the whole obligation: a segment per gym, grey for the rest. */}
-      <div className="flex h-3 gap-0.5" aria-hidden="true">
+      <div className="flex h-7 items-center gap-0.5" aria-hidden="true" onPointerLeave={() => setActive(null)}>
         {slices.map((slice, i) => (
+          // The whole 28px row is the hover target, so a thin segment is still easy to hit.
           <div
             key={slice.key}
             onPointerEnter={() => setActive(i)}
-            title={`${slice.name}: ${formatAmount(slice.amount)}`}
-            className={cn(
-              'min-w-1 rounded-[3px] transition-opacity duration-150 first:rounded-l-full last:rounded-r-full',
-              active !== null && active !== i && 'opacity-40',
-            )}
-            style={{ width: `${percent(slice.amount)}%`, background: slice.color }}
-          />
+            className="relative flex h-full min-w-1.5 items-center"
+            style={{ width: `${percent(slice.amount)}%` }}
+          >
+            <div
+              className={cn(
+                'w-full rounded-[3px] transition-[height,opacity] duration-150 motion-reduce:transition-none',
+                active === i ? 'h-5' : 'h-3',
+                active !== null && active !== i && 'opacity-30',
+              )}
+              style={{ background: slice.color }}
+            />
+            {active === i ? (
+              <span
+                className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-lg bg-foreground px-2.5 py-1.5 text-xs whitespace-nowrap text-background shadow-md"
+                // Near either end of the bar the tip aligns to that end, so it stays inside the card.
+                style={
+                  mids[i] < 15
+                    ? { left: 0 }
+                    : mids[i] > 85
+                      ? { right: 0 }
+                      : { left: '50%', transform: 'translateX(-50%)' }
+                }
+              >
+                <span className="font-medium">{slice.name}</span>
+                <span className="ml-2 opacity-70">{percent(slice.amount).toFixed(1)}%</span>
+                <span className="ml-2 font-semibold tabular-nums">{formatAmount(slice.amount)}</span>
+              </span>
+            ) : null}
+          </div>
         ))}
       </div>
       <ul className="mt-4 grid gap-x-8 text-sm lg:grid-cols-2" onPointerLeave={() => setActive(null)}>
@@ -77,9 +107,10 @@ export function ObligationSplit({
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
               className={cn(
-                'grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg px-3 py-2 transition-colors',
-                i === active && 'bg-secondary/60',
+                'grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg px-3 py-2 transition-[background-color,opacity] duration-150',
+                active !== null && active !== i && 'opacity-50',
               )}
+              style={i === active ? { background: `color-mix(in srgb, ${slice.color} 14%, transparent)` } : undefined}
             >
               <span className="size-2.5 rounded-full" style={{ background: slice.color }} aria-hidden="true" />
               <span className="min-w-0 sm:flex sm:items-baseline sm:gap-3">
