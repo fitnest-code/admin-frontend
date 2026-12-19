@@ -7,6 +7,7 @@ import {
   getStores,
   getAdminStoreDetail,
   patchAdminStore,
+  setAdminStoreStatus,
 } from '@/modules/stores/api/stores.service'
 import { useI18nStore } from '@/lib/i18n'
 import type { AdminStorePatchData, GetAdminStoresParams, GetStoresParams } from '@/modules/stores/types/store.types'
@@ -55,5 +56,13 @@ export function useUpdateAdminStoreMutation() {
       queryClient.invalidateQueries({ queryKey: ['stores'] })
       queryClient.invalidateQueries({ queryKey: ['stores', 'admin-detail', id] })
     },
+  })
+}
+
+export function useSetAdminStoreStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: 'ACTIVE' | 'INACTIVE' }) => setAdminStoreStatus(id, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['stores'] }),
   })
 }

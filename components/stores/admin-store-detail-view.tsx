@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
-import { useAdminStoreDetailQuery } from "@/modules/stores";
+import { toast } from "sonner";
+import { useAdminStoreDetailQuery, useSetAdminStoreStatus } from "@/modules/stores";
+import { StatusSwitch } from "@/components/ui/status-switch";
 import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
 import { PlanBadge } from "@/components/subscriptions/plan-face";
 import LocationPickerMap from "@/components/ui/location-picker-map";
@@ -23,6 +25,7 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
   const router = useRouter();
   const { data, isLoading, isError, error } = useAdminStoreDetailQuery(storeId);
   const { data: packages } = useSubscriptionPackages();
+  const setStatus = useSetAdminStoreStatus();
 
   if (isLoading) {
     return (
@@ -42,6 +45,14 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
   }
 
   const active = data.status === "ACTIVE";
+  const toggleStatus = () => {
+    if (setStatus.isPending) return;
+    setStatus.mutate(
+      { id: storeId, status: active ? "INACTIVE" : "ACTIVE" },
+      { onSuccess: () => toast.success("Status yeniləndi"), onError: () => toast.error("Status yenilənmədi") },
+    );
+  };
+  const discounts = [...data.discounts].sort((a, b) => a.packageId - b.packageId);
   const hours = data.workHours.from && data.workHours.to ? `${data.workHours.from} – ${data.workHours.to}` : "";
   const hasLocation = Number.isFinite(data.latitude) && Number.isFinite(data.longitude) && (data.latitude !== 0 || data.longitude !== 0);
 
@@ -59,21 +70,28 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
             <ArrowLeft size={18} />
           </button>
           <h1 className="truncate text-lg font-semibold text-[#14234b]" title={data.name}>{data.name}</h1>
-          <span className={`ml-1 shrink-0 rounded-[4px] px-2 py-0.5 text-xs font-medium ${active ? "bg-[#00b4cc]/[0.13] text-[#007a85]" : "bg-[#011729]/[0.06] text-[#476c8c]"}`}>
-            {active ? "Aktiv" : "Deaktiv"}
-          </span>
         </div>
-        <button type="button" onClick={() => router.push(`/stores/${storeId}/edit`)} className="fn-control">
-          <Pencil />
-          <span>Redaktə et</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <StatusSwitch
+            checked={active}
+            onToggle={toggleStatus}
+            busy={setStatus.isPending}
+            label={active ? "Aktiv" : "Deaktiv"}
+            ariaLabel={`Status: ${data.name}`}
+            showLabel
+          />
+          <button type="button" onClick={() => router.push(`/stores/${storeId}/edit`)} className="fn-control">
+            <Pencil />
+            <span>Redaktə et</span>
+          </button>
+        </div>
       </header>
 
       <div className="grid gap-8 rounded-xl border border-[#ececed] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="flex flex-col gap-6">
           {data.coverImageUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- backend media stream URL
-            <img src={data.coverImageUrl} alt={data.name} className="aspect-[16/9] w-full rounded-lg object-cover" />
+            <img src={data.coverImageUrl} alt={data.name} className="h-[260px] w-full rounded-lg border border-[#ececed] object-cover" />
           )}
           <dl className="divide-y divide-[#eef1f4]">
             <Row label="Ünvan">{[data.address, data.rayon, data.city].filter(Boolean).join(", ")}</Row>
@@ -96,11 +114,11 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
           )}
           <div>
             <h2 className="mb-2 text-sm font-semibold text-[#14234b]">Paket endirimləri</h2>
-            {data.discounts.length > 0 ? (
+            {discounts.length > 0 ? (
               <ul className="divide-y divide-[#eef1f4]">
-                {data.discounts.map((d) => (
+                {discounts.map((d) => (
                   <li key={d.packageId} className="flex items-center justify-between py-2.5 text-sm">
-                    <PlanBadge id={d.packageId} name={packages?.find((p) => p.id === d.packageId)?.name ?? `Paket #${d.packageId}`} />
+                    <PlanBadge className="min-w-[96px]" id={d.packageId} name={packages?.find((p) => p.id === d.packageId)?.name ?? `Paket #${d.packageId}`} />
                     <span className="font-medium tabular-nums text-[#14234b]">{d.discountPercent}%</span>
                   </li>
                 ))}

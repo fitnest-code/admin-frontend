@@ -129,6 +129,10 @@ export function patchAdminStore(
   return apiPatch<{ message?: string }>(`/api/v1/admin/stores/${id}`, formData)
 }
 
+export function setAdminStoreStatus(id: number, status: 'ACTIVE' | 'INACTIVE') {
+  return apiPatch<void>(`/api/v1/admin/stores/${id}/status?status=${status}`)
+}
+
 export function getStores(params?: GetStoresParams) {
   return apiGet<PaginatedResponse<StoreListItem>>('/api/v1/stores', { params })
 }
