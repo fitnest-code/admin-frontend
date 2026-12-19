@@ -106,11 +106,15 @@ function Change({
   )
 }
 
-function CardShell({ color, children }: { color: string; children: ReactNode }) {
+function CardShell({ color, accent, children }: { color: string; accent?: boolean; children: ReactNode }) {
   return (
     <article
       style={{ '--metric': color } as CSSProperties}
-      className="relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))]"
+      className={cn(
+        'relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_45%,var(--border))]',
+        // Same look as the selected stat card on the customers page.
+        accent && 'border-[color-mix(in_srgb,var(--metric)_60%,transparent)] bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))]',
+      )}
     >
       {children}
     </article>
@@ -121,9 +125,11 @@ function CardTitle({
   icon: Icon,
   href,
   info,
+  accent,
   children,
 }: {
   icon: LucideIcon
+  accent?: boolean
   /** Makes the whole card open this page */
   href?: string
   info?: string
@@ -131,7 +137,12 @@ function CardTitle({
 }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)]">
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-xl',
+          accent ? 'bg-[var(--metric)] text-white' : 'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)]',
+        )}
+      >
         <Icon size={18} aria-hidden="true" />
       </span>
       {/* The explanation shows on hovering the title; a dotted underline says there is one. */}
@@ -183,6 +194,7 @@ function MetricCard({
   dateTo,
   formatValue = formatCount,
   percent,
+  accent,
 }: {
   title: string
   icon: LucideIcon
@@ -202,15 +214,19 @@ function MetricCard({
   formatValue?: (value: number) => string
   /** Shows a share bar in place of the trend line */
   percent?: number
+  /** Tinted card with a solid icon */
+  accent?: boolean
 }) {
   return (
-    <CardShell color={color}>
+    <CardShell color={color} accent={accent}>
       <div className="px-5 pt-5 pb-3">
-        <CardTitle icon={icon} href={href} info={info}>
+        <CardTitle icon={icon} href={href} info={info} accent={accent}>
           {title}
         </CardTitle>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-3xl font-semibold tracking-tight text-foreground">{value ?? '—'}</p>
+          <p className={cn('text-3xl font-semibold tracking-tight', accent ? 'text-[#14234b] dark:text-white' : 'text-foreground')}>
+            {value ?? '—'}
+          </p>
           {value === null ? null : change}
         </div>
         {value === null
@@ -575,7 +591,7 @@ export function DashboardPage() {
                     : null,
                 ]}
                 values={finance?.incomeSparkline}
-                kind="bars"
+                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -593,7 +609,7 @@ export function DashboardPage() {
                     : null,
                 ]}
                 values={refunds?.sparkline}
-                kind="bars"
+                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
@@ -611,7 +627,7 @@ export function DashboardPage() {
                     : null,
                 ]}
                 values={finance?.obligationSparkline}
-                kind="bars"
+                accent
                 dateTo={dateTo}
                 formatValue={formatManat}
               />
