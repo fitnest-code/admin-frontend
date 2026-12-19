@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DashboardV2FinanceBlock } from '@/modules/dashboard/types'
 import { COLOR, formatManat } from './format'
 
@@ -46,18 +46,40 @@ export function NetRemainder({
               <strong className="font-medium text-foreground tabular-nums">{formatManat(net.gymObligation)}</strong>
             </span>
           </div>
-          <div className="mt-2 h-64">
+          {/* Runs to the card's edges; the tooltip gives exact amounts, so there is no money axis. */}
+          <div className="-mx-5 -mb-5 mt-4 h-64 lg:-mx-6 lg:-mb-6">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={days} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
+              <AreaChart data={days} margin={{ top: 8, right: 0, left: 0, bottom: 8 }} accessibilityLayer>
                 <defs>
-                  <linearGradient id="net-income" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor={COLOR.cyan} stopOpacity={0.18} />
-                    <stop offset="100%" stopColor={COLOR.cyan} stopOpacity={0.02} />
-                  </linearGradient>
+                  {[['net-income', COLOR.cyan], ['net-obligation', COLOR.orange]].map(([id, color]) => (
+                    <linearGradient key={id} id={id} x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor={color} stopOpacity={0.16} />
+                      <stop offset="100%" stopColor={color} stopOpacity={0} />
+                    </linearGradient>
+                  ))}
                 </defs>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={36} tickMargin={8} fontSize={12} stroke="var(--muted-foreground)" />
-                <YAxis tickLine={false} axisLine={false} width={64} tickFormatter={formatManat} fontSize={12} stroke="var(--muted-foreground)" />
+                <XAxis
+                  dataKey="day"
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={48}
+                  tickMargin={8}
+                  interval="preserveStartEnd"
+                  tick={({ x, y, payload, index, visibleTicksCount }) => (
+                    // The first and last dates sit inside the card instead of being cut at its edge.
+                    <text
+                      x={index === 0 ? Number(x) + 16 : index === visibleTicksCount - 1 ? Number(x) - 16 : x}
+                      y={Number(y) + 4}
+                      textAnchor={index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'}
+                      fontSize={12}
+                      fill="var(--muted-foreground)"
+                    >
+                      {payload.value}
+                    </text>
+                  )}
+                />
+                {/* Hidden, but keeps zero in range so a small change never looks big. */}
+                <YAxis hide domain={[0, 'auto']} />
                 <Tooltip
                   cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
                   content={({ active, payload, label }) =>
@@ -77,9 +99,9 @@ export function NetRemainder({
                     ) : null
                   }
                 />
-                <Area dataKey="income" name="Ümumi gəlir" type="monotone" stroke={COLOR.cyan} strokeWidth={2} fill="url(#net-income)" isAnimationActive={false} activeDot={{ r: 4 }} />
-                <Line dataKey="obligation" name="Zallara öhdəlik" type="monotone" stroke={COLOR.orange} strokeWidth={2} dot={false} isAnimationActive={false} activeDot={{ r: 4 }} />
-              </ComposedChart>
+                <Area dataKey="obligation" name="Zallara öhdəlik" type="monotone" stroke={COLOR.orange} strokeWidth={2} fill="url(#net-obligation)" isAnimationActive={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
+                <Area dataKey="income" name="Ümumi gəlir" type="monotone" stroke={COLOR.cyan} strokeWidth={2} fill="url(#net-income)" isAnimationActive={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </>

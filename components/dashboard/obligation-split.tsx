@@ -2,14 +2,15 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { DashboardV2FinanceBlock } from '@/modules/dashboard/types'
 
 /** One hue, dark to light by size; grey is everything else. */
-const COLORS = ['#9a3412', '#ea580c', '#fb923c', '#fdc794']
+const COLORS = ['#7c2d12', '#9a3412', '#b6400e', '#c2410c', '#ea580c', '#f97316', '#fb923c', '#fdba74', '#fdc794', '#fed7aa']
 const REST_COLOR = '#cbd5e1'
 
-/** Which gyms the obligation goes to: the largest ones, and the rest together. */
+/** Which gyms the obligation goes to: the largest ones, and the rest together, on one bar. */
 export function ObligationSplit({
   finance,
   formatCount,
@@ -19,7 +20,7 @@ export function ObligationSplit({
   formatCount: (value: number) => string
   formatAmount: (value: number) => string
 }) {
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState<number | null>(null)
   const total = finance.totalObligation
   const slices = finance.obligationGyms.map((gym, i) => ({
     key: String(gym.gymId),
@@ -41,48 +42,42 @@ export function ObligationSplit({
   if (total <= 0 || slices.length === 0) return null
 
   const percent = (amount: number) => (amount / total) * 100
-  const shown = slices[active] ?? slices[0]
-  let offset = 0
 
   return (
-    <div className="grid items-center gap-6 rounded-2xl border border-border bg-card p-5 sm:grid-cols-[auto_1fr] lg:gap-12 lg:px-8">
-      <div className="relative mx-auto size-44">
-        <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
-          {slices.map((slice, i) => {
-            const share = percent(slice.amount)
-            const start = offset
-            offset += share
-            // A small gap keeps neighbours apart; a single slice closes the ring.
-            const length = slices.length > 1 ? Math.max(share - 1, 0.5) : share
-            return (
-              <circle
-                key={slice.key}
-                cx="60" cy="60" r="50" fill="none" pathLength="100"
-                stroke={slice.color}
-                strokeWidth={i === active ? 16 : 12}
-                strokeDasharray={`${length} ${100 - length}`}
-                strokeDashoffset={-start}
-                onPointerEnter={() => setActive(i)}
-                className="transition-[stroke-width] duration-200 motion-reduce:transition-none"
-              />
-            )
-          })}
-        </svg>
-        <div className="pointer-events-none absolute inset-8 flex flex-col items-center justify-center text-center">
-          <span className="text-2xl font-semibold tracking-tight text-foreground">
-            {percent(shown.amount).toFixed(0)}%
-          </span>
-          <span className="line-clamp-2 text-xs text-muted-foreground">{shown.name}</span>
-        </div>
+    <div className="rounded-2xl border border-border bg-card p-5 lg:px-6">
+      <div className="mb-3 flex justify-end">
+        <Link
+          href="/hesabatlar/zallar-uzre-odenis"
+          className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          Zallar üzrə ödəniş
+          <ChevronRight size={14} aria-hidden="true" />
+        </Link>
       </div>
-      <ul className="min-w-0 text-sm">
+      {/* One bar for the whole obligation: a segment per gym, grey for the rest. */}
+      <div className="flex h-3 gap-0.5" aria-hidden="true">
+        {slices.map((slice, i) => (
+          <div
+            key={slice.key}
+            onPointerEnter={() => setActive(i)}
+            title={`${slice.name}: ${formatAmount(slice.amount)}`}
+            className={cn(
+              'min-w-1 rounded-[3px] transition-opacity duration-150 first:rounded-l-full last:rounded-r-full',
+              active !== null && active !== i && 'opacity-40',
+            )}
+            style={{ width: `${percent(slice.amount)}%`, background: slice.color }}
+          />
+        ))}
+      </div>
+      <ul className="mt-4 grid gap-x-8 text-sm lg:grid-cols-2" onPointerLeave={() => setActive(null)}>
         {slices.map((slice, i) => (
           <li key={slice.key} onPointerEnter={() => setActive(i)}>
             <Link
               href={slice.href}
               onFocus={() => setActive(i)}
+              onBlur={() => setActive(null)}
               className={cn(
-                'grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                'grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg px-3 py-2 transition-colors',
                 i === active && 'bg-secondary/60',
               )}
             >
@@ -91,7 +86,8 @@ export function ObligationSplit({
                 <span className="block truncate text-foreground">{slice.name}</span>
                 <span className="block shrink-0 text-xs text-muted-foreground">{slice.note}</span>
               </span>
-              <span className="font-medium text-foreground tabular-nums">{formatAmount(slice.amount)}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{percent(slice.amount).toFixed(1)}%</span>
+              <span className="w-24 text-right font-medium text-foreground tabular-nums">{formatAmount(slice.amount)}</span>
             </Link>
           </li>
         ))}
