@@ -12,7 +12,7 @@ export function StatCard({
   label,
   value,
   trend,
-  trendStart,
+  trendEnd,
   active,
   onClick,
   format,
@@ -22,7 +22,7 @@ export function StatCard({
   label: string
   value: number
   trend?: number[]
-  trendStart?: string
+  trendEnd?: string
   active?: boolean
   onClick?: () => void
   /** Formats the counted number; defaults to whole numbers. */
@@ -44,7 +44,7 @@ export function StatCard({
         {label}
       </span>
       <strong className="fn-stat-value">{format ? format(shown) : shown.toLocaleString('az')}</strong>
-      <TrendLine values={trend} start={trendStart} />
+      <TrendLine values={trend} end={trendEnd} />
     </button>
   )
 }

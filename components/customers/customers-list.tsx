@@ -190,7 +190,7 @@ export function CustomersList() {
         active={stats.active}
         frozen={stats.frozen}
         trends={summary?.trends}
-        trendStart={summary?.dateFrom}
+        trendEnd={summary?.dateTo}
         loading={summaryQuery.isLoading}
         selectedStatus={subStatus}
         onStatusClick={(status) => {

@@ -4,8 +4,12 @@ import { useId, useState, type PointerEvent } from 'react'
 
 const H = 32
 
-/** Smooth filled trend line (crnet-aspm Trend). Hover shows the day (dd.MM, counted from `start`) and its value. */
-export function TrendLine({ values = [], start }: { values?: number[]; start?: string }) {
+/**
+ * Smooth filled trend line (crnet-aspm Trend). Hover shows the day (dd.MM) and its value.
+ * Days are counted back from `end` (the last point): a series can be shorter than the window
+ * when its history starts later, but it always ends on `end`.
+ */
+export function TrendLine({ values = [], end }: { values?: number[]; end?: string }) {
   const id = useId().replace(/:/g, '')
   const [hover, setHover] = useState<number | null>(null)
   const max = Math.max(1, ...values)
@@ -19,7 +23,7 @@ export function TrendLine({ values = [], start }: { values?: number[]; start?: s
     const mid = (px + x) / 2
     return `${path} C${mid} ${py.toFixed(2)} ${mid} ${y.toFixed(2)} ${x} ${y.toFixed(2)}`
   }, '')
-  const canHover = points.length > 1 && !!start
+  const canHover = points.length > 1 && !!end
 
   function onMove(event: PointerEvent<HTMLSpanElement>) {
     const box = event.currentTarget.getBoundingClientRect()
@@ -51,11 +55,11 @@ export function TrendLine({ values = [], start }: { values?: number[]; start?: s
           <line className="fn-trend-empty" vectorEffect="non-scaling-stroke" x1="0" x2="100" y1="24" y2="24" />
         )}
       </svg>
-      {point && start && hover != null && (
+      {point && end && hover != null && (
         <>
           <span className="fn-trend-dot" style={{ left: `${point[0]}%`, top: `${(point[1] / H) * 100}%` }} />
           <span className="fn-trend-tip" style={{ left: `${Math.min(86, Math.max(14, point[0]))}%` }}>
-            <span>{dayMonth(start, hover)}</span>
+            <span>{dayMonth(end, hover - (values.length - 1))}</span>
             <strong>{values[hover].toLocaleString('az')}</strong>
           </span>
         </>
@@ -64,9 +68,9 @@ export function TrendLine({ values = [], start }: { values?: number[]; start?: s
   )
 }
 
-/** `start` is an ISO day (yyyy-MM-dd); the result is that day plus `offset`, as dd.MM. */
-function dayMonth(start: string, offset: number) {
-  const [y, m, d] = start.split('-').map(Number)
+/** `iso` is a day (yyyy-MM-dd); the result is that day plus `offset`, as dd.MM. */
+function dayMonth(iso: string, offset: number) {
+  const [y, m, d] = iso.split('-').map(Number)
   const day = new Date(Date.UTC(y, m - 1, d + offset))
   return `${String(day.getUTCDate()).padStart(2, '0')}.${String(day.getUTCMonth() + 1).padStart(2, '0')}`
 }
