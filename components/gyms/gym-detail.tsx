@@ -25,7 +25,6 @@ import { PlansTab } from './dashboard/plans-tab'
 import { ReviewsTab } from './dashboard/reviews-tab'
 import ReservationsTab from './dashboard/reservations-tab'
 import LessonHoursTab from './dashboard/lesson-hours-tab'
-import { ContactTab } from './dashboard/contact-tab'
 import { ImagesTab } from './dashboard/images-tab'
 
 import { useDeleteGym } from '@/lib/query/gym-query'
@@ -140,7 +139,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
       case 'workingHours': return t.gyms.tabWorkingHours;
       case 'address': return t.gyms.tabAddress;
       case 'images': return t.gyms.tabImages;
-      case 'contact': return t.gyms.tabContact;
       default: return key;
     }
   }
@@ -282,8 +280,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         return <ZalWorkHoursTab gymId={gym.id} />
       case 'plans':
         return <PlansTab gym={gym} onWorkHours={() => setActiveTab('workingHours')} />
-      case 'contact':
-        return <ContactTab />
       case 'images':
         return <ImagesTab />
       case 'reviews':

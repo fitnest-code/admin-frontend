@@ -38,7 +38,6 @@ import { DisablePrimaryDialog } from "./disable-primary-dialog";
 import styles from "./membership.module.css";
 import { AdminDataTable } from "@/components/ui/admin-data-table";
 import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
-import { TableCheckbox } from "@/components/ui/table-checkbox";
 import { SWITCH_CLASS } from "@/components/ui/status-switch";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
@@ -280,20 +279,15 @@ export function MembershipPolicyEditor({
               minWidth: 100,
               maxWidth: 200,
               render: (p) => (
-                <label className={styles.inline}>
-                  <TableCheckbox
-                    aria-label={`${tierName(p.tier)} ${c.included}`}
-                    checked={p.included}
-                    disabled={save.isPending}
-                    onChange={() =>
-                      patch(p.tier, {
-                        included: !p.included,
-                        primaryEnabled: !p.included && p.primaryEnabled,
-                      })
-                    }
-                  />
-                  <span className={styles.muted}>{p.included ? c.yes : c.no}</span>
-                </label>
+                <Switch
+                  className={SWITCH_CLASS}
+                  aria-label={`${tierName(p.tier)} ${c.included}`}
+                  checked={p.included}
+                  disabled={save.isPending}
+                  onCheckedChange={(value) =>
+                    patch(p.tier, { included: value, primaryEnabled: value && p.primaryEnabled })
+                  }
+                />
               ),
             },
             {
@@ -303,16 +297,13 @@ export function MembershipPolicyEditor({
               minWidth: 150,
               maxWidth: 300,
               render: (p) => (
-                <label className={styles.inline}>
-                  <Switch
-                    className={SWITCH_CLASS}
-                    aria-label={`${tierName(p.tier)} ${c.primary}`}
-                    checked={p.primaryEnabled}
-                    disabled={!p.included || save.isPending}
-                    onCheckedChange={(value) => patch(p.tier, { primaryEnabled: value })}
-                  />
-                  <span className={styles.muted}>{p.primaryEnabled ? c.yes : c.no}</span>
-                </label>
+                <Switch
+                  className={SWITCH_CLASS}
+                  aria-label={`${tierName(p.tier)} ${c.primary}`}
+                  checked={p.primaryEnabled}
+                  disabled={!p.included || save.isPending}
+                  onCheckedChange={(value) => patch(p.tier, { primaryEnabled: value })}
+                />
               ),
             },
             {

@@ -3,7 +3,8 @@
 import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy, Check, X } from "lucide-react";
-import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
+import { StepFooter } from "@/components/gyms/wizard/wizard-ui"
+import { PhoneInput } from "@/components/ui/phone-input";
 import { cn } from "@/lib/utils";
 import { 
   useGymDetailsAdmin, 
@@ -140,6 +141,14 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
 
 const INPUT = "h-10 w-full rounded-lg border border-[#e2e8f0] bg-white px-3 text-sm text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
 const TEXTAREA = "w-full resize-y rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-sm leading-6 text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
+
+/** Phone per category: from the category descriptions, else the gym phone for every category. */
+function phonesOf(gym: { descriptions?: { categoryId: number; phone?: string }[]; phone?: string; mainCategories?: { id: number }[]; subCategories?: { id: number }[]; categories?: { id: number }[] }) {
+  const phones: Record<number, string> = {};
+  if (gym.descriptions?.length) gym.descriptions.forEach((d) => { phones[d.categoryId] = d.phone || ""; });
+  else [...(gym.mainCategories || []), ...(gym.subCategories || []), ...(gym.categories || [])].forEach((c) => { phones[c.id] = gym.phone || ""; });
+  return phones;
+}
 
 function FormSection({ title, aside, children, index = 0 }: { title: string; aside?: React.ReactNode; children: React.ReactNode; index?: number }) {
   return (
@@ -341,6 +350,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
   const [catDescriptions, setCatDescriptions] = useState<Record<number, string>>({});
+  // Phone per category (was the separate Əlaqə tab); saved with the rest of the gym details.
+  const [catPhones, setCatPhones] = useState<Record<number, string>>({});
 
   const allCategories = useMemo(() => {
     if (!categoriesData?.items) return [];
@@ -429,6 +440,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
     })()
   ) : "";
 
+  const initialPhonesStr = gymInfo ? JSON.stringify(phonesOf(gymInfo)) : "";
+
   const hasRoomNameChanges = isEditing && gymInfo?.rooms?.some(
     room => roomNames[room.id] !== undefined && roomNames[room.id] !== room.name
   );
@@ -437,6 +450,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
     JSON.stringify(formData) !== initialDataStr || 
     hasRoomNameChanges || 
     JSON.stringify(catDescriptions) !== initialDescsStr ||
+    JSON.stringify(catPhones) !== initialPhonesStr ||
     JSON.stringify(gymCatDescs) !== JSON.stringify(initialGymCatDescs)
   );
 
@@ -474,6 +488,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
         });
       }
       setCatDescriptions(descs);
+      setCatPhones(phonesOf(gymInfo));
 
       if (allCats.length > 0 && activeCategoryId === null) {
         setActiveCategoryId(allCats[0].id);
@@ -759,7 +774,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
         }
       }
 
-      const infoHasChanges = JSON.stringify(formData) !== initialDataStr || JSON.stringify(catDescriptions) !== initialDescsStr;
+      const infoHasChanges = JSON.stringify(formData) !== initialDataStr || JSON.stringify(catDescriptions) !== initialDescsStr || JSON.stringify(catPhones) !== initialPhonesStr;
       if (infoHasChanges) {
         updateGymInfo({
           id: Number(gymId),
@@ -768,7 +783,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
               const existingDesc = info.descriptions?.find((d: any) => d.categoryId === id);
               return {
                 categoryId: id,
-                phone: existingDesc?.phone || info.phone || '',
+                phone: catPhones[id] ?? existingDesc?.phone ?? info.phone ?? '',
                 description: catDescriptions[id] || '',
                 coverImageUrl: existingDesc?.coverImageUrl || ''
               };
@@ -777,14 +792,14 @@ export function InfoTab({ gymId }: InfoTabProps) {
               const existingDesc = info.descriptions?.find((d: any) => d.categoryId === id);
               return {
                 categoryId: id,
-                phone: existingDesc?.phone || info.phone || '',
+                phone: catPhones[id] ?? existingDesc?.phone ?? info.phone ?? '',
                 description: catDescriptions[id] || '',
                 coverImageUrl: existingDesc?.coverImageUrl || ''
               };
             }),
             name: formData.name,
             description: allCategories.length > 0 ? (catDescriptions[allCategories[0].id] || '') : formData.description,
-            phone: formData.phone,
+            phone: Object.values(catPhones).find((v) => v?.trim()) || formData.phone,
             email: formData.email.trim() === "" ? null : formData.email.trim(),
             city: formData.city,
             rayon: isBakiCity(formData.city) ? formData.rayon : "",
@@ -819,10 +834,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
     <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-5 gap-6 text-left text-sm text-foreground font-sans">
       
       {/* The tab already names the page: only the creation date and the edit control sit on top. */}
-      <div className="self-stretch flex flex-wrap items-center justify-between gap-3">
-        <span className="text-[13px] text-[#64748b]">
-          {lt.creationDate}: <span className="font-medium text-[#0f172a]">{gymInfo.createdAt || "—"}</span>
-        </span>
+      <div className="self-stretch flex flex-wrap items-center justify-end gap-3">
         {!isEditing ? (
           <button type="button" onClick={() => setIsEditing(true)} className="fn-control">
             <Pencil size={14} />
@@ -963,6 +975,23 @@ export function InfoTab({ gymId }: InfoTabProps) {
           />
         </div>
       </FormSection>
+      <FormSection title={lt.contact} index={3}>
+        <div className="grid w-full gap-4 md:grid-cols-2">
+          <Field label={lt.email}>
+            <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="info@example.com" className={INPUT} />
+          </Field>
+          {allCategories.map((c) => (
+            <Field key={c.id} label={allCategories.length > 1 ? `${lt.phoneNumber} · ${c.name}` : lt.phoneNumber}>
+              <PhoneInput
+                className="h-10"
+                aria-label={`${lt.phoneNumber} ${c.name}`}
+                value={catPhones[c.id] || ""}
+                onChange={(v) => setCatPhones((prev) => ({ ...prev, [c.id]: v }))}
+              />
+            </Field>
+          ))}
+        </div>
+      </FormSection>
       </>) : (
         <InfoView
           lt={lt}
@@ -974,6 +1003,9 @@ export function InfoTab({ gymId }: InfoTabProps) {
           address={[gymInfo.city, gymInfo.rayon, gymInfo.address].filter(Boolean).join(", ")}
           latitude={gymInfo.latitude}
           longitude={gymInfo.longitude}
+          phones={allCategories.map((c) => ({ id: c.id, name: c.name, phone: catPhones[c.id] || "" }))}
+          email={gymInfo.email || ""}
+          createdAt={gymInfo.createdAt || ""}
         />
       )}
 
@@ -1035,7 +1067,7 @@ function InfoView({
   fallbackDescription,
   address,
   latitude,
-  longitude,
+  longitude, phones, email, createdAt
 }: {
   lt: Record<string, string>;
   name?: string;
@@ -1046,8 +1078,20 @@ function InfoView({
   address: string;
   latitude?: number;
   longitude?: number;
+  phones: { id: number; name: string; phone: string }[];
+  email: string;
+  createdAt: string;
 }) {
   const empty = <span className="text-[#94a3b8]">{lt.notSpecified}</span>;
+  const filled = phones.filter((p) => p.phone.trim());
+  const samePhone = filled.length > 0 && filled.every((p) => p.phone === filled[0].phone);
+  const phoneView = !filled.length ? empty : samePhone ? filled[0].phone : (
+    <span className="flex flex-col gap-1">
+      {filled.map((p) => (
+        <span key={p.id}><span className="text-[#64748b]">{p.name}:</span> {p.phone}</span>
+      ))}
+    </span>
+  );
   const chips = (cats: NamedCategory[]) =>
     cats.length ? (
       <span className="flex flex-wrap gap-1.5">
@@ -1077,6 +1121,9 @@ function InfoView({
     [lt.subcategory, chips(subCategories)],
     [lt.about, about],
     [lt.address, address || empty],
+    [lt.phoneNumber, phoneView],
+    [lt.email, email || empty],
+    [lt.creationDate, createdAt || empty],
   ];
 
   return (
