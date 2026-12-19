@@ -109,6 +109,8 @@ export interface QrHistoryItem {
   status: string
   failedReason?: string
   platform: string
+  /** Metres between the phone and the gym at scan time, when location was shared. */
+  distanceMeters?: number | null
 }
 
 export interface UserPaymentHistoryItem {
