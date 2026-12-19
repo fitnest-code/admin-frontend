@@ -1,8 +1,12 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
-import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Check, ChevronLeft, ChevronRight, QrCode, Trash2, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
+import { StatusSwitch } from '@/components/ui/status-switch'
+import { useToggleGymStatus } from '@/modules/gyms'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { GYM_TABS, type Gym } from '@/lib/gyms-data'
@@ -20,9 +24,7 @@ import { AdminsTab } from './dashboard/admins-tab'
 import { PlansTab } from './dashboard/plans-tab'
 import { ReviewsTab } from './dashboard/reviews-tab'
 import ReservationsTab from './dashboard/reservations-tab'
-import { CustomersTab } from './dashboard/customers-tab'
 import LessonHoursTab from './dashboard/lesson-hours-tab'
-import { ContactTab } from './dashboard/contact-tab'
 import { ImagesTab } from './dashboard/images-tab'
 
 import { useDeleteGym } from '@/lib/query/gym-query'
@@ -35,14 +37,11 @@ import { useGymStore } from '@/lib/store/gym-store'
 import { useT } from '@/lib/i18n'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { apiGet } from '@/lib/api/client'
-import styles from './gym-detail.module.css'
+import { GymQrModal } from './modals/gym-qr-modal'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { useMembershipEditorState } from '@/lib/membership/editor-state'
 
-const getImageUrl = (urlOrFsId: string | undefined | null) => {
-  if (!urlOrFsId) return "";
-  if (urlOrFsId.startsWith("http") || urlOrFsId.startsWith("/")) return urlOrFsId;
-  return `/api/v1/media/stream/${urlOrFsId}`;
-};
+const GYM_STATUS_TONE: Record<string, StatusTone> = { ACTIVE: 'success', INACTIVE: 'danger', DRAFT: 'neutral' }
 
 const WIZARD_TABS = [
   { key: 'info', label: 'Zal məlumatları' },
@@ -62,7 +61,36 @@ interface GymDetailProps {
 export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const t = useT()
   const { gymId, currentTab, setCurrentTab, resetGym, setGymId, markStepCompleted, completedSteps } = useGymStore()
-  const { mutate: deleteGymMutate } = useDeleteGym()
+  const { mutate: deleteGymMutate, isPending: isDeleting } = useDeleteGym()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const toggleStatus = useToggleGymStatus()
+  const gymStatus = gym.status?.toUpperCase()
+
+  function handleToggleStatus() {
+    if (toggleStatus.isPending) return
+    toggleStatus.mutate(
+      { id: String(gym.id), enabled: gymStatus !== 'ACTIVE' },
+      {
+        onSuccess: () => toast.success(t.gyms.statusUpdated),
+        onError: () => toast.error(t.gyms.statusUpdateFailed),
+      },
+    )
+  }
+
+  function handleDelete() {
+    deleteGymMutate(Number(gym.id), {
+      onSuccess: () => {
+        setDeleteOpen(false)
+        toast.success(t.gyms.deleted)
+        router.push('/gyms')
+      },
+      onError: (error: any) => {
+        const data = error?.response?.data?.error
+        const deps = data?.details?.dependencies
+        toast.error(deps?.length ? `${t.gyms.cannotDeletePrefix}${deps.map((d: any) => d.reason).join(', ')}` : data?.message || error?.message || t.gyms.deleteFailed)
+      },
+    })
+  }
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
   const roleUpper = user?.role?.toUpperCase()
@@ -87,39 +115,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   const [adminGyms, setAdminGyms] = useState<any[]>([])
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false)
   const [isQrModalOpen, setIsQrModalOpen] = useState(false)
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (isQrModalOpen && gym?.id) {
-      apiGet<{ qrCodeUrl: string }>(`/admin/gyms/${gym.id}/qr`)
-        .then((res) => {
-          setQrCodeUrl(res.qrCodeUrl)
-        })
-        .catch((err) => {
-          console.error("Failed to load QR code", err)
-        })
-    }
-  }, [isQrModalOpen, gym?.id])
-
-  const handleExportQr = async () => {
-    if (!qrCodeUrl) return;
-    try {
-      const fullUrl = getImageUrl(qrCodeUrl);
-      const response = await fetch(fullUrl);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = `${gym.name.replace(/\s+/g, '_')}_qr.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error("Failed to export QR code:", error);
-    }
-  }
+  const closeQr = useCallback(() => setIsQrModalOpen(false), [])
 
   useEffect(() => {
     if (isGymAdmin) {
@@ -143,7 +139,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
       case 'workingHours': return t.gyms.tabWorkingHours;
       case 'address': return t.gyms.tabAddress;
       case 'images': return t.gyms.tabImages;
-      case 'contact': return t.gyms.tabContact;
       default: return key;
     }
   }
@@ -155,38 +150,16 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
     }
   }, [gym?.id, gymId, setGymId])
 
-  const isCompletedRef = useRef(false)
-
-  const gymIdRef = useRef(gymId)
-  useEffect(() => {
-    gymIdRef.current = gymId
-  }, [gymId])
-
-  useEffect(() => {
-    return () => {
-      // Cleanup: delete draft gym if user leaves the page/unmounts
-      if (isNew && gymIdRef.current && !isCompletedRef.current) {
-        deleteGymMutate(gymIdRef.current)
-      }
-    }
-  }, [isNew, deleteGymMutate])
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isNew && gymIdRef.current && !isCompletedRef.current) {
-        e.preventDefault()
-        e.returnValue = ''
-      }
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isNew])
-
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const tabParam = searchParams.get('tab')
 
   const [activeTab, setActiveTabState] = useState(tabParam || currentTab || (isNew ? 'info' : 'analitika'))
+  // A section opened from a link (e.g. ?tab=reviews) can sit past the right edge; bring it into view.
+  const activeTabRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeTab])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [showWarning, setShowWarning] = useState(false)
 
@@ -225,10 +198,9 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
     }
   }, [isGymAdmin, activeTab, isYogaOrPilates])
 
-  const handleConfirmExit = () => {
-    if (isNew && gymId) {
-      deleteGymMutate(gymId)
-    }
+  // The wizard never creates anything on the server before "Zalı yarat", so leaving only decides what happens to the local draft.
+  const handleKeepDraft = () => router.push('/gyms')
+  const handleDiscardDraft = () => {
     resetGym()
     router.push('/gyms')
   }
@@ -291,7 +263,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         case 'plans':
           return <StepPlans onNext={goToNext} />
         case 'admins':
-          return <StepAdmins onComplete={() => { isCompletedRef.current = true; }} />
+          return <StepAdmins onComplete={() => {}} />
         default:
           return <StepInfo onNext={goToNext} />
       }
@@ -308,8 +280,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         return <ZalWorkHoursTab gymId={gym.id} />
       case 'plans':
         return <PlansTab gym={gym} onWorkHours={() => setActiveTab('workingHours')} />
-      case 'contact':
-        return <ContactTab />
       case 'images':
         return <ImagesTab />
       case 'reviews':
@@ -318,8 +288,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         return <ReservationsTab />
       case 'lessonHours':
         return <LessonHoursTab />
-      case 'customers':
-        return <CustomersTab />
       case 'admins':
         return <AdminsTab />
       default:
@@ -328,128 +296,123 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
   }
 
   if (isNew) {
+    const stepIndex = Math.max(0, WIZARD_TABS.findIndex((tab) => tab.key === activeTab))
     return (
       <div className="flex flex-col w-full font-sans">
-        {/* Page Header */}
-        <div className="mb-5 flex items-center justify-between border-b border-[#ececed] pb-4">
-           <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                 <button
-                   onClick={() => activeTab === 'info' ? setShowExitConfirm(true) : goToPrevious()}
-                   className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-[#00B4CC] transition-colors flex items-center gap-1.5"
-                 >
-                   <ArrowLeft size={12} strokeWidth={3} />
-                   {t.gyms.goBack}
-                 </button>
-              </div>
-           </div>
-           
-           <div className="flex items-center gap-4">
-              <button className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 rounded-md">
-                 <Image src="/Sidebar/X.svg" width={18} height={18} alt="Delete" className="opacity-40" />
-              </button>
-           </div>
+        {/* Page Header: one row */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (activeTab === 'info' ? setShowExitConfirm(true) : goToPrevious())}
+              aria-label={t.gyms.goBack}
+              title={t.gyms.goBack}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <h1 className="text-lg font-semibold text-[#14234b]">{t.gyms.newGym}</h1>
+            <span title="Məlumatlar bu cihazda saxlanılır. Zal yalnız son addımda «Zalı yarat» basıldıqda yaradılır." className="rounded-[4px] bg-[#f59e0b]/12 px-2 py-0.5 text-[12px] font-semibold text-[#b45309]">
+              Qaralama
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[13px] font-medium text-[#476c8c] tabular-nums">
+              {stepIndex + 1} / {WIZARD_TABS.length}
+            </span>
+            <span className="h-1.5 w-32 overflow-hidden rounded-[2px] bg-[#e6ebf0]" aria-hidden>
+              <span className="block h-full bg-[#00b4cc] transition-[width] duration-300" style={{ width: `${((stepIndex + 1) / WIZARD_TABS.length) * 100}%` }} />
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowExitConfirm(true)}
+              aria-label={t.common.close}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          {/* Left Side: Vertical Stepper */}
-          <aside className="w-full lg:w-[220px] shrink-0 bg-white rounded-xl p-4 shadow-sm border border-[#ececed]/50">
-            <div className="flex flex-col items-start px-2">
+        <div className="flex flex-col items-start gap-5 lg:flex-row">
+          {/* Left Side: Steps */}
+          <nav aria-label={t.gyms.newGym} className="w-full shrink-0 overflow-x-auto rounded-[6px] border border-[#e6ebf0] bg-white p-2 lg:sticky lg:top-4 lg:w-[232px]">
+            <ol className="flex gap-1 lg:flex-col">
               {WIZARD_TABS.map((tab, index) => {
                 const isActive = activeTab === tab.key
                 const isCompleted = completedSteps.includes(tab.key)
                 const isAccessible = index === 0 || completedSteps.includes(WIZARD_TABS[index - 1].key)
-
                 return (
-                  <div 
-                    key={tab.key} 
-                    className={cn(
-                      "w-full group",
-                      isAccessible && !isActive ? "cursor-pointer" : "cursor-default"
-                    )}
-                    onClick={() => {
-                      if (isAccessible && !isActive) {
+                  <li key={tab.key} className="shrink-0">
+                    <button
+                      type="button"
+                      disabled={!isAccessible || isActive}
+                      aria-current={isActive ? 'step' : undefined}
+                      onClick={() => {
                         setActiveTab(tab.key)
                         setCurrentTab(tab.key)
-                      }
-                    }}
-                  >
-                    {/* Step Row */}
-                    <div className="flex items-center gap-3 w-full">
-                      <div className={cn(
-                        "w-9 h-9 rounded-full flex items-center justify-center text-[15px] font-semibold transition-all duration-300 shrink-0",
-                        isActive 
-                          ? "bg-[#00B4CC] text-white shadow-md scale-105" 
-                          : isCompleted ? "bg-[#00B4CC] text-white" : "bg-[#F3F4F6] text-[#9CA3AF]"
-                      )}>
-                        {isCompleted && !isActive ? <Check size={16} strokeWidth={3} /> : index + 1}
-                      </div>
-                      <span className={cn(
-                        "text-[15px] font-medium leading-6 transition-colors duration-300",
-                        isActive ? "text-black" : isCompleted ? "text-black" : "text-[#C9C9C9]"
-                      )}>
-                        {getTabLabel(tab.key)}
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-3 rounded-[4px] px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors',
+                        isActive && 'bg-[#00b4cc]/10 text-[#14234b]',
+                        !isActive && isAccessible && 'cursor-pointer text-[#14234b] hover:bg-[#f4f8fa]',
+                        !isAccessible && 'cursor-not-allowed text-[#94a3b8]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex size-7 shrink-0 items-center justify-center rounded-[4px] text-[12px] font-semibold tabular-nums transition-colors',
+                          isActive ? 'bg-[#00b4cc] text-white' : isCompleted ? 'bg-[#00b4cc]/15 text-[#007a8a]' : 'bg-[#eef1f4] text-[#94a3b8]',
+                        )}
+                      >
+                        {isCompleted && !isActive ? <Check size={14} strokeWidth={3} /> : index + 1}
                       </span>
-                    </div>
-
-                    {/* Connector Line */}
-                    {index < WIZARD_TABS.length - 1 && (
-                      <div className="w-9 flex justify-center py-1">
-                        <div className={cn(
-                          "w-[3px] h-[20px] rounded-full",
-                          isCompleted ? "bg-[#00B4CC]" : "bg-[#E8E8E8]"
-                        )} />
-                      </div>
-                    )}
-                  </div>
+                      <span className="whitespace-nowrap lg:whitespace-normal">{getTabLabel(tab.key)}</span>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
-          </aside>
+            </ol>
+          </nav>
 
           {/* Right Side: Form Content */}
-          <div className="flex-1 w-full bg-white rounded-[12px] border border-[#ececed] shadow-sm overflow-hidden p-4 md:p-6">
+          <div className="w-full min-w-0 flex-1 rounded-[6px] border border-[#e6ebf0] bg-white p-5 md:p-7">
             {renderTab()}
           </div>
         </div>
 
-        {showExitConfirm && <ExitConfirmationModal onConfirm={handleConfirmExit} onCancel={() => setShowExitConfirm(false)} />}
+        {showExitConfirm && <ExitConfirmationModal onKeep={handleKeepDraft} onDiscard={handleDiscardDraft} onCancel={() => setShowExitConfirm(false)} />}
         {showWarning && <StepNavigationWarningModal onClose={() => setShowWarning(false)} />}
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-8 w-full font-sans">
-      {/* Breadcrumbs */}
-      {!isGymAdmin && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
+    <div className="flex w-full flex-col gap-5 font-sans">
+      {/* Header: back, name and QR on the left; gym switcher, delete and status on the right */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {!isGymAdmin && (
             <button
+              type="button"
               onClick={() => router.push('/gyms')}
-              className="text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-[#00B4CC] transition-colors flex items-center gap-2"
+              aria-label={t.gyms.goBack}
+              title={t.gyms.goBack}
+              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
             >
-              <ArrowLeft size={14} strokeWidth={3} />
-              {t.gyms.goBack}
+              <ArrowLeft size={18} />
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Header with Status */}
-      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ececed] pb-3 relative">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-[20px] font-bold text-[#101828] tracking-tight">{gym.name}</h1>
-            {!isGymAdmin && (
-              <button onClick={() => setIsQrModalOpen(true)} className={styles.qrcodeParent} title="QR Kod">
-                <Image src="/QrCode.svg" className={styles.qrcodeIcon} width={32} height={32} alt="QR" />
-              </button>
-            )}
-          </div>
+          )}
+          <h1 className="truncate text-lg font-semibold text-[#14234b]" title={gym.name}>{gym.name}</h1>
+          {!isGymAdmin && (
+            <button type="button" onClick={() => setIsQrModalOpen(true)} className="fn-control ml-1 shrink-0">
+              <QrCode />
+              <span>QR kod</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end sm:justify-start">
+        <div className="flex items-center gap-2">
           {isGymAdmin && adminGyms.length > 1 && (
             <div className="flex items-center gap-2">
               <div className="relative">
@@ -486,93 +449,63 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
             </div>
           )}
 
-          {(gym.status?.toUpperCase() === 'ACTIVE' || !gym.status) && (
-            <div className="h-[28px] rounded-full bg-[#166728] flex items-center px-4 gap-2 shadow-sm border border-green-600/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.active}</span>
-            </div>
+          {!isGymAdmin && (
+            <button type="button" onClick={() => setDeleteOpen(true)} className="fn-control is-danger">
+              <Trash2 size={15} />
+              <span>{t.common.delete}</span>
+            </button>
           )}
-          {gym.status?.toUpperCase() === 'INACTIVE' && (
-            <div className="h-[28px] rounded-full bg-[#c9373a] flex items-center px-4 gap-2 shadow-sm border border-red-600/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.inactive}</span>
-            </div>
-          )}
-          {gym.status?.toUpperCase() === 'DRAFT' && (
-            <div className="h-[28px] rounded-full bg-slate-400 flex items-center px-4 gap-2 shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">{t.gyms.draft}</span>
-            </div>
+
+          {!isGymAdmin && (gymStatus === 'ACTIVE' || gymStatus === 'INACTIVE') ? (
+            <StatusSwitch
+              checked={gymStatus === 'ACTIVE'}
+              onToggle={handleToggleStatus}
+              busy={toggleStatus.isPending}
+              label={gymStatus === 'ACTIVE' ? t.gyms.active : t.gyms.inactive}
+              ariaLabel={`${t.gyms.status}: ${gym.name}`}
+              showLabel
+            />
+          ) : (
+            <StatusBadge tone={GYM_STATUS_TONE[gymStatus ?? 'ACTIVE'] ?? 'success'}>
+              {gymStatus === 'INACTIVE' ? t.gyms.inactive : gymStatus === 'DRAFT' ? t.gyms.draft : t.gyms.active}
+            </StatusBadge>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* STRETCHED TABS */}
-      {(!isGymAdmin || (isGymAdmin && isYogaOrPilates)) && (
-        <div className="w-full border-b border-[#ececed]">
+      {deleteOpen && (
+        <ConfirmDeleteModal name={gym.name} onConfirm={handleDelete} onCancel={() => setDeleteOpen(false)} isLoading={isDeleting} />
+      )}
+
+      {/* Sections: share the row width, scroll when they no longer fit; the open one kept in view */}
+      {(!isGymAdmin || isYogaOrPilates) && (
+        <div className="w-full border-b border-[#e6ebf0]">
           <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={cn(
-                  'flex-1 min-w-[130px] border-b-[3px] pb-3 text-[13px] font-bold transition-all duration-200 whitespace-nowrap tracking-wide text-center',
-                  activeTab === tab.key
-                    ? 'border-[#00B4CC] text-[#101828]'
-                    : 'border-transparent text-slate-400 hover:text-slate-600 hover:border-slate-200',
-                )}
-                aria-current={activeTab === tab.key ? 'page' : undefined}
-              >
-                {getTabLabel(tab.key)}
-              </button>
-            ))}
+            {visibleTabs.map((tab) => {
+              const isActive = activeTab === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  ref={isActive ? activeTabRef : undefined}
+                  onClick={() => setActiveTab(tab.key)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'flex-1 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:bg-[#00b4cc]/[0.06]',
+                    isActive ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
+                  )}
+                >
+                  {getTabLabel(tab.key)}
+                </button>
+              )
+            })}
           </nav>
         </div>
       )}
 
-      {/* TAB CONTENT (BOX) */}
       <div className="w-full min-h-[500px]">{renderTab()}</div>
 
-      {/* QR Code Modal Overlay */}
-      {isQrModalOpen && (
-        <div className={styles.modalOverlay} onClick={() => setIsQrModalOpen(false)}>
-          <div className={styles.frameParent} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.frameGroup}>
-              <div className={styles.frame}>
-                <div className={styles.frame2}>
-                  <div className={styles.heading1}>
-                    <div className={styles.qrKod}>QR Kod</div>
-                  </div>
-                  <div className={styles.pencilsimple} onClick={() => setIsQrModalOpen(false)}>
-                    <div className={styles.x}>
-                      <Image src="/Sidebar/X.svg" className={styles.vectorIcon} width={15} height={15} sizes="100vw" alt="Close" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className={styles.fitclub}>{gym.name}</div>
-            </div>
-            <div className={styles.geminiGeneratedImageFsxjjjfParent}>
-              <Image 
-                src={getImageUrl(qrCodeUrl)} 
-                className={styles.geminiGeneratedImageFsxjjjfIcon} 
-                width={230} 
-                height={234} 
-                sizes="100vw" 
-                alt="QR Code" 
-              />
-              <button className={styles.button} onClick={handleExportQr}>
-                <div className={styles.exportQr}>Export QR</div>
-                <div className={styles.pencilsimple}>
-                  <div className={styles.x}>
-                    <Image src="/DownloadSimple.svg" className={styles.vectorIcon2} width={17.6} height={17.6} sizes="100vw" alt="Download" />
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {isQrModalOpen && <GymQrModal gymId={gym.id} gymName={gym.name} onClose={closeQr} />}
     </div>
   )
 }

@@ -28,13 +28,15 @@ export function getSortOptions(t: TranslationKeys['lists']) {
   ]
 }
 
-export function getDurationOptions(t: TranslationKeys['lists']) {
-  return [
-    { value: 1, label: t.duration1 },
-    { value: 3, label: t.duration3 },
-    { value: 6, label: t.duration6 },
-    { value: 12, label: t.duration12 },
-  ]
+/** "3 aylıq" / "3 months" / "3 месяца", with the right plural for each language. */
+export function monthsLabel(months: number, t: TranslationKeys['lists'], locale: string) {
+  const form = new Intl.PluralRules(locale.toLowerCase()).select(months)
+  const pattern = form === 'one' ? t.durationOne : form === 'few' ? t.durationFew : form === 'many' ? t.durationMany : t.durationOther
+  return pattern.replace('{n}', String(months))
+}
+
+export function getDurationOptions(t: TranslationKeys['lists'], locale: string) {
+  return [1, 3, 6, 12].map((n) => ({ value: n, label: monthsLabel(n, t, locale) }))
 }
 
 export function getSubscriptionStatusOptions(
@@ -44,7 +46,6 @@ export function getSubscriptionStatusOptions(
     { value: 'ACTIVE', label: t.subFilterActive },
     { value: 'FROZEN', label: t.subFilterFrozen },
     { value: 'FINISHED', label: t.subFilterFinished },
-    { value: 'CHANGED', label: t.subFilterChanged },
     { value: 'LAST_7_DAYS', label: t.subFilterLast7 },
   ]
 }
@@ -71,6 +72,5 @@ export const SUBSCRIPTION_STATUS_OPTIONS: { value: Exclude<CustomerSubscriptionT
   { value: 'ACTIVE', label: 'Aktiv Abunəlik' },
   { value: 'FROZEN', label: 'Dondurulmuş Abunəlik' },
   { value: 'FINISHED', label: 'Bitmiş Abunəlik' },
-  { value: 'CHANGED', label: 'Dəyişdirilmiş Abunəlik' },
   { value: 'LAST_7_DAYS', label: 'Abunəlikdə son 7 gün' },
 ]

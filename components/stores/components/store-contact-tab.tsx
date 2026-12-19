@@ -1,5 +1,6 @@
 "use client";
 
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect } from "react";
 import { IStoreStep2Payload } from "@/lib/types/stores";
 import * as Label from "@radix-ui/react-label";
@@ -32,9 +33,7 @@ export default function ContactInfoTab({ data, onChange }: Step2Props) {
 
   // Axtarış üçün state-lər
   const [searchQuery, setSearchQuery] = useState(data.address || "");
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
 
   // Local inputs state for coordinates
   const [inputLat, setInputLat] = useState((data.latitude || 40.4093).toString());
@@ -106,26 +105,7 @@ export default function ContactInfoTab({ data, onChange }: Step2Props) {
 
   // Forward Geocoding via dedicated backend proxy
   const debouncedSearch = (query: string) => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        // Query the administrative backend forward geocoding proxy
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const resultData = await res.json();
-        setSuggestions(Array.isArray(resultData) ? resultData : []);
-      } catch (error) {
-        console.error("Geocoding proxy error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Save, RotateCcw } from "lucide-react";
+import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { SubscriptionBadge } from "@/components/ui/subscription-badge";
@@ -8,7 +8,6 @@ import { useMembershipCopy } from "@/lib/i18n/membership";
 import {
   useGymSubscriptionsAdmin,
   useGymWorkHours,
-  useSupportedServices,
 } from "@/lib/query/gym-query";
 import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
 import {
@@ -37,6 +36,9 @@ import { CategoryEditor } from "./category-editor";
 import { CategoryPricesSection } from "../category-offerings/category-prices-section";
 import { DisablePrimaryDialog } from "./disable-primary-dialog";
 import styles from "./membership.module.css";
+import { AdminDataTable } from "@/components/ui/admin-data-table";
+import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
+import { SWITCH_CLASS } from "@/components/ui/status-switch";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 export function MembershipPolicyEditor({
@@ -53,7 +55,6 @@ export function MembershipPolicyEditor({
   const legacy = useGymSubscriptionsAdmin(gymId);
   const directory = useSubscriptionPackages();
   const hours = useGymWorkHours(gymId);
-  const services = useSupportedServices(gymId);
   const save = useSaveMembership(gymId);
   const [draft, setDraft] = useState<PolicyDraft | null>(null);
   const [baseline, setBaseline] = useState<MembershipPolicy | null>(null);
@@ -257,106 +258,106 @@ export function MembershipPolicyEditor({
             {draft.packages.filter((p) => p.included).length} / 4
           </span>
         </div>
-        <div className={styles.scroll}>
-          <table className={`${styles.table} ${styles.packages}`}>
-            <thead>
-              <tr>
-                <th>{c.package}</th>
-                <th>{c.included}</th>
-                <th>{c.selectable}</th>
-                <th>{c.entry} · AZN</th>
-                <th>{c.monthly} · AZN</th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.packages.map((p) => (
-                <tr key={p.tier}>
-                  <td>
-                    <SubscriptionBadge type={tierName(p.tier)} />
-                  </td>
-                  <td>
-                    <label className={styles.inline}>
-                      <input
-                        className={styles.check}
-                        type="checkbox"
-                        aria-label={`${tierName(p.tier)} ${c.included}`}
-                        checked={p.included}
-                        disabled={save.isPending}
-                        onChange={(e) =>
-                          patch(p.tier, {
-                            included: e.target.checked,
-                            primaryEnabled:
-                              e.target.checked && p.primaryEnabled,
-                          })
-                        }
-                      />
-                      <span className={styles.muted}>
-                        {p.included ? c.yes : c.no}
-                      </span>
-                    </label>
-                  </td>
-                  <td>
-                    <label className={styles.inline}>
-                      <Switch
-                        aria-label={`${tierName(p.tier)} ${c.primary}`}
-                        checked={p.primaryEnabled}
-                        disabled={!p.included || save.isPending}
-                        onCheckedChange={(value) =>
-                          patch(p.tier, { primaryEnabled: value })
-                        }
-                      />
-                      <span className={styles.muted}>
-                        {p.primaryEnabled ? c.yes : c.no}
-                      </span>
-                    </label>
-                  </td>
-                  <td>
-                    {p.included ? (
-                      <div className={styles.price}>
-                        <input
-                          aria-label={`${tierName(p.tier)} ${c.entry}`}
-                          inputMode="decimal"
-                          type="text"
-                          placeholder="0.00"
-                          disabled={save.isPending}
-                          value={p.entryPrice}
-                          onChange={(e) =>
-                            patch(p.tier, { entryPrice: e.target.value })
-                          }
-                        />
-                        <span>AZN</span>
-                      </div>
-                    ) : (
-                      <span className={styles.muted}>-</span>
-                    )}
-                  </td>
-                  <td>
-                    {p.included && p.primaryEnabled ? (
-                      <div className={styles.price}>
-                        <input
-                          aria-label={`${tierName(p.tier)} ${c.monthly}`}
-                          inputMode="decimal"
-                          type="text"
-                          placeholder="0.00"
-                          disabled={save.isPending}
-                          value={p.primaryMonthlyPrice}
-                          onChange={(e) =>
-                            patch(p.tier, {
-                              primaryMonthlyPrice: e.target.value,
-                            })
-                          }
-                        />
-                        <span>AZN</span>
-                      </div>
-                    ) : (
-                      <span className={styles.muted}>-</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminDataTable
+          fixed
+          storageKey="gym-package-prices-v1"
+          rows={draft.packages}
+          getRowId={(p) => p.tier}
+          columns={[
+            {
+              id: "package",
+              label: c.package,
+              defaultWidth: 150,
+              minWidth: 120,
+              maxWidth: 220,
+              render: (p) => <SubscriptionBadge type={tierName(p.tier)} />,
+            },
+            {
+              id: "included",
+              label: c.included,
+              defaultWidth: 130,
+              minWidth: 100,
+              maxWidth: 200,
+              render: (p) => (
+                <Switch
+                  className={SWITCH_CLASS}
+                  aria-label={`${tierName(p.tier)} ${c.included}`}
+                  checked={p.included}
+                  disabled={save.isPending}
+                  onCheckedChange={(value) =>
+                    patch(p.tier, { included: value, primaryEnabled: value && p.primaryEnabled })
+                  }
+                />
+              ),
+            },
+            {
+              id: "primary",
+              label: c.selectable,
+              defaultWidth: 220,
+              minWidth: 150,
+              maxWidth: 300,
+              render: (p) => (
+                <Switch
+                  className={SWITCH_CLASS}
+                  aria-label={`${tierName(p.tier)} ${c.primary}`}
+                  checked={p.primaryEnabled}
+                  disabled={!p.included || save.isPending}
+                  onCheckedChange={(value) => patch(p.tier, { primaryEnabled: value })}
+                />
+              ),
+            },
+            {
+              id: "entry",
+              label: `${c.entry} · AZN`,
+              defaultWidth: 220,
+              minWidth: 150,
+              maxWidth: 320,
+              flex: true,
+              render: (p) =>
+                p.included ? (
+                  <div className={styles.price}>
+                    <input
+                      aria-label={`${tierName(p.tier)} ${c.entry}`}
+                      inputMode="decimal"
+                      type="text"
+                      placeholder="0.00"
+                      disabled={save.isPending}
+                      value={p.entryPrice}
+                      onChange={(e) => patch(p.tier, { entryPrice: e.target.value })}
+                    />
+                    <span>AZN</span>
+                  </div>
+                ) : (
+                  <span className={styles.muted}>—</span>
+                ),
+            },
+            {
+              id: "monthly",
+              label: `${c.monthly} · AZN`,
+              defaultWidth: 220,
+              minWidth: 150,
+              maxWidth: 320,
+              flex: true,
+              render: (p) =>
+                p.included && p.primaryEnabled ? (
+                  <div className={styles.price}>
+                    <input
+                      aria-label={`${tierName(p.tier)} ${c.monthly}`}
+                      inputMode="decimal"
+                      type="text"
+                      placeholder="0.00"
+                      disabled={save.isPending}
+                      value={p.primaryMonthlyPrice}
+                      onChange={(e) => patch(p.tier, { primaryMonthlyPrice: e.target.value })}
+                    />
+                    <span>AZN</span>
+                  </div>
+                ) : (
+                  <span className={styles.muted}>—</span>
+                ),
+            },
+          ]}
+        />
         <p className={styles.hint}>
           {c.inheritance} {c.settlement}
         </p>
@@ -380,7 +381,6 @@ export function MembershipPolicyEditor({
         <CategoryEditor
           draft={draft}
           onChange={update}
-          suggestions={services.data?.map((s) => s.name) ?? []}
           disabled={save.isPending}
         />
       ) : null}
@@ -423,54 +423,23 @@ export function MembershipPolicyEditor({
           )}
         </Notice>
       )}
-      <div className={styles.footer}>
-        <span className={styles.muted} role="status">
-          {dirty || policy.data === null ? (
-            c.unsaved
-          ) : (
-            <span className={styles.inline}>
-              <Check size={14} />
-              {c.saved}
-            </span>
-          )}
-        </span>
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={!dirty || save.isPending}
-            onClick={() =>
-              useMembershipEditorState.getState().requestDiscard(() => {
-                setDraft(initial);
-                setInitialSignature(JSON.stringify(initial));
-                setBaseline(policy.data ?? null);
-                setAttempted(false);
-                setServerError(null);
-              })
-            }
-          >
-            <RotateCcw size={14} />
-            {c.discard}
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={
-              save.isPending || (!dirty && policy.data !== null) || conflict
-            }
-            onClick={requestSave}
-          >
-            {save.isPending ? (
-              <Busy text={c.saving} />
-            ) : (
-              <>
-                <Save size={15} />
-                {c.save}
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      <StepFooter
+        resetLabel={c.cancel}
+        nextLabel={c.save}
+        busy={save.isPending}
+        idle={(!dirty && policy.data !== null) || conflict}
+        resetIdle={!dirty}
+        onNext={requestSave}
+        onReset={() =>
+          useMembershipEditorState.getState().requestDiscard(() => {
+            setDraft(initial);
+            setInitialSignature(JSON.stringify(initial));
+            setBaseline(policy.data ?? null);
+            setAttempted(false);
+            setServerError(null);
+          })
+        }
+      />
       {review && (
         <DisablePrimaryDialog
           key={gymId}

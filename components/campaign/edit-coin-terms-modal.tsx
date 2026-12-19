@@ -8,6 +8,7 @@ import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
 import { useCoinTerms } from '@/lib/query/use-coin-terms'
 import { emptyLanguageRecord, useLanguages } from '@/lib/query/use-languages'
 import styles from '@/components/gyms/dashboard/modals/add-lesson-hour-modal.module.css'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 const COIN_TERM_COLUMN_BY_LANG: Record<string, 'htmlContentAz' | 'htmlContentEn' | 'htmlContentRu' | undefined> = {
   AZ: 'htmlContentAz',
@@ -81,23 +82,7 @@ export function EditCoinTermsModal({
         </div>
 
         <div className={styles.body}>
-          <div className="mb-3 flex items-center gap-1 border-b border-[#ececed]">
-            {languages.map((lang) => (
-              <button
-                key={lang}
-                type="button"
-                onClick={() => setActiveTab(lang)}
-                className={cn(
-                  'border-b-2 px-4 py-2 text-[13px] font-semibold transition-all',
-                  activeTab === lang
-                    ? 'border-[#00b4cc] text-[#00b4cc]'
-                    : 'border-transparent text-gray-500 hover:text-gray-700',
-                )}
-              >
-                {lang}
-              </button>
-            ))}
-          </div>
+          <LangSwitch languages={languages} value={activeTab} onChange={setActiveTab} className="mb-3" />
 
           {!isPersistedLang(activeTab) && (
             <p className="mb-2 text-xs text-amber-600">

@@ -65,7 +65,7 @@ export function DisablePrimaryDialog({
   }));
   useEffect(() => {
     const timer = setTimeout(() => {
-      setQuery(search);
+      setQuery(search.trim());
       setPage(0);
     }, 300);
     return () => clearTimeout(timer);
@@ -214,7 +214,7 @@ export function DisablePrimaryDialog({
             </Notice>
           ) : (
             <>
-              <div className={styles.scroll}>
+              <div className={`fn-table ${styles.scroll}`}>
                 <table className={styles.table}>
                   <thead>
                     <tr>

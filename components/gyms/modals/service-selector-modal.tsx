@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { X, Search, Check, Plus, Loader2 } from "lucide-react";
-import { useSupportedServices, useCreateSupportedService } from "@/lib/query/gym-query";
+import { useSupportedServicesPage, useCreateSupportedService } from "@/lib/query/gym-query";
 import { useGymStore } from "@/lib/store/gym-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 interface ServiceSelectorModalProps {
   onClose: () => void;
@@ -21,17 +23,17 @@ export function ServiceSelectorModal({
   activePackageName
 }: ServiceSelectorModalProps) {
   const { gymId } = useGymStore();
-  const { data: allServices, isLoading } = useSupportedServices(gymId ? Number(gymId) : undefined);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebouncedValue(search.trim());
+  const { data, isLoading } = useSupportedServicesPage({ page, size: 20, search: debounced });
   const createService = useCreateSupportedService();
   
-  const [search, setSearch] = useState("");
   const [newServiceName, setNewServiceName] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [localSelection, setLocalSelection] = useState<string[]>(selectedServiceNames);
 
-  const filteredServices = allServices?.filter(s => 
-    s.name.toLowerCase().includes(search.toLowerCase())
-  ) || [];
+  const filteredServices = data?.items ?? [];
 
   const toggleService = (name: string) => {
     setLocalSelection(prev => 
@@ -82,7 +84,8 @@ export function ServiceSelectorModal({
               type="text" 
               placeholder="Xidmət axtar..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              maxLength={100}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#00B4D8] transition-all bg-white"
             />
           </div>
@@ -96,7 +99,7 @@ export function ServiceSelectorModal({
             </div>
           ) : filteredServices.length === 0 ? (
             <div className="text-center py-10 text-slate-400 italic">
-              {search ? "Axtarışa uyğun xidmət tapılmadı" : "Heç bir xidmət yoxdur"}
+              {debounced ? "Axtarışa uyğun xidmət tapılmadı" : "Heç bir xidmət yoxdur"}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-2">
@@ -126,6 +129,10 @@ export function ServiceSelectorModal({
               })}
             </div>
           )}
+        </div>
+
+        <div className="border-t px-4 py-2">
+          <TablePagination total={data?.total ?? 0} page={page} perPage={20} onChange={setPage} />
         </div>
 
         {/* Create New Form */}

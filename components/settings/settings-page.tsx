@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { useObjectUrl } from '@/lib/hooks/use-object-url'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import {
   Bell, CreditCard, Shield, Building2,
@@ -203,7 +204,8 @@ function ProfileTab() {
   const [name,        setName]        = useState('Admin Sahibi')
   const [email,       setEmail]       = useState('admin@fitnest.az')
   const [phone,       setPhone]       = useState('+994 50 000 00 00')
-  const [avatar,      setAvatar]      = useState<string | null>(null)
+  const [avatarFile,  setAvatarFile]  = useState<File | null>(null)
+  const avatar = useObjectUrl(avatarFile)
   const [oldPass,     setOldPass]     = useState('')
   const [newPass,     setNewPass]     = useState('')
   const [confirmPass, setConfirmPass] = useState('')
@@ -230,7 +232,7 @@ function ProfileTab() {
               <Camera size={10} />
             </button>
             <input ref={avatarRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) setAvatar(URL.createObjectURL(f)) }} />
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) setAvatarFile(f) }} />
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground">{name}</p>
@@ -311,14 +313,17 @@ const MEDIA_TYPES: { value: MediaType; label: string }[] = [
 ]
 
 function WebsiteTab() {
-  const [heroMedia,    setHeroMedia]    = useState<HeroMedia | null>(null)
+  const [heroFile,     setHeroFile]     = useState<{ type: MediaType; file: File } | null>(null)
+  const heroUrl = useObjectUrl(heroFile?.file)
+  const heroMedia: HeroMedia | null = heroFile && heroUrl ? { type: heroFile.type, url: heroUrl } : null
   const [mediaType,    setMediaType]    = useState<MediaType>('video')
   const [heroTitle,    setHeroTitle]    = useState('Sağlamlığa gedən yol — FitNest')
   const [heroSubtitle, setHeroSubtitle] = useState('FitNest istifadəçilərə yaxınlıqdakı fitness mərkəzlərini tapmaq, uyğun abunə seçmək və QR sistemi ilə məşqə başlamaq imkanı yaradır.')
   const [sections,     setSections]     = useState<HowSection[]>([
     { id: 's1', title: 'QR kodu oxudun və məşqə başlayın.', body: 'Zallarımızda yerləşdirilmiş xüsusi QR kodları Fitnest mobil tətbiqindən oxudaraq gediş\'inizi təsdiqləyin.', imageUrl: null },
   ])
-  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const logoUrl = useObjectUrl(logoFile)
 
   const heroFileRef = useRef<HTMLInputElement>(null)
   const logoRef     = useRef<HTMLInputElement>(null)
@@ -326,7 +331,7 @@ function WebsiteTab() {
   function handleHeroFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setHeroMedia({ type: mediaType, url: URL.createObjectURL(file) })
+    setHeroFile({ type: mediaType, file })
     e.target.value = ''
   }
 
@@ -334,11 +339,22 @@ function WebsiteTab() {
     setSections((p) => [...p, { id: `s${Date.now()}`, title: '', body: '', imageUrl: null }])
   }
 
+  // Section images are blob URLs made here: revoke one when replaced or removed, all on unmount.
+  const sectionsRef = useRef(sections)
+  sectionsRef.current = sections
+  useEffect(() => () => sectionsRef.current.forEach((s) => s.imageUrl && URL.revokeObjectURL(s.imageUrl)), [])
+  const revokeSectionImage = (id: string) => {
+    const old = sectionsRef.current.find((s) => s.id === id)?.imageUrl
+    if (old) URL.revokeObjectURL(old)
+  }
+
   function removeSection(id: string) {
+    revokeSectionImage(id)
     setSections((p) => p.filter((s) => s.id !== id))
   }
 
   function updateSection(id: string, field: keyof Omit<HowSection, 'id'>, value: string | null) {
+    if (field === 'imageUrl') revokeSectionImage(id)
     setSections((p) => p.map((s) => s.id === id ? { ...s, [field]: value } : s))
   }
 
@@ -355,7 +371,7 @@ function WebsiteTab() {
       {/* ── Logo ── */}
       <Section title="Logo">
         <input ref={logoRef} type="file" accept="image/*" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogoUrl(URL.createObjectURL(f)) }} />
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogoFile(f) }} />
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-32 items-center justify-center rounded-xl border border-border bg-secondary overflow-hidden">
             {logoUrl
@@ -368,7 +384,7 @@ function WebsiteTab() {
               <Upload size={14} /> Logo yüklə
             </button>
             {logoUrl && (
-              <button onClick={() => setLogoUrl(null)} className="text-xs text-red-500 hover:text-red-600 transition-colors">
+              <button onClick={() => setLogoFile(null)} className="text-xs text-red-500 hover:text-red-600 transition-colors">
                 Sil
               </button>
             )}
@@ -429,7 +445,7 @@ function WebsiteTab() {
                   Dəyiş
                 </button>
                 <button
-                  onClick={() => setHeroMedia(null)}
+                  onClick={() => setHeroFile(null)}
                   className="rounded-lg bg-red-500/80 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600/80 transition-colors"
                 >
                   Sil
@@ -855,7 +871,7 @@ function RolesTab() {
       ) : isError ? (
         <div className="text-sm text-red-500 py-4">Rollar yüklənərkən xəta baş verdi.</div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border mt-4">
+        <div className="fn-table mt-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-secondary">

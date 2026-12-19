@@ -39,6 +39,7 @@ function SelectEnvironmentInner() {
   async function chooseProduction() {
     setError(null)
     setLoadingEnv('production')
+    ;['fn_dev_switch_mobile', 'fn_dev_switch_password', 'fn_env_mobile', 'fn_env_password'].forEach((key) => sessionStorage.removeItem(key))
     window.location.assign(from)
   }
 
@@ -67,7 +68,6 @@ function SelectEnvironmentInner() {
         body: JSON.stringify({
           mobile,
           password,
-          role: user?.role,
           firstName: nameParts[0] || undefined,
           lastName: nameParts.slice(1).join(' ') || undefined,
         }),

@@ -1,6 +1,6 @@
 import { env } from '@/lib/config/env'
 import { NextResponse } from 'next/server'
-import { ACCESS_MAX_AGE_SEC, ACCESS_TOKEN_COOKIE, REFRESH_MAX_AGE_SEC, REFRESH_TOKEN_COOKIE } from './cookies'
+import { ACCESS_MAX_AGE_SEC, ACCESS_TOKEN_COOKIE, REFRESH_MAX_AGE_SEC, REFRESH_TOKEN_COOKIE, SESSION_ONLY_COOKIE } from './cookies'
 
 const IS_PROD = process.env.NODE_ENV === 'production'
 
@@ -67,25 +67,17 @@ export function extractApiErrorMessage(payload: unknown, fallback: string) {
   return fallback
 }
 
-export function applyAuthCookies(response: NextResponse, payload: ParsedAuthPayload) {
-  const secure = IS_PROD
-  response.cookies.set(ACCESS_TOKEN_COOKIE, payload.accessToken, {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: payload.accessMaxAge,
-  })
-  response.cookies.set(REFRESH_TOKEN_COOKIE, payload.refreshToken, {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: payload.refreshMaxAge,
-  })
+/** sessionOnly: no maxAge, so the browser drops the tokens when it closes ("Məni xatırla" unticked). */
+export function applyAuthCookies(response: NextResponse, payload: ParsedAuthPayload, sessionOnly = false) {
+  const base = { httpOnly: true, secure: IS_PROD, sameSite: 'lax' as const, path: '/' }
+  response.cookies.set(ACCESS_TOKEN_COOKIE, payload.accessToken, { ...base, ...(sessionOnly ? {} : { maxAge: payload.accessMaxAge }) })
+  response.cookies.set(REFRESH_TOKEN_COOKIE, payload.refreshToken, { ...base, ...(sessionOnly ? {} : { maxAge: payload.refreshMaxAge }) })
+  if (sessionOnly) response.cookies.set(SESSION_ONLY_COOKIE, '1', base)
+  else response.cookies.set(SESSION_ONLY_COOKIE, '', { ...base, maxAge: 0 })
 }
 
 export function clearAuthCookies(response: NextResponse) {
+  response.cookies.set(SESSION_ONLY_COOKIE, '', { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/', maxAge: 0 })
   response.cookies.set(ACCESS_TOKEN_COOKIE, '', {
     httpOnly: true,
     secure: IS_PROD,

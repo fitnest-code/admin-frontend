@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/query-keys'
 import {
   getAdminGyms,
@@ -37,6 +37,8 @@ export function useAdminGymsQuery(params?: GetAdminGymsParams) {
   const locale = useI18nStore((s) => s.locale)
   return useQuery({
     queryKey: [...queryKeys.gyms.list(params as Record<string, unknown> | undefined), locale],
+    // Keep the old rows on screen while the next page/sort loads, so they can move.
+    placeholderData: keepPreviousData,
     queryFn: () => getAdminGyms(params),
     staleTime: 0,
     refetchOnMount: 'always',
@@ -47,6 +49,8 @@ export function useGymsQuery(params?: GetGymsParams) {
   const locale = useI18nStore((s) => s.locale)
   return useQuery({
     queryKey: [...queryKeys.gyms.list(params as Record<string, unknown> | undefined), locale],
+    // Keep the old rows on screen while the next page/sort loads, so they can move.
+    placeholderData: keepPreviousData,
     queryFn: () => getGyms(params),
     staleTime: 0,
     refetchOnMount: 'always',
@@ -68,6 +72,8 @@ export function useGymTrainersQuery(id: string, params?: { page?: number; page_s
   const locale = useI18nStore((s) => s.locale)
   return useQuery({
     queryKey: ['gyms', id, 'trainers', params ?? {}, locale],
+    // Keep the old rows on screen while the next page/sort loads, so they can move.
+    placeholderData: keepPreviousData,
     queryFn: () => getGymTrainers(id, params),
     enabled: Boolean(id),
     staleTime: 0,
@@ -79,6 +85,8 @@ export function useGymReviewsQuery(id: string, params?: { page?: number; page_si
   const locale = useI18nStore((s) => s.locale)
   return useQuery({
     queryKey: ['gyms', id, 'reviews', params ?? {}, locale],
+    // Keep the old rows on screen while the next page/sort loads, so they can move.
+    placeholderData: keepPreviousData,
     queryFn: () => getGymReviews(id, params),
     enabled: Boolean(id),
     staleTime: 0,

@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useRef, useEffect, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from "react";
-import { X, ZoomIn, ZoomOut } from "lucide-react";
+import { Move, X, ZoomIn, ZoomOut } from "lucide-react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/gyms/wizard/wizard-ui";
+
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
 
 interface ImageCropperProps {
   imageSrc: string;
@@ -134,6 +139,29 @@ export function ImageCropper({
     setIsDragging(false);
   };
 
+  /** Zoom, keeping the picture inside the frame. */
+  const applyZoom = (value: number) => {
+    const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+    setZoom(newZoom);
+    const maxX = Math.max(0, (dimensions.width * newZoom - viewportWidth) / 2);
+    const maxY = Math.max(0, (dimensions.height * newZoom - viewportHeight) / 2);
+    setPosition((prev) => ({
+      x: Math.min(maxX, Math.max(-maxX, prev.x)),
+      y: Math.min(maxY, Math.max(-maxY, prev.y)),
+    }));
+  };
+
+  // Escape cancels the crop only; captured first so the window underneath stays open.
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onCancel();
+    };
+    document.addEventListener("keydown", escape, true);
+    return () => document.removeEventListener("keydown", escape, true);
+  }, [onCancel]);
+
   const handleCropSave = () => {
     if (!imageRef.current) return;
     const img = imageRef.current;
@@ -170,95 +198,86 @@ export function ImageCropper({
     );
   };
 
+  const ICON_BUTTON =
+    "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#476c8c] transition-colors hover:bg-[#f0f3f6] hover:text-[#14234b] disabled:cursor-not-allowed disabled:opacity-40";
+
   return createPortal(
-    <div className="fixed top-0 left-0 w-full h-full z-[10000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 font-sans animate-in fade-in duration-300">
-      <div className="w-full max-w-[420px] rounded-2xl bg-white border border-[#ececed] shadow-2xl flex flex-col p-6 gap-5 animate-in zoom-in-95 duration-300">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#ececed] pb-2">
-          <span className="text-[16px] font-semibold text-[#101828]">Şəkli kəsin</span>
-          <button onClick={onCancel} className="w-8 h-8 flex items-center justify-center hover:bg-slate-100 rounded-full transition-colors cursor-pointer">
-            <X size={18} className="text-[#6a7282]" />
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#0b1a2b]/60 p-4 font-sans backdrop-blur-[2px] animate-in fade-in duration-200">
+      <div role="dialog" aria-modal="true" aria-labelledby="cropper-title" className="flex w-full max-w-[440px] flex-col overflow-hidden rounded-[6px] border border-[#e6ebf0] bg-white shadow-[0_24px_60px_-20px_rgba(2,22,42,0.35)] animate-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between gap-3 border-b border-[#eef1f4] px-5 py-4">
+          <h2 id="cropper-title" className="text-[16px] font-semibold text-[#14234b]">Şəkli kəsin</h2>
+          <button type="button" onClick={onCancel} aria-label="Bağla" className={ICON_BUTTON}>
+            <X size={18} />
           </button>
         </div>
 
-        {/* Viewport Box */}
-        <div className="w-full flex items-center justify-center bg-slate-900 rounded-xl py-6 overflow-hidden relative select-none">
-          <div
-            style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
-            className={`relative overflow-hidden cursor-grab active:cursor-grabbing ${
-              circular ? "rounded-full" : "rounded-lg"
-            } border-2 border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.65)]`}
-            onMouseDown={handleMouseDown}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-          >
-            <img
-              ref={imageRef}
-              src={imageSrc}
-              alt="To Crop"
-              onLoad={() => setImageLoaded(true)}
-              style={{
-                width: `${dimensions.width * zoom}px`,
-                height: `${dimensions.height * zoom}px`,
-                transform: `translate(${position.x}px, ${position.y}px)`,
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                marginTop: `-${(dimensions.height * zoom) / 2}px`,
-                marginLeft: `-${(dimensions.width * zoom) / 2}px`,
-                maxWidth: "none",
-              }}
-              draggable={false}
-              className="select-none pointer-events-none"
+        <div className="flex flex-col gap-4 p-5">
+          <div className="relative flex select-none items-center justify-center overflow-hidden rounded-[6px] bg-[#0f1b2b] pt-6 pb-11">
+            <div
+              style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
+              className={cn(
+                "relative cursor-grab overflow-hidden border-2 border-white/90 shadow-[0_0_0_9999px_rgba(15,27,43,0.7)] active:cursor-grabbing",
+                circular ? "rounded-full" : "rounded-[4px]",
+              )}
+              onMouseDown={handleMouseDown}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
+              <img
+                ref={imageRef}
+                src={imageSrc}
+                alt=""
+                onLoad={() => setImageLoaded(true)}
+                style={{
+                  width: `${dimensions.width * zoom}px`,
+                  height: `${dimensions.height * zoom}px`,
+                  transform: `translate(${position.x}px, ${position.y}px)`,
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  marginTop: `-${(dimensions.height * zoom) / 2}px`,
+                  marginLeft: `-${(dimensions.width * zoom) / 2}px`,
+                  maxWidth: "none",
+                }}
+                draggable={false}
+                className="pointer-events-none select-none"
+              />
+            </div>
+            <span className="pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[4px] bg-black/45 px-2 py-1 text-[11.5px] font-medium text-white/90">
+              <Move size={12} /> Sürüşdürərək yerləşdirin
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => applyZoom(zoom - 0.25)} disabled={zoom <= MIN_ZOOM} aria-label="Kiçilt" className={ICON_BUTTON}>
+              <ZoomOut size={17} />
+            </button>
+            <input
+              type="range"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step="0.01"
+              value={zoom}
+              aria-label="Böyütmə"
+              onChange={(e) => applyZoom(parseFloat(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[2px] bg-[#e6ebf0] accent-[#00b4cc]"
             />
+            <button type="button" onClick={() => applyZoom(zoom + 0.25)} disabled={zoom >= MAX_ZOOM} aria-label="Böyüt" className={ICON_BUTTON}>
+              <ZoomIn size={17} />
+            </button>
+            <span className="w-11 text-right text-[12px] font-medium text-[#476c8c] tabular-nums">{Math.round(zoom * 100)}%</span>
           </div>
         </div>
 
-        {/* Zoom Slider */}
-        <div className="flex items-center gap-3 w-full px-2">
-          <ZoomOut size={16} className="text-slate-400" />
-          <input
-            type="range"
-            min="1"
-            max="3"
-            step="0.01"
-            value={zoom}
-            onChange={(e) => {
-              const newZoom = parseFloat(e.target.value);
-              setZoom(newZoom);
-              // Adjust position bounds with new zoom
-              const w = dimensions.width * newZoom;
-              const h = dimensions.height * newZoom;
-              const maxX = Math.max(0, (w - viewportWidth) / 2);
-              const maxY = Math.max(0, (h - viewportHeight) / 2);
-              setPosition((prev) => ({
-                x: Math.min(maxX, Math.max(-maxX, prev.x)),
-                y: Math.min(maxY, Math.max(-maxY, prev.y)),
-              }));
-            }}
-            className="flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#00B4CC]"
-          />
-          <ZoomIn size={16} className="text-slate-400" />
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-3 mt-2 border-t border-[#ececed] pt-4">
-          <button
-            onClick={onCancel}
-            className="h-[36px] px-5 rounded-lg border border-[#ececed] text-[#101828] text-[13px] font-medium hover:bg-slate-50 transition-colors"
-          >
-            İmtina
+        <div className="flex items-center justify-end gap-3 border-t border-[#eef1f4] bg-[#fafbfc] px-5 py-4">
+          <button type="button" onClick={onCancel} className={cn(SECONDARY_BUTTON, "min-w-[130px]")}>
+            Ləğv et
           </button>
-          <button
-            onClick={handleCropSave}
-            className="h-[36px] px-5 rounded-lg bg-[#00B4CC] text-white text-[13px] font-medium hover:opacity-90 transition-opacity shadow-sm"
-          >
-            Kəs və Yadda Saxla
+          <button type="button" onClick={handleCropSave} className={cn(PRIMARY_BUTTON, "min-w-[130px]")}>
+            Yadda saxla
           </button>
         </div>
-
       </div>
     </div>,
     document.body

@@ -1,14 +1,16 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useT } from '@/lib/i18n'
 import {
-  useCustomersQuery,
+  useCustomerListQuery,
+  useCustomersSummaryQuery,
   useSubscriptionPackageNamesQuery,
-  useUserStatisticsQuery,
   type CustomerSubscriptionType,
-  getCustomers,
+  getAllCustomers,
   type CustomerListItem,
 } from '@/modules/customers'
 import { formatDay } from '@/components/dashboard/format'
@@ -23,8 +25,9 @@ import {
   getCustomerStatusLabel,
   getSubscriptionStatusLabel,
 } from './list/customer-list-utils'
+import { toCsv } from '@/lib/csv'
 
-const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'CHANGED', 'LAST_7_DAYS'] as const
+const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'LAST_7_DAYS'] as const
 
 function parseSubscriptionStatus(value: string | null) {
   return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? null
@@ -36,7 +39,6 @@ export function CustomersList() {
   const params = useSearchParams()
   const t = useT()
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<CustomerSortValue | null>(null)
   const [pkg, setPkg] = useState<number | null>(Number(params.get('package')) || null)
   const [duration, setDuration] = useState<number | null>(Number(params.get('duration')) || null)
@@ -50,33 +52,27 @@ export function CustomersList() {
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(PAGE_SIZE)
   const [pushOpen, setPushOpen] = useState(false)
   const [smsOpen, setSmsOpen] = useState(false)
   const [emailOpen, setEmailOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
   const [sendCoinOpen, setSendCoinOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 350)
+  const debouncedSearch = useDebouncedValue(search.trim())
 
-    return () => window.clearTimeout(timer)
-  }, [search])
-
-  const customersQuery = useCustomersQuery({
+  const customersQuery = useCustomerListQuery({
     page: page - 1,
-    size: PAGE_SIZE,
+    size: perPage,
     search: debouncedSearch || undefined,
     packageId: pkg ?? undefined,
     packageDuration: duration ?? undefined,
     subscriptionStatus: subStatus ?? undefined,
     ...registered,
     sort: sortBy ?? undefined,
-    roles: ['ROLE_USER'],
   })
   const packageNamesQuery = useSubscriptionPackageNamesQuery()
-  const statisticsQuery = useUserStatisticsQuery()
+  const summaryQuery = useCustomersSummaryQuery()
   // Server already returns the current page in sort order — no client re-sort (avoids
   // fighting pagination and a second pass over the same 10 rows).
   const customers = customersQuery.data?.items ?? []
@@ -96,18 +92,14 @@ export function CustomersList() {
 
     setIsSelectingAll(true)
     try {
-      const res = await getCustomers({
-        page: 0,
-        size: 100000, // Fetch all matching users matching search & filters
+      const allItems = await getAllCustomers({
         search: debouncedSearch || undefined,
         packageId: pkg ?? undefined,
         packageDuration: duration ?? undefined,
         subscriptionStatus: subStatus ?? undefined,
         ...registered,
         sort: sortBy ?? undefined,
-        roles: ['ROLE_USER'],
       })
-      const allItems = res?.items ?? []
       setSelected(() => {
         const next = new Map<number, CustomerListItem>()
         allItems.forEach((customer) => {
@@ -143,12 +135,13 @@ export function CustomersList() {
   }
 
   const total = customersQuery.data?.total ?? 0
+  const summary = summaryQuery.data
   const stats = {
-    total: statisticsQuery.data?.totalUsers ?? total,
-    last7: statisticsQuery.data?.usersWithLast7Days ?? 0,
-    expired: statisticsQuery.data?.finishedSubscriptions ?? 0,
-    active: statisticsQuery.data?.activeSubscriptions ?? 0,
-    frozen: statisticsQuery.data?.frozenSubscriptions ?? 0,
+    total: summary?.total ?? total,
+    last7: summary?.last7Days ?? 0,
+    expired: summary?.finished ?? 0,
+    active: summary?.active ?? 0,
+    frozen: summary?.frozen ?? 0,
   }
   const packageOptions = packageNamesQuery.data ?? []
 
@@ -181,18 +174,9 @@ export function CustomersList() {
       ]),
     ]
 
-    const csvContent = csvRows
-      .map((row) => row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(','))
-      .join('\n')
+    const csvContent = toCsv(csvRows)
 
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `customers_${new Date().toISOString().slice(0, 10)}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    downloadBlob(`customers_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + csvContent, 'text/csv;charset=utf-8;')
   }
 
   return (
@@ -205,6 +189,9 @@ export function CustomersList() {
         expired={stats.expired}
         active={stats.active}
         frozen={stats.frozen}
+        trends={summary?.trends}
+        trendStart={summary?.dateFrom}
+        loading={summaryQuery.isLoading}
         selectedStatus={subStatus}
         onStatusClick={(status) => {
           setSubStatus(status)
@@ -256,17 +243,6 @@ export function CustomersList() {
         </div>
       ) : null}
 
-      <CustomerBulkActions 
-        selectedCount={selected.size} 
-        onOpenPush={() => setPushOpen(true)} 
-        onOpenSms={() => setSmsOpen(true)} 
-        onOpenEmail={() => setEmailOpen(true)}
-        onOpenBlock={() => setBlockOpen(true)}
-        onOpenSendCoin={() => setSendCoinOpen(true)}
-        blockMode={blockMode}
-        onExport={handleExport}
-      />
-
       <CustomerTable
         customers={customers}
         isLoading={customersQuery.isLoading}
@@ -277,6 +253,19 @@ export function CustomersList() {
         isSelectingAll={isSelectingAll}
         sortBy={sortBy}
         onSortChange={handleSortChange}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <CustomerBulkActions
+            selectedCount={selected.size}
+            onOpenPush={() => setPushOpen(true)}
+            onOpenSms={() => setSmsOpen(true)}
+            onOpenEmail={() => setEmailOpen(true)}
+            onOpenBlock={() => setBlockOpen(true)}
+            onOpenSendCoin={() => setSendCoinOpen(true)}
+            blockMode={blockMode}
+            onExport={handleExport}
+          />
+        }
       />
 
       {customersQuery.isError && (
@@ -289,7 +278,16 @@ export function CustomersList() {
         <p className="text-xs text-muted-foreground">{t.lists.packagesLoading}</p>
       )}
 
-      <CustomerPagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <CustomerPagination
+        total={total}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
+      />
 
       {pushOpen && <PushModal selectedUsers={selectedUsers} onClose={() => setPushOpen(false)} />}
       {smsOpen && <SmsModal selectedUsers={selectedUsers} onClose={() => setSmsOpen(false)} />}

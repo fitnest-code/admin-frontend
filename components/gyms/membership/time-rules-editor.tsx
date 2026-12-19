@@ -1,8 +1,10 @@
 "use client";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { SWITCH_CLASS } from "@/components/ui/status-switch";
+import { TimeField } from "@/components/ui/time-field";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { TimeInput24 } from "@/components/ui/time-input-24";
 import { SubscriptionBadge } from "@/components/ui/subscription-badge";
 import {
   DAYS,
@@ -26,6 +28,10 @@ import { membershipDays, useMembershipCopy } from "@/lib/i18n/membership";
 import { useI18nStore } from "@/lib/i18n";
 import { Notice } from "./shared";
 import styles from "./membership.module.css";
+
+const ICON_BUTTON =
+  "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#64748b] transition-colors hover:bg-[#f0f3f6] hover:text-[#14234b] disabled:cursor-not-allowed disabled:opacity-40";
+const ICON_TEXT_BUTTON = cn(ICON_BUTTON, "w-auto gap-1.5 px-2.5 text-[13px] font-medium");
 
 export function TimeRulesEditor({
   draft,
@@ -112,6 +118,7 @@ export function TimeRulesEditor({
         <label className={styles.inline}>
           <span className={styles.muted}>{c.enableTime}</span>
           <Switch
+            className={SWITCH_CLASS}
             aria-label={c.enableTime}
             checked={draft.timeRulesEnabled}
             disabled={disabled}
@@ -149,104 +156,91 @@ export function TimeRulesEditor({
                   <SubscriptionBadge type={tierName(pkg.tier)} />
                   <button
                     type="button"
-                    className={styles.ghost}
+                    className={ICON_TEXT_BUTTON}
                     disabled={disabled || !hours}
                     onClick={() => addRange(pkg.tier, windows)}
                   >
-                    <Plus size={14} />
+                    <Plus size={15} />
                     {c.addRange}
                   </button>
                 </div>
                 {!windows.length ? (
                   <p className={styles.emptyHint}>{c.noPackageHours}</p>
                 ) : (
-                  <div className={styles.windowList}>
+                  <ul className="divide-y divide-[#eef1f4] overflow-hidden rounded-[6px] border border-[#e6ebf0]">
                     {windows.map((w, index) => {
                       const outside =
                         !!hours &&
                         isCompleteWindow(w) &&
                         !windowFitsWorkHours(w, hours);
                       return (
-                        <div
+                        <li
                           key={`${pkg.tier}-${index}`}
-                          className={styles.windowCard}
                           aria-label={`${tierName(pkg.tier)} ${index + 1}`}
                           data-invalid={outside || undefined}
-                          style={
-                            outside
-                              ? { outline: "1px solid #e11d48", outlineOffset: 2 }
-                              : undefined
-                          }
-                        >
-                          {outside && (
-                            <Notice tone="error">{c.errorCoverage}</Notice>
+                          className={cn(
+                            "flex flex-col gap-2 px-4 py-3 animate-in fade-in duration-200 motion-reduce:animate-none",
+                            outside && "bg-[#e5484d]/[0.04]",
                           )}
-                          <div className={styles.days}>
-                            {DAYS.map((day, d) => {
-                              const closed =
-                                !!hours && !dayHasWork(hours, day);
-                              return (
-                                <button
-                                  type="button"
-                                  key={day}
-                                  aria-label={`${day} ${pkg.tier} ${index + 1}`}
-                                  aria-pressed={w.days.includes(day)}
-                                  disabled={disabled || (closed && !w.days.includes(day))}
-                                  title={closed ? c.errorDayClosed : undefined}
-                                  className={styles.day}
-                                  style={
-                                    closed
-                                      ? { opacity: 0.35, cursor: "not-allowed" }
-                                      : undefined
-                                  }
-                                  onClick={() =>
-                                    toggleDay(pkg.tier, index, day, w)
-                                  }
-                                >
-                                  {dayLabels[d]}
-                                </button>
-                              );
-                            })}
+                        >
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex flex-wrap gap-1.5" role="group">
+                              {DAYS.map((day, d) => {
+                                const closed = !!hours && !dayHasWork(hours, day);
+                                const on = w.days.includes(day);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={day}
+                                    aria-label={`${day} ${pkg.tier} ${index + 1}`}
+                                    aria-pressed={on}
+                                    disabled={disabled || (closed && !on)}
+                                    title={closed ? c.errorDayClosed : undefined}
+                                    onClick={() => toggleDay(pkg.tier, index, day, w)}
+                                    className={cn(
+                                      "h-9 min-w-11 cursor-pointer rounded-[4px] border px-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35",
+                                      on
+                                        ? "border-[#00b4cc] bg-[#00b4cc] text-white hover:bg-[#00a3b9]"
+                                        : "border-[#dfe5eb] bg-white text-[#476c8c] hover:border-[#00b4cc]/60 hover:text-[#14234b]",
+                                    )}
+                                  >
+                                    {dayLabels[d]}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className={cn("flex items-center gap-2 sm:ml-auto", disabled && "pointer-events-none opacity-60")}>
+                              <TimeField
+                                aria-label={`${c.start} ${pkg.tier} ${index + 1}`}
+                                value={w.start}
+                                invalid={outside}
+                                onChange={(start) => tryPatchWindow(pkg.tier, index, { start })}
+                              />
+                              <span className="text-[#94a3b8]">–</span>
+                              <TimeField
+                                aria-label={`${c.end} ${pkg.tier} ${index + 1}`}
+                                value={w.end}
+                                invalid={outside}
+                                onChange={(end) => tryPatchWindow(pkg.tier, index, { end })}
+                              />
+                              <button
+                                type="button"
+                                className={ICON_BUTTON}
+                                aria-label={`${c.remove} ${pkg.tier} ${index + 1}`}
+                                disabled={disabled}
+                                onClick={() => write(pkg.tier, windows.filter((_, i) => i !== index))}
+                              >
+                                <X size={16} />
+                              </button>
+                            </div>
                           </div>
-                          <div className={styles.windowTimes}>
-                            <TimeInput24
-                              aria-label={`${c.start} ${pkg.tier} ${index + 1}`}
-                              className={styles.input}
-                              value={w.start}
-                              disabled={disabled}
-                              onChange={(start) =>
-                                tryPatchWindow(pkg.tier, index, { start })
-                              }
-                            />
-                            <span className={styles.muted}>–</span>
-                            <TimeInput24
-                              aria-label={`${c.end} ${pkg.tier} ${index + 1}`}
-                              className={styles.input}
-                              value={w.end}
-                              disabled={disabled}
-                              onChange={(end) =>
-                                tryPatchWindow(pkg.tier, index, { end })
-                              }
-                            />
-                            <button
-                              type="button"
-                              className={styles.iconDanger}
-                              aria-label={`${c.remove} ${pkg.tier} ${index + 1}`}
-                              disabled={disabled}
-                              onClick={() =>
-                                write(
-                                  pkg.tier,
-                                  windows.filter((_, i) => i !== index),
-                                )
-                              }
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
+                          {outside ? (
+                            <p role="alert" className="text-[12px] font-medium text-[#c62a2f]">{c.errorCoverage}</p>
+                          ) : null}
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 )}
               </div>
             );

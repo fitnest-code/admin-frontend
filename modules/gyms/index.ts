@@ -1,3 +1,5 @@
 export * from './api/gyms.service'
 export * from './hooks/use-gyms-query'
 export * from './types/gym.types'
+export * from './api/gym-entries.service'
+export * from './hooks/use-gym-entries-query'

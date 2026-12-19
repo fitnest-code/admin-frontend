@@ -1,5 +1,7 @@
 'use client'
 
+import { downloadBlob } from '@/lib/download'
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useState } from 'react'
 import Image from 'next/image'
 import { useT } from '@/lib/i18n'
@@ -14,13 +16,9 @@ import {
   type CoinTransactionCategory,
   type CoinTransactionHistoryItem,
 } from '@/lib/query/use-coin-history'
+import { csvCell } from '@/lib/csv'
 
 const FILTERS: CoinTransactionCategory[] = ['ALL', 'EARNED', 'SPENT', 'EXPIRED']
-
-function csvCell(value: string | number | null | undefined): string {
-  const text = value === null || value === undefined ? '' : String(value)
-  return `"${text.replace(/"/g, '""')}"`
-}
 
 export function CampaignHistoryTab() {
   const t = useT()
@@ -41,7 +39,6 @@ export function CampaignHistoryTab() {
 
   const transactions = data?.items ?? []
   const total = data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / COIN_HISTORY_PAGE_SIZE))
 
   const handleSearch = useCallback(
     (event: React.FormEvent) => {
@@ -87,13 +84,7 @@ export function CampaignHistoryTab() {
       ])
       const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
       // BOM keeps Azerbaijani characters readable in Excel.
-      const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `fitcoin-history-${new Date().toISOString().slice(0, 10)}.csv`
-      link.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(`fitcoin-history-${new Date().toISOString().slice(0, 10)}.csv`, `\ufeff${csv}`, 'text/csv;charset=utf-8;')
     } finally {
       setIsExporting(false)
     }
@@ -118,7 +109,7 @@ export function CampaignHistoryTab() {
 
       <div className="flex flex-col sm:flex-row gap-4 w-full items-start sm:items-center justify-between">
         <form onSubmit={handleSearch} className="flex-1 w-full sm:w-auto">
-          <div className="w-full sm:w-[340px] h-12 px-5 bg-white rounded-xl border border-[#ECECED] flex items-center gap-3">
+          <div className="w-full sm:w-[340px] h-10 px-5 bg-white rounded-lg border border-[#ECECED] flex items-center gap-3">
             <Image
               src="/admin-panel-icons/search-normal.svg"
               alt="search"
@@ -143,7 +134,7 @@ export function CampaignHistoryTab() {
               type="button"
               onClick={() => handleCategoryChange(filter)}
               className={cn(
-                'h-12 px-5 bg-white rounded-xl border flex items-center justify-center text-[15px] font-normal leading-[24px] transition-all',
+                'h-10 px-5 bg-white rounded-lg border flex items-center justify-center text-sm font-normal leading-[24px] transition-all',
                 category === filter
                   ? 'border-[#00B4CC] bg-[rgba(0,180,204,0.1)] text-[#00B4CC]'
                   : 'border-[#ECECED] text-black hover:border-[#00B4CC]',
@@ -157,7 +148,7 @@ export function CampaignHistoryTab() {
             type="button"
             onClick={handleExport}
             disabled={isExporting || transactions.length === 0}
-            className="h-12 px-5 bg-white rounded-xl border border-[#ECECED] flex items-center justify-center gap-3 text-[15px] font-normal leading-[24px] text-black transition-all hover:border-[#00B4CC] disabled:opacity-50"
+            className="h-10 px-5 bg-white rounded-lg border border-[#ECECED] flex items-center justify-center gap-3 text-sm font-normal leading-[24px] text-black transition-all hover:border-[#00B4CC] disabled:opacity-50"
           >
             {c.filters.export}
             <Image
@@ -184,47 +175,7 @@ export function CampaignHistoryTab() {
         )}
       </div>
 
-      <div className="w-full h-14 px-4 border border-[#E3E8E7] rounded-xl bg-white flex items-center justify-between">
-        <span className="text-[#85918F] text-[14px] font-normal leading-[24px]">
-          {c.footer.showing
-            .replace('{count}', String(transactions.length))
-            .replace('{total}', String(total))}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
-            disabled={page === 0 || isFetching}
-            className="h-9 w-9 rounded-lg border border-[#DCE2E0] flex items-center justify-center disabled:opacity-40"
-            aria-label={c.footer.prev}
-          >
-            <Image
-              src="/admin-panel-icons/chevron-left.svg"
-              alt={c.footer.prev}
-              width={16}
-              height={16}
-            />
-          </button>
-          <span className="text-[#65726F] text-[14px] font-semibold leading-[24px] px-2">
-            {c.footer.page.replace('{page}', String(page + 1)).replace('{pages}', String(totalPages))}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
-            disabled={page >= totalPages - 1 || isFetching}
-            className="h-9 w-9 rounded-lg border border-[#DCE2E0] flex items-center justify-center disabled:opacity-40"
-            aria-label={c.footer.next}
-          >
-            <Image
-              src="/admin-panel-icons/chevron-right.svg"
-              alt={c.footer.next}
-              width={16}
-              height={16}
-            />
-          </button>
-        </div>
-      </div>
+      <TablePagination total={total} page={page + 1} perPage={COIN_HISTORY_PAGE_SIZE} onChange={(p) => setPage(p - 1)} />
     </div>
   )
 }

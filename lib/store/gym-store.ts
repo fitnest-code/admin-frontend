@@ -96,6 +96,10 @@ interface GymState {
   resetStep7Admins: () => void;
 }
 
+/** True once the "Yeni zal" wizard holds anything worth continuing. */
+export const hasGymDraft = (s: Pick<GymState, 'step1Data' | 'completedSteps' | 'step2Trainers'>) =>
+  Boolean(s.step1Data) || s.completedSteps.length > 0 || s.step2Trainers.length > 0
+
 export const useGymStore = create<GymState>()(
   persist(
     (set, get) => ({
@@ -186,21 +190,17 @@ export const useGymStore = create<GymState>()(
         step4Data: state.step4Data,
         // step5Photos intentionally omitted — File blobs can't survive localStorage
         step6Data: state.step6Data ? { ...state.step6Data, serviceIcons: undefined } : null,
-        step7Admins: state.step7Admins
+        // step7Admins intentionally omitted: they include passwords, which must not sit in localStorage
       }),
-      // After refresh, photos are gone — drop "images" (+ later steps) so wizard forces re-upload
+      // After a reload, photos (File objects) are gone: send the wizard back to the first step that needs one re-picked.
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-        if (state.step5Photos) return;
-        const PHOTO_STEP = "images";
-        const PHOTO_AND_AFTER = ["images", "plans", "admins"];
-        if (!state.completedSteps.includes(PHOTO_STEP)) return;
-        const pruned = state.completedSteps.filter((k) => !PHOTO_AND_AFTER.includes(k));
-        const tab = state.currentTab && PHOTO_AND_AFTER.includes(state.currentTab)
-          ? PHOTO_STEP
-          : state.currentTab;
-        state.completedSteps = pruned;
-        state.currentTab = tab;
+        const ORDER = ["info", "trainers", "workingHours", "address", "images", "plans", "admins"];
+        const firstMissing = state.step2Trainers.some((t) => !t.photo) ? "trainers" : state.step5Photos ? null : "images";
+        if (!firstMissing) return;
+        const cut = ORDER.indexOf(firstMissing);
+        state.completedSteps = state.completedSteps.filter((k) => ORDER.indexOf(k) < cut);
+        if (state.currentTab && ORDER.indexOf(state.currentTab) > cut) state.currentTab = firstMissing;
         state.step5Photos = null;
       },
     }

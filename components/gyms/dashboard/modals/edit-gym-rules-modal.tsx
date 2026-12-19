@@ -9,6 +9,7 @@ import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
 import { useT } from '@/lib/i18n'
 import { emptyLanguageRecord, useLanguages } from '@/lib/query/use-languages'
 import { apiGet, apiPost } from '@/lib/api/client'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 interface Props {
     gymId: number
@@ -96,14 +97,7 @@ export const EditGymRulesModal = ({ gymId, onClose }: Props) => {
 
                 <div className={styles.body}>
                     {/* Language Tabs */}
-                    <div className="flex items-center border-b border-[#ececed] gap-1 mb-3">
-                        {languages.map((lang) => (
-                            <button key={lang} type="button" onClick={() => setActiveTab(lang)}
-                                className={`px-4 py-2 text-[13px] font-semibold transition-all border-b-2 ${
-                                    activeTab === lang ? 'border-[#00b4cc] text-[#00b4cc]' : 'border-transparent text-gray-500 hover:text-gray-700'
-                                }`}>{lang}</button>
-                        ))}
-                    </div>
+                    <LangSwitch languages={languages} value={activeTab} onChange={(l) => setActiveTab(l as typeof activeTab)} className="mb-3" />
 
                     <div className={styles.inputGroup} style={{ gap: '12px' }}>
                         <label className={styles.label} style={{ fontWeight: '500' }}>{t.lessonHours.rulesHtmlLabel} ({activeTab})</label>

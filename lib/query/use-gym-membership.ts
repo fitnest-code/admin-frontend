@@ -2,7 +2,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiGet, apiPut } from "@/lib/api/client";
 import { useI18nStore } from "@/lib/i18n";
-import { getCustomerCurrentSubscription } from "@/modules/customers/api/customers.service";
 import type {
   MembershipPolicy,
   PolicyUpdate,
@@ -109,16 +108,8 @@ export function usePrimarySubscribers(
 // QR check-in reads the v1 home-gym data, so the customer card must read and write the same.
 const homeGymUrl = (subscriptionId: number) =>
   `/api/v1/admin/subscriptions/${subscriptionId}/home-gym`;
-async function loadPrimaryGym(userId: string): Promise<PrimaryGymStatus | null> {
-  let subscriptionId: number | undefined;
-  let packageId = 0;
-  try {
-    ({ subscriptionId, packageId } = await getCustomerCurrentSubscription(userId));
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-  if (!subscriptionId) return null;
+// The subscription comes from the caller (the tab already loaded it), so this is two parallel reads.
+async function loadPrimaryGym(subscriptionId: number, packageId: number): Promise<PrimaryGymStatus> {
   const [status, history] = await Promise.all([
     apiGet<HomeGymStatus>(homeGymUrl(subscriptionId)),
     apiGet<HomeGymHistory>(`${homeGymUrl(subscriptionId)}/history`),
@@ -145,14 +136,34 @@ async function loadPrimaryGym(userId: string): Promise<PrimaryGymStatus | null> 
     history,
   };
 }
-export function usePrimaryGym(userId: string, enabled: boolean) {
+export function usePrimaryGym(userId: string, subscriptionId: number | undefined, packageId: number, enabled: boolean) {
   return useQuery({
-    queryKey: ["primary-gym-v4", userId],
-    enabled,
+    queryKey: ["primary-gym-v4", userId, subscriptionId],
+    enabled: enabled && Boolean(subscriptionId),
     retry: false,
-    queryFn: () => loadPrimaryGym(userId),
+    queryFn: () => loadPrimaryGym(subscriptionId!, packageId),
   });
 }
+export interface PrimaryGymOption {
+  gymId: string;
+  name: string;
+  coverImageUrl: string | null;
+  city: string | null;
+  location: string | null;
+}
+
+/** Gyms this subscription may use as primary (package + primary enabled), paged on the server. */
+export function usePrimaryGymOptions(subscriptionId: number, q: string, page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ["primary-gym-options", subscriptionId, q, page, pageSize],
+    queryFn: () =>
+      apiGet<{ items: PrimaryGymOption[]; total: number }>(`/api/v1/admin/subscriptions/${subscriptionId}/home-gym/gyms`, {
+        params: { q: q || undefined, page, pageSize },
+      }),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useChangePrimaryGym(userId: string, subscriptionId: number) {
   const client = useQueryClient();
   return useMutation({

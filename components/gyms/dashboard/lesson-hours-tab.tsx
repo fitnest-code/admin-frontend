@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import React, { useState, useMemo } from 'react'
 import Image from 'next/image'
 import styles from './lesson-hours-tab.module.css'
@@ -429,81 +430,7 @@ const LessonHoursTab = () => {
                 emptyDescription={t.lessonHours.emptySubtitle}
             />
 
-            {lessonHours.length > 0 && totalPages > 1 && (
-                        <div className="flex items-center justify-center gap-[18px] mt-8 select-none font-sans">
-                            {/* Page 1 */}
-                            <button 
-                                onClick={() => setCurrentPage(1)}
-                                className={cn(
-                                    "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                                    activePage === 1 ? "bg-[#00b4cc] text-white font-bold" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-                                )}
-                            >
-                                1
-                            </button>
-                            
-                            {/* Page 2 */}
-                            {totalPages >= 2 && (
-                                <button 
-                                    onClick={() => setCurrentPage(2)}
-                                    className={cn(
-                                        "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                                        activePage === 2 ? "bg-[#00b4cc] text-white font-bold" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-                                    )}
-                                >
-                                    2
-                                </button>
-                            )}
-
-                            {/* Page 3 */}
-                            {totalPages >= 3 && (
-                                <button 
-                                    onClick={() => setCurrentPage(3)}
-                                    className={cn(
-                                        "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                                        activePage === 3 ? "bg-[#00b4cc] text-white font-bold" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-                                    )}
-                                >
-                                    3
-                                </button>
-                            )}
-
-                            {/* Page 4 */}
-                            {totalPages >= 4 && (
-                                <button 
-                                    onClick={() => setCurrentPage(4)}
-                                    className={cn(
-                                        "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                                        activePage === 4 ? "bg-[#00b4cc] text-white font-bold" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-                                    )}
-                                >
-                                    4
-                                </button>
-                            )}
-
-                            {/* Ellipsis */}
-                            {totalPages > 5 && (
-                                <div className="h-8 w-8 rounded bg-white border border-[#ececed] flex items-center justify-center gap-[1px]">
-                                    <div className="h-[3px] w-[3px] rounded-full bg-black" />
-                                    <div className="h-[3px] w-[3px] rounded-full bg-black" />
-                                    <div className="h-[3px] w-[3px] rounded-full bg-black" />
-                                </div>
-                            )}
-
-                            {/* Last Page */}
-                            {totalPages > 4 && (
-                                <button 
-                                    onClick={() => setCurrentPage(totalPages)}
-                                    className={cn(
-                                        "h-8 w-8 rounded flex items-center justify-center text-[16px] font-semibold transition-all",
-                                        activePage === totalPages ? "bg-[#00b4cc] text-white font-bold" : "bg-white border border-[#ececed] text-black hover:bg-slate-50"
-                                    )}
-                                >
-                                    {totalPages}
-                                </button>
-                            )}
-                        </div>
-            )}
+            <TablePagination total={total} page={activePage} perPage={pageSize} onChange={setCurrentPage} />
 
             {isAddModalOpen && (
                 <AddLessonHourModal 

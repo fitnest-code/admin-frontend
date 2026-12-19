@@ -1,9 +1,11 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api/client'
+import { planSortRank } from '@/modules/subscriptions/plan-tier'
 import type {
   CustomerCurrentSubscription,
   CustomerDetailApiResponse,
   CustomerProfile,
   CustomersResponse,
+  CustomersSummary,
   GetCustomersParams,
   QrHistoryItem,
   SubscriptionPackageName,
@@ -13,6 +15,38 @@ import type {
 
 export function getCustomers(params?: GetCustomersParams) {
   return apiGet<CustomersResponse>('/api/v1/admin/users', { params })
+}
+
+/** Customers page list (customers only; `roles` is ignored by the endpoint). */
+export function getCustomerList(params?: Omit<GetCustomersParams, 'roles'>) {
+  return apiGet<CustomersResponse>('/api/admin/v1/customers', { params })
+}
+
+/** Every customer matching the filters (for "select all"); the server caps a page at 100. */
+export async function getAllCustomers(params: Omit<GetCustomersParams, 'roles' | 'page' | 'size'>) {
+  const size = 100
+  const first = await getCustomerList({ ...params, page: 0, size })
+  const pages = Math.ceil(first.total / size)
+  const rest = await mapLimit(Math.max(0, pages - 1), 4, (i) => getCustomerList({ ...params, page: i + 1, size }))
+  return [first, ...rest].flatMap((res) => res.items)
+}
+
+/** Runs fn(0..count-1) with at most `limit` in flight; results keep index order. */
+async function mapLimit<T>(count: number, limit: number, fn: (i: number) => Promise<T>): Promise<T[]> {
+  const out: T[] = new Array(count)
+  let next = 0
+  const worker = async () => {
+    while (next < count) {
+      const i = next++
+      out[i] = await fn(i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, count) }, worker))
+  return out
+}
+
+export function getCustomersSummary() {
+  return apiGet<CustomersSummary>('/api/admin/v1/customers/summary')
 }
 
 function normalizePackageNames(res: unknown): SubscriptionPackageName[] {
@@ -25,12 +59,17 @@ function normalizePackageNames(res: unknown): SubscriptionPackageName[] {
   return []
 }
 
+/** Bronze, Silver, Gold, Platinum, then any other package by name; tier comes from the name via planTier, in every language. */
+function sortByPlanTier(names: SubscriptionPackageName[]) {
+  return [...names].sort((a, b) => planSortRank(a.name) - planSortRank(b.name) || a.name.localeCompare(b.name))
+}
+
 export async function getSubscriptionPackageNames() {
   const res = await apiGet<unknown>(
     '/api/v1/admin/subscription-packages/names',
   )
   // Guard: empty gateway bodies / wrapped payloads must not reach .map in the UI.
-  return normalizePackageNames(res)
+  return sortByPlanTier(normalizePackageNames(res))
 }
 
 export function getUserStatistics(refresh = false) {
@@ -39,12 +78,25 @@ export function getUserStatistics(refresh = false) {
   })
 }
 
-export function getUserQrHistory(userId: string) {
-  return apiGet<QrHistoryItem[]>(`/api/v1/admin/gyms/users/${userId}/qr-history`)
+export interface QrHistoryParams {
+  page: number
+  size: number
+  query?: string
+  sort?: string
 }
 
-export function getUserPaymentHistory(userId: string) {
-  return apiGet<UserPaymentHistoryItem[]>(`/api/v1/admin/payments/user/${userId}/history`)
+/** One page of a customer's QR scans; search (gym name) and sort run on the server. */
+export function getUserQrHistory(userId: string, p: QrHistoryParams) {
+  return apiGet<{ items: QrHistoryItem[]; total: number; page: number; pageSize: number }>(
+    `/api/v1/admin/gyms/users/${userId}/qr-history`,
+    { params: { page: p.page, size: p.size, query: p.query || undefined, sort: p.sort } },
+  )
+}
+
+export function getUserPaymentHistory(userId: string, page: number, pageSize: number) {
+  return apiGet<{ items: UserPaymentHistoryItem[]; total: number }>(`/api/v1/admin/payments/user/${userId}/history`, {
+    params: { page, pageSize },
+  })
 }
 
 export function getCustomerCurrentSubscription(userId: string) {

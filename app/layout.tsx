@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import '@/styles/leaflet-setup.css'
 import { AppProviders } from './providers'
-import Logo from '@/public/FitnestLogo.png'
+// Same icon as the landing site.
+import Logo from '@/public/favicon-fitnest.png'
 
 export const metadata: Metadata = {
   title: 'FitNest Admin',
@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   generator: 'v0.app',
   icons: {
     icon: Logo.src,
+    apple: Logo.src,
   },
 }
 

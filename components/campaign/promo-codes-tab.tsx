@@ -1,5 +1,6 @@
 'use client'
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { FormEvent, useEffect, useState } from 'react'
 import { Search, Plus, X, Users, TicketPercent, CalendarDays } from 'lucide-react'
 import { useSubscriptionPackages } from '@/lib/query/use-subscription-packages'
@@ -9,6 +10,7 @@ import {
   usePromoCampaigns,
   usePromoCampaignSummary,
 } from '@/lib/query/use-promo-campaigns'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 
 const statusLabels: Record<PromoCampaignStatus, string> = {
   DRAFT: 'Qaralama', SCHEDULED: 'Planlaşdırılmış', ACTIVE: 'Aktiv',
@@ -33,7 +35,9 @@ export function PromoCodesTab({ createRequested = false, onCreateOpenChange }: {
   const [status, setStatus] = useState<PromoCampaignStatus | undefined>()
   const [showCreate, setShowCreate] = useState(false)
   const { data: summary, isLoading: summaryLoading } = usePromoCampaignSummary()
-  const { data, isLoading } = usePromoCampaigns(search, status)
+  // Wait until typing pauses: one request per search, not per keystroke.
+  const debouncedSearch = useDebouncedValue(search.trim())
+  const { data, isLoading } = usePromoCampaigns(debouncedSearch, status)
   const campaigns = data?.content ?? []
 
   useEffect(() => {
@@ -64,9 +68,9 @@ export function PromoCodesTab({ createRequested = false, onCreateOpenChange }: {
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="border-y border-[#ECECED] text-[#667085]"><tr><th className="py-3 font-medium">Kampaniya</th><th className="py-3 font-medium">Promo kod</th><th className="py-3 font-medium">Tarix</th><th className="py-3 font-medium">Auditoriya</th><th className="py-3 font-medium">İstifadə</th><th className="py-3 font-medium">Status</th></tr></thead><tbody>
+        <div className="fn-table mt-5"><table className="w-full min-w-[850px] text-left text-sm"><thead className="border-y border-[#ECECED] text-[#667085]"><tr><th className="py-3 font-medium">Kampaniya</th><th className="py-3 font-medium">Promo kod</th><th className="py-3 font-medium">Tarix</th><th className="py-3 font-medium">Auditoriya</th><th className="py-3 font-medium">İstifadə</th><th className="py-3 font-medium">Status</th></tr></thead><tbody>
           {isLoading && <tr><td colSpan={6} className="py-10 text-center text-[#667085]">Yüklənir…</td></tr>}
-          {!isLoading && campaigns.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-[#667085]">Kampaniya tapılmadı.</td></tr>}
+          {!isLoading && campaigns.length === 0 && <tr><td colSpan={6}><TableEmptyState title="Kampaniya tapılmadı" description="Yaratdığınız promo kampaniyalar burada görünəcək." /></td></tr>}
           {campaigns.map((campaign) => <tr key={campaign.id} className="border-b border-[#F2F4F7]"><td className="py-4 font-medium text-[#101828]"><div>{campaign.name}</div><div className="mt-1 text-xs font-normal text-[#667085]">{campaign.partnerName ?? 'FitNest'}</div></td><td className="py-4"><span className="rounded bg-[#E6F8FA] px-2 py-1 font-mono text-xs font-semibold text-[#007E91]">{campaign.code}</span><div className="mt-1 text-xs text-[#667085]">{campaign.discountType === 'PERCENT' ? `${campaign.discountValue}% endirim` : `${campaign.discountValue} ₼ endirim`}</div></td><td className="py-4 text-[#475467]">{date(campaign.startsAt)}<span className="mx-1">—</span>{date(campaign.endsAt)}</td><td className="py-4 text-[#475467]">{campaign.audienceType === 'ALL_USERS' ? 'Bütün istifadəçilər' : campaign.audienceType === 'NEW_USERS' ? 'Yeni istifadəçilər' : 'Yüklənmiş siyahı'}</td><td className="py-4 text-[#475467]">{number(campaign.redeemedCount)} / {campaign.totalLimit ? number(campaign.totalLimit) : '∞'}</td><td className="py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle[campaign.status] ?? statusStyle.DRAFT}`}>{statusLabels[campaign.status] ?? campaign.status}</span></td></tr>)}
         </tbody></table></div>
       </section>

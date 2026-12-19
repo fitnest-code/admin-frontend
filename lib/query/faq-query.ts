@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 
 export interface FAQCategory {
   id: number;
   name: string;
+  imageUrl?: string | null;
 }
 
 export interface FAQ {
@@ -13,17 +14,18 @@ export interface FAQ {
   category: FAQCategory;
 }
 
-export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number = 10, categoryId?: number | null) => {
+export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number = 10, categoryId?: number | null, search: string = "") => {
   const queryClient = useQueryClient();
 
   // 1. Fetch FAQs
   const { data: faqsData, isLoading: isLoadingFaqs, refetch: refetchFaqs } = useQuery({
-    queryKey: ["faqs", lang, page, pageSize, categoryId],
+    queryKey: ["faqs", lang, page, pageSize, categoryId, search],
     queryFn: () => {
       const params: Record<string, any> = { page, size: pageSize };
       if (categoryId) {
         params.categoryId = categoryId;
       }
+      if (search) params.search = search;
       return apiRequest<any>("/admin/faqs", {
         headers: {
           "Accept-Language": lang,
@@ -31,6 +33,7 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
         params,
       });
     },
+    placeholderData: keepPreviousData,
   });
 
   // 2. Fetch FAQ Categories
@@ -112,6 +115,17 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
     },
   });
 
+  const updateCategoryImage = useMutation({
+    mutationFn: async ({ id, image }: { id: number; image: File }) => {
+      const body = new FormData();
+      body.append("image", image);
+      return apiRequest<FAQCategory>(`/admin/faq-categories/${id}/image`, { method: "PUT", body });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["faq-categories"] });
+    },
+  });
+
   // 8. Delete Category
   const deleteCategory = useMutation({
     mutationFn: async (id: number) => {
@@ -138,6 +152,7 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
     deleteFaq: deleteFaq.mutateAsync,
     createCategory: createCategory.mutateAsync,
     updateCategory: updateCategory.mutateAsync,
+    updateCategoryImage: updateCategoryImage.mutateAsync,
     deleteCategory: deleteCategory.mutateAsync,
   };
 };

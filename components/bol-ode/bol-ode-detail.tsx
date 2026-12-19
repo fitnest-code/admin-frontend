@@ -14,16 +14,12 @@ import {
   type BolOdeStatus,
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
+import { BOL_ODE_STATUS_TONE } from './bol-ode-list'
+import { StatusBadge } from '@/components/ui/status-badge'
 
 // Same hue per status as the list, in a lighter shade.
-const STATUS_STYLES: Record<BolOdeStatus, string> = {
-  NEW: 'bg-[#E8F0FE] text-[#155EEF]',
-  PENDING: 'bg-[#FEF3E2] text-[#B45309]',
-  IN_REVIEW: 'bg-[#F1EAFD] text-[#7C3AED]',
-  APPROVED: 'bg-[#E7F4EA] text-[#166728]',
-  DECLINED: 'bg-[#FDECEA] text-[#B42318]',
-  CANCELLED: 'bg-[#EEF0F2] text-[#5F646D]',
-}
+/** USER_CANCEL: rows written before the customer had to give a reason. */
+const CUSTOMER_CANCEL = ['CUSTOMER_CANCEL', 'USER_CANCEL']
 
 const CARD = 'rounded-2xl border border-[#E6E8EC] bg-white p-7'
 const CARD_TITLE = 'mb-4 text-lg font-bold text-[#19244A]'
@@ -119,11 +115,20 @@ export function BolOdeDetailPage({ id }: { id: string }) {
   const declineEnabled = status === 'DECLINED' || status === 'CANCELLED'
   // Any saved status past NEW locks the form; "Redaktə et" (reopen) unlocks it until the next save.
   const lastAction = (historyQuery.data ?? []).findLast((e) =>
-    ['REOPENED', 'AUTO_REVIEW_ON_REOPEN', 'STATUS_CHANGED', 'ADMIN_CANCEL', 'ADMIN_UPDATE'].includes(e.actionType ?? ''),
+    [
+      'REOPENED',
+      'AUTO_REVIEW_ON_REOPEN',
+      'STATUS_CHANGED',
+      'ADMIN_CANCEL',
+      'ADMIN_UPDATE',
+      ...CUSTOMER_CANCEL,
+    ].includes(e.actionType ?? ''),
   )?.actionType
   const locked =
     detail.status !== 'NEW' && lastAction !== 'REOPENED' && lastAction !== 'AUTO_REVIEW_ON_REOPEN'
   const cancelling = status === 'CANCELLED'
+  const cancelledByCustomer =
+    detail.status === 'CANCELLED' && CUSTOMER_CANCEL.includes(lastAction ?? '')
   // Same rule as the server: once approved, a reopened application can only return to APPROVED.
   const lastDecision = (historyQuery.data ?? []).findLast(
     (e) =>
@@ -212,11 +217,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-[28px] font-bold leading-tight text-[#19244A]">{detail.displayId}</h1>
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ${STATUS_STYLES[detail.status]}`}
-            >
-              {statusLabel(t, detail.status)}
-            </span>
+            <StatusBadge tone={BOL_ODE_STATUS_TONE[detail.status]}>{statusLabel(t, detail.status)}</StatusBadge>
           </div>
           <p className="mt-1 text-base text-[#8A8F98]">{formatDateTime(detail.createdAt)}</p>
         </div>
@@ -340,7 +341,9 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           {declineEnabled ? (
             <>
               <label className="block text-sm">
-                <span className={FIELD_LABEL}>{cancelling ? t.cancelReason : t.declineReason}</span>
+                <span className={FIELD_LABEL}>
+                  {cancelledByCustomer ? t.customerCancelReason : cancelling ? t.cancelReason : t.declineReason}
+                </span>
                 <textarea
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
@@ -350,16 +353,18 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={declineVisible}
-                  disabled={locked}
-                  onChange={(e) => setDeclineVisible(e.target.checked)}
-                  className="accent-[#3F939B]"
-                />
-                {t.declineVisible}
-              </label>
+              {cancelledByCustomer ? null : (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={declineVisible}
+                    disabled={locked}
+                    onChange={(e) => setDeclineVisible(e.target.checked)}
+                    className="accent-[#3F939B]"
+                  />
+                  {t.declineVisible}
+                </label>
+              )}
             </>
           ) : null}
 

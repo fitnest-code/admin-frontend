@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { parseAuthPayload } from '@/lib/auth/server-tokens'
+import { buildBackendUrl, parseAuthPayload } from '@/lib/auth/server-tokens'
+import { ACCESS_TOKEN_COOKIE } from '@/lib/auth/cookies'
 
 const STAFF_ROLES = new Set(['ROLE_ADMIN', 'ROLE_FITNEST_STAFF'])
 
@@ -48,15 +49,33 @@ function toBase64Url(value: string): string {
  */
 export async function POST(request: NextRequest) {
   try {
+    // Only a signed-in production admin may open development, and only for their own account.
+    if (!request.cookies.get(ACCESS_TOKEN_COOKIE)?.value) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
+    }
     const body = await request.json()
     const mobile = String(body.mobile ?? '').trim()
     const password = String(body.password ?? '')
-    const role = normalizeRole(body.role)
-    const firstName = body.firstName ? String(body.firstName) : undefined
-    const lastName = body.lastName ? String(body.lastName) : undefined
+    const firstName = body.firstName ? String(body.firstName).slice(0, 50) : undefined
+    const lastName = body.lastName ? String(body.lastName).slice(0, 50) : undefined
 
     if (!mobile || !password) {
       return NextResponse.json({ message: 'mobile and password are required' }, { status: 400 })
+    }
+
+    // The role is never taken from the client: re-check the credentials on production and use its role.
+    const prodLogin = await fetch(buildBackendUrl('/api/v2/auth/login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ mobile, password, device_type: 'Web', device_id: 'admin-env-switch' }),
+      cache: 'no-store',
+    }).catch(() => null)
+    const prodPayload = prodLogin?.ok ? await prodLogin.json().catch(() => null) : null
+    let role = ''
+    try {
+      role = normalizeRole((parseAuthPayload(prodPayload ?? {}).user as { role?: string } | null)?.role)
+    } catch {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
     }
     if (!STAFF_ROLES.has(role)) {
       return NextResponse.json(
@@ -99,9 +118,9 @@ export async function POST(request: NextRequest) {
         cache: 'no-store',
       })
     } catch (err) {
-      const detail = err instanceof Error ? err.message : 'connection failed'
+      console.error('open-development: identity unreachable', err)
       return NextResponse.json(
-        { message: `Could not reach development identity: ${detail}` },
+        { message: 'Could not reach development identity' },
         { status: 502 },
       )
     }
@@ -136,9 +155,9 @@ export async function POST(request: NextRequest) {
         cache: 'no-store',
       })
     } catch (err) {
-      const detail = err instanceof Error ? err.message : 'connection failed'
+      console.error('open-development: development login failed', err)
       return NextResponse.json(
-        { message: `Could not sign in to development: ${detail}` },
+        { message: 'Could not sign in to development' },
         { status: 502 },
       )
     }
@@ -181,7 +200,7 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : 'Unexpected error opening development' },
+      { message: 'Unexpected error opening development' },
       { status: 500 },
     )
   }

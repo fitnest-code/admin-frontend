@@ -245,7 +245,6 @@ export const GYM_TABS = [
   { key: 'trainers',    label: 'Məşqçilər' },
   { key: 'workingHours', label: 'İş saatları' },
   { key: 'plans',       label: 'Abunəlik / Xidmətlər' },
-  { key: 'contact',     label: 'Əlaqə' },
   { key: 'images',      label: 'Şəkillər' },
   { key: 'admins',      label: 'Zal Admini' },
   { key: 'reviews',     label: 'Reytinq' },

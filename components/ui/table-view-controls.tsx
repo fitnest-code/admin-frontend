@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Columns3, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { TableCheckbox } from '@/components/ui/table-checkbox'
 
 export type TableViewColumn = {
   id: string
@@ -60,95 +61,71 @@ export function TableViewControls({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative flex items-center justify-between gap-3 px-0.5">
-      <span className="text-[11px] text-muted-foreground">{hint}</span>
+    <div ref={rootRef} className="fn-view-bar">
+      <span className="text-[12px] text-[#476c8c] dark:text-[#8fb1c6]">{hint}</span>
       <div className="relative">
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground/80 shadow-sm transition-colors',
-            'hover:bg-secondary',
-            open && 'border-[#00B4CC]/40 bg-[#00B4CC]/5 text-foreground',
-          )}
+          className="fn-control"
         >
           <Columns3 className="h-3.5 w-3.5" aria-hidden />
           {viewLabel}
         </button>
         {open && (
-          <div
-            role="dialog"
-            aria-label={viewLabel}
-            className="absolute right-0 top-[calc(100%+6px)] z-40 w-72 overflow-hidden rounded-lg border border-border bg-card shadow-lg"
-          >
-            <header className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-              <strong className="text-sm font-semibold text-foreground">{viewLabel}</strong>
-              <button
-                type="button"
-                onClick={onReset}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
+          <div role="dialog" aria-label={viewLabel} className="fn-menu fn-pop-in is-right right-0 w-72 !overflow-hidden !p-0">
+            <header className="flex items-center justify-between gap-2 border-b border-[#011729]/[0.08] py-1 pr-1.5">
+              <span className="fn-menu-head">
+                {columnsLabel} <span className="font-normal text-[#476c8c]/80">· {visibleLabel(visibleCount)}</span>
+              </span>
+              <button type="button" onClick={onReset} className="fn-control is-ghost !h-7 !px-2 !text-[12px]">
                 <RotateCcw className="h-3 w-3" aria-hidden />
                 {resetLabel}
               </button>
             </header>
-            <p className="px-3 pt-2 text-[11px] text-muted-foreground">
-              {columnsLabel} <span className="text-foreground/70">{visibleLabel(visibleCount)}</span>
-            </p>
-            <div className="max-h-64 space-y-0.5 overflow-y-auto p-2">
+            <div className="max-h-72 overflow-y-auto p-1">
               {columns.map((column, index) => {
                 const checked = visibility[column.id] !== false
+                const locked = column.hideable === false || (checked && visibleCount === 1)
+                const canUp = !!onMove && index > 0 && column.reorderable !== false && columns[index - 1]?.reorderable !== false
+                const canDown =
+                  !!onMove && index < columns.length - 1 && column.reorderable !== false && columns[index + 1]?.reorderable !== false
                 return (
                   <div
                     key={column.id}
-                    className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-secondary/60"
+                    className="fn-menu-item group !cursor-default"
+                    style={{ animationDelay: `${Math.min(index, 10) * 18}ms` }}
                   >
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs text-foreground">
-                      <input
-                        type="checkbox"
+                    <label className={cn('flex min-w-0 flex-1 items-center gap-2.5', locked ? 'cursor-not-allowed' : 'cursor-pointer')}>
+                      <TableCheckbox
                         checked={checked}
-                        disabled={
-                          column.hideable === false || (checked && visibleCount === 1)
-                        }
-                        onChange={() =>
-                          onVisibilityChange({
-                            ...visibility,
-                            [column.id]: !checked,
-                          })
-                        }
-                        className="h-3.5 w-3.5 rounded accent-[#00B4CC]"
+                        disabled={locked}
+                        aria-label={column.label}
+                        onChange={() => onVisibilityChange({ ...visibility, [column.id]: !checked })}
                       />
-                      <span className="truncate">{column.label}</span>
+                      <span className={cn('truncate', !checked && 'text-[#476c8c]')}>{column.label}</span>
                     </label>
-                    <button
-                      type="button"
-                      aria-label={moveLeftLabel(column.label)}
-                      disabled={
-                        !onMove ||
-                        index === 0 ||
-                        column.reorderable === false ||
-                        columns[index - 1]?.reorderable === false
-                      }
-                      onClick={() => onMove?.(column.id, columns[index - 1].id)}
-                      className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={moveRightLabel(column.label)}
-                      disabled={
-                        !onMove ||
-                        index === columns.length - 1 ||
-                        column.reorderable === false ||
-                        columns[index + 1]?.reorderable === false
-                      }
-                      onClick={() => onMove?.(column.id, columns[index + 1].id)}
-                      className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
+                    <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+                      <button
+                        type="button"
+                        aria-label={moveLeftLabel(column.label)}
+                        disabled={!canUp}
+                        onClick={() => onMove?.(column.id, columns[index - 1].id)}
+                        className="grid size-6 place-items-center rounded-md text-[#476c8c] hover:bg-[#011729]/[0.06] hover:text-[#14234b] disabled:opacity-30 disabled:hover:bg-transparent"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={moveRightLabel(column.label)}
+                        disabled={!canDown}
+                        onClick={() => onMove?.(column.id, columns[index + 1].id)}
+                        className="grid size-6 place-items-center rounded-md text-[#476c8c] hover:bg-[#011729]/[0.06] hover:text-[#14234b] disabled:opacity-30 disabled:hover:bg-transparent"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
                   </div>
                 )
               })}

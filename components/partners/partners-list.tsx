@@ -1,10 +1,12 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { Check, Eye, Search, ChevronDown, Bell, MessageSquare, Mail, Upload, Ban } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { useT } from '@/lib/i18n'
 import { useCustomersQuery, type CustomerListItem } from '@/modules/customers'
 import { PAGE_SIZE } from '../customers/list/customer-list-constants'
@@ -85,14 +87,16 @@ function SortDropdown({
     <div className="relative font-sans" ref={ref}>
       <button
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:border-[#00B4CC] transition-all duration-200 shadow-sm"
+        type="button"
+        aria-expanded={open}
+        className="fn-select"
       >
         {current ? current.label : 'Sırala'}
-        <ChevronDown size={14} className={cn('transition-transform text-muted-foreground', open && 'rotate-180')} />
+        <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-card shadow-xl overflow-hidden">
-          <p className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">Sırala</p>
+        <div role="listbox" className="fn-menu is-right right-0 w-72">
+          <p className="fn-menu-head">Sırala</p>
           {PARTNER_SORT_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -100,12 +104,11 @@ function SortDropdown({
                 onChange(option.value)
                 setOpen(false)
               }}
-              className={cn(
-                'flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary transition-colors',
-                value === option.value && 'text-[#00B4CC] font-medium',
-              )}
+              role="option"
+              aria-selected={value === option.value}
+              className="fn-menu-item"
             >
-              <Check size={13} className={cn('shrink-0', value === option.value ? 'opacity-100 text-[#00B4CC]' : 'opacity-0')} />
+              <Check size={14} className={cn('fn-menu-check', !(value === option.value) && 'opacity-0')} />
               {option.label}
             </button>
           ))}
@@ -119,10 +122,10 @@ export function PartnersList() {
   const router = useRouter()
   const t = useT()
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [sortBy, setSortBy] = useState<PartnerSortValue | null>(null)
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(PAGE_SIZE)
 
   const [pushOpen, setPushOpen] = useState(false)
   const [smsOpen, setSmsOpen] = useState(false)
@@ -130,16 +133,11 @@ export function PartnersList() {
   const [blockOpen, setBlockOpen] = useState(false)
   const [sendCoinOpen, setSendCoinOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 350)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   const partnersQuery = useCustomersQuery({
     page: page - 1,
-    size: PAGE_SIZE,
+    size: perPage,
     search: debouncedSearch || undefined,
     sort: sortBy || undefined,
     roles: ['ROLE_GYM_ADMIN', 'ROLE_GYM_SUPER_ADMIN'],
@@ -223,21 +221,7 @@ export function PartnersList() {
           const isSuper = row.role === 'ROLE_GYM_SUPER_ADMIN'
           return (
             <div className="flex items-center">
-              <div
-                className={cn(
-                  'flex h-[22px] w-fit items-center justify-center gap-1.5 rounded-full px-3 text-[10px] font-medium uppercase text-white shadow-xs',
-                  isSuper ? 'bg-[#00B4CC]' : 'bg-[#00B4CC]/80',
-                )}
-              >
-                <Image
-                  src={isSuper ? '/superAdmin.svg' : '/admin.svg'}
-                  width={isSuper ? 12 : 11}
-                  height={isSuper ? 9 : 10}
-                  alt=""
-                  className="shrink-0 invert"
-                />
-                <span>{isSuper ? 'Super admin' : 'Admin'}</span>
-              </div>
+              <StatusBadge tone={isSuper ? 'brand' : 'neutral'}>{isSuper ? 'Super admin' : 'Admin'}</StatusBadge>
             </div>
           )
         },
@@ -299,17 +283,20 @@ export function PartnersList() {
       </div>
 
       {/* Bulk actions */}
-      <CustomerBulkActions 
-        selectedCount={selected.size} 
-        onOpenPush={() => setPushOpen(true)} 
-        onOpenSms={() => setSmsOpen(true)} 
-        onOpenEmail={() => setEmailOpen(true)}
-        onOpenBlock={() => setBlockOpen(true)}
-        onOpenSendCoin={() => setSendCoinOpen(true)}
-      />
-
       <AdminDataTable
         storageKey="partners"
+        selectedCount={selected.size}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <CustomerBulkActions
+          selectedCount={selected.size}
+          onOpenPush={() => setPushOpen(true)}
+          onOpenSms={() => setSmsOpen(true)}
+          onOpenEmail={() => setEmailOpen(true)}
+          onOpenBlock={() => setBlockOpen(true)}
+          onOpenSendCoin={() => setSendCoinOpen(true)}
+          />
+        }
         columns={columns}
         rows={sorted}
         getRowId={(row) => row.id}
@@ -330,7 +317,16 @@ export function PartnersList() {
         <p className="text-sm text-red-500">{t.lists.partnersError}</p>
       )}
 
-      <CustomerPagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <CustomerPagination
+        total={total}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
+      />
 
       {pushOpen && <PushModal selectedUsers={selectedUsers} onClose={() => setPushOpen(false)} />}
       {smsOpen && <SmsModal selectedUsers={selectedUsers} onClose={() => setSmsOpen(false)} />}

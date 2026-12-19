@@ -14,6 +14,8 @@ export interface SubPackage {
   priceTiers: PriceTier[]
   entryLimit: number
   services: string[]
+  /** Icon key chosen for a service, by its text; a service without one gets an icon from its words. */
+  serviceIcons?: Record<string, string>
   status: SubStatus
 }
 

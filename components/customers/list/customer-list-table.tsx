@@ -1,22 +1,23 @@
 'use client'
 
-import Image from 'next/image'
-import { Check } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useT } from '@/lib/i18n'
+import { useI18nStore, useT } from '@/lib/i18n'
+import { PlanBadge } from '@/components/subscriptions/plan-face'
+import { monthsLabel } from './customer-list-constants'
+import { DurationChip } from './duration-chip'
 import type { CustomerListItem } from '@/modules/customers'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import {
-  CUSTOMER_STATUS_STYLES,
+  CUSTOMER_STATUS_TONE,
   getCustomerStatusLabel,
-  getPaymentMethodLabel,
   getSubscriptionStatusLabel,
   normalizeCustomerStatus,
   normalizeSubscriptionStatus,
   type CustomerSortValue,
 } from './customer-list-utils'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
+import { TablePagination } from '@/components/ui/table-pagination'
 
-type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'subscription'
+type ColumnId = 'id' | 'name' | 'phone' | 'email' | 'status' | 'package' | 'duration' | 'subscription'
 
 /** Column header click cycles these API sort pairs (server-paginated). */
 const COLUMN_SORT: Partial<Record<ColumnId, [CustomerSortValue, CustomerSortValue]>> = {
@@ -37,55 +38,11 @@ function sortStateFor(
   return 'none'
 }
 
-function Pagination({
-  total,
-  page,
-  perPage,
-  onChange,
-}: {
-  total: number
-  page: number
-  perPage: number
-  onChange: (p: number) => void
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / perPage))
-  if (totalPages <= 1) return null
-
-  function getPages(): (number | '...')[] {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1)
-
-    const pages: (number | '...')[] = [1]
-    if (page > 3) pages.push('...')
-    for (let currentPage = Math.max(2, page - 1); currentPage <= Math.min(totalPages - 1, page + 1); currentPage++) {
-      pages.push(currentPage)
-    }
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1 pt-2">
-      {getPages().map((item, index) =>
-        item === '...' ? (
-          <span key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-sm text-muted-foreground">
-            ...
-          </span>
-        ) : (
-          <button
-            key={item}
-            onClick={() => onChange(item)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-medium transition-colors',
-              item === page ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-            )}
-          >
-            {item}
-          </button>
-        ),
-      )}
-    </div>
-  )
+const SUBSCRIPTION_TONE: Partial<Record<string, StatusTone>> = {
+  active: 'success',
+  last7days: 'warning',
+  frozen: 'info',
+  expired: 'danger',
 }
 
 export function CustomerTable({
@@ -98,6 +55,8 @@ export function CustomerTable({
   isSelectingAll = false,
   sortBy = null,
   onSortChange,
+  selectionActions,
+  onClearSelection,
 }: {
   customers: CustomerListItem[]
   isLoading: boolean
@@ -108,8 +67,11 @@ export function CustomerTable({
   isSelectingAll?: boolean
   sortBy?: CustomerSortValue | null
   onSortChange?: (value: CustomerSortValue | null) => void
+  selectionActions?: React.ReactNode
+  onClearSelection?: () => void
 }) {
   const t = useT()
+  const locale = useI18nStore((state) => state.locale)
   const allOnPage = customers.length > 0 && customers.every((customer) => selected.has(customer.id))
   const someOnPage = customers.some((customer) => selected.has(customer.id))
 
@@ -174,17 +136,37 @@ export function CustomerTable({
         const status = normalizeCustomerStatus(row.userStatus)
         const badgeText = getCustomerStatusLabel(status, t.lists)
         return (
-          <span
-            title={badgeText}
-            className={cn(
-              'inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-5',
-              CUSTOMER_STATUS_STYLES[status],
-            )}
-          >
+          <StatusBadge tone={CUSTOMER_STATUS_TONE[status]} title={badgeText}>
             {badgeText}
-          </span>
+          </StatusBadge>
         )
       },
+    },
+    {
+      id: 'package',
+      label: t.lists.colPackage,
+      defaultWidth: 130,
+      minWidth: 110,
+      maxWidth: 200,
+      render: (row) => {
+        if (!row.packageName) return <span className="text-[#94a3b8]">—</span>
+        // An ended plan stays visible but faded; the subscription column says why.
+        const current = ['active', 'frozen', 'last7days'].includes(normalizeSubscriptionStatus(row.subscriptionStatus))
+        return <PlanBadge id={row.packageId ?? ''} name={row.packageName} muted={!current} />
+      },
+    },
+    {
+      id: 'duration',
+      label: t.lists.filterDuration,
+      defaultWidth: 110,
+      minWidth: 90,
+      maxWidth: 160,
+      render: (row) =>
+        row.durationMonths ? (
+          <DurationChip months={row.durationMonths} label={monthsLabel(row.durationMonths, t.lists, locale)} />
+        ) : (
+          <span className="text-[#94a3b8]">—</span>
+        ),
     },
     {
       id: 'subscription',
@@ -198,34 +180,11 @@ export function CustomerTable({
       render: (row) => {
         const subscriptionStatus = normalizeSubscriptionStatus(row.subscriptionStatus)
         return (
-          <div className="flex min-w-0 items-center gap-1.5">
-            {subscriptionStatus === 'expired' ? (
-              <Image src="/bitmis-status.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'last7days' ? (
-              <Image src="/abunelikde-7-gun.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'frozen' ? (
-              <Image src="/dondurulmus-status.svg" width={16} height={16} alt="" className="shrink-0" />
-            ) : subscriptionStatus === 'active' || subscriptionStatus === 'changed' ? (
-              <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/10 text-[#00B4CC]">
-                <Check size={10} strokeWidth={2.5} />
-              </div>
-            ) : null}
-            <span className="truncate">
-              {getSubscriptionStatusLabel(subscriptionStatus, t.lists)}
-            </span>
-          </div>
+          <StatusBadge tone={SUBSCRIPTION_TONE[subscriptionStatus] ?? 'neutral'}>
+            {getSubscriptionStatusLabel(subscriptionStatus, t.lists)}
+          </StatusBadge>
         )
       },
-    },
-    {
-      id: 'paymentMethod',
-      label: t.lists.colPaymentMethod,
-      defaultWidth: 150,
-      minWidth: 110,
-      maxWidth: 260,
-      render: (row) => (
-        <span className="block truncate">{getPaymentMethodLabel(row.paymentMethod)}</span>
-      ),
     },
   ]
 
@@ -239,6 +198,9 @@ export function CustomerTable({
       emptyTitle={t.lists.customersEmpty}
       emptyDescription={t.lists.customersEmptyDesc}
       onRowClick={(row) => onView(row.id)}
+      selectedCount={selected.size}
+      selectionActions={selectionActions}
+      onClearSelection={onClearSelection}
       selection={{
         headerChecked: allOnPage,
         headerIndeterminate: someOnPage && !allOnPage,
@@ -251,16 +213,6 @@ export function CustomerTable({
   )
 }
 
-export function CustomerPagination({
-  total,
-  page,
-  perPage,
-  onChange,
-}: {
-  total: number
-  page: number
-  perPage: number
-  onChange: (p: number) => void
-}) {
-  return <Pagination total={total} page={page} perPage={perPage} onChange={onChange} />
+export function CustomerPagination(props: React.ComponentProps<typeof TablePagination>) {
+  return <TablePagination {...props} />
 }

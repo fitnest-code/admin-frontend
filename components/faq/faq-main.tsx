@@ -9,6 +9,7 @@ import { SuccessAnimationModal } from "../ui/success-animation-modal";
 import { CustomerPagination as Pagination } from "../customers/list/customer-list-table";
 import FAQModal from "./modals/faq-modal";
 import FAQCategoryModal from "./modals/category-modal";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 
 export default function FaqPage() {
   const t = useT();
@@ -43,6 +44,8 @@ export default function FaqPage() {
     type: "success",
   });
 
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
+
   // Query hook
   const {
     faqsData,
@@ -54,20 +57,14 @@ export default function FaqPage() {
     deleteFaq,
     createCategory,
     updateCategory,
+    updateCategoryImage,
     deleteCategory,
-  } = useFAQs(selectedLang, faqPage, pageSize, selectedCategoryId);
+  } = useFAQs(selectedLang, faqPage, pageSize, selectedCategoryId, debouncedSearch);
 
   const faqItems = faqsData?.items || [];
   const totalFaqs = faqsData?.total || 0;
 
-  // Filter items locally by search query since backend doesn't support search param
-  const filteredFaqs = searchQuery
-    ? faqItems.filter(
-        (faq: FAQ) =>
-          faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : faqItems;
+  const filteredFaqs = faqItems;
 
   const handleSaveFAQ = async (data: { question: string; answer: string; categoryId: number }) => {
     try {
@@ -86,15 +83,17 @@ export default function FaqPage() {
     }
   };
 
-  const handleSaveCategory = async (data: { name: string }) => {
+  const handleSaveCategory = async ({ name, image }: { name: string; image: File | null }) => {
     try {
-      if (editCategoryTarget) {
-        await updateCategory({ id: editCategoryTarget.id, name: data.name });
-        setModalConfig({ isOpen: true, message: t.faq.categoryUpdated, type: "success" });
-      } else {
-        await createCategory(data);
-        setModalConfig({ isOpen: true, message: t.faq.categoryCreated, type: "success" });
-      }
+      const saved = editCategoryTarget
+        ? await updateCategory({ id: editCategoryTarget.id, name })
+        : await createCategory({ name });
+      if (image) await updateCategoryImage({ id: saved.id, image });
+      setModalConfig({
+        isOpen: true,
+        message: editCategoryTarget ? t.faq.categoryUpdated : t.faq.categoryCreated,
+        type: "success",
+      });
       setCategoryModalOpen(false);
       setEditCategoryTarget(null);
     } catch (err: any) {
@@ -172,7 +171,8 @@ export default function FaqPage() {
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    maxLength={100}
+                    onChange={(e) => { setSearchQuery(e.target.value); setFaqPage(1); }}
                     placeholder={t.common.search + "..."}
                     className="w-full h-[40px] pl-9 pr-4 rounded-xl bg-[#fafafa] border border-[#ececed] text-[13px] sm:text-[14px] font-medium outline-none focus:border-[#00b4cc] transition-colors text-black"
                   />
@@ -331,8 +331,9 @@ export default function FaqPage() {
               </div>
             ) : (
               <div className="w-full border border-[#ececed] rounded-xl overflow-hidden shadow-sm">
-                <div className="grid grid-cols-[80px_1fr_120px] items-center gap-3 bg-[#00b4cc]/10 px-4 py-3 border-b border-[#ececed]">
+                <div className="grid grid-cols-[80px_64px_1fr_120px] items-center gap-3 bg-[#00b4cc]/10 px-4 py-3 border-b border-[#ececed]">
                   <span className="text-[11px] font-bold uppercase text-black/80">{t.common.id}</span>
+                  <span className="text-[11px] font-bold uppercase text-black/80">{t.faq.image}</span>
                   <span className="text-[11px] font-bold uppercase text-black/80">{t.faq.categoryName}</span>
                   <span className="text-[11px] font-bold uppercase text-black/80 text-right">{t.common.actions}</span>
                 </div>
@@ -341,9 +342,14 @@ export default function FaqPage() {
                   {categories.map((cat: FAQCategory) => (
                     <div
                       key={cat.id}
-                      className="grid grid-cols-[80px_1fr_120px] items-center gap-3 px-4 py-3 border-b border-[#ececed] last:border-0 hover:bg-slate-50 transition-colors text-black"
+                      className="grid grid-cols-[80px_64px_1fr_120px] items-center gap-3 px-4 py-3 border-b border-[#ececed] last:border-0 hover:bg-slate-50 transition-colors text-black"
                     >
                       <span className="text-sm font-medium text-gray-600">#{cat.id}</span>
+                      {cat.imageUrl ? (
+                        <img src={cat.imageUrl} alt="" className="h-10 w-14 rounded-lg object-cover" />
+                      ) : (
+                        <span className="h-10 w-14 rounded-lg bg-gray-100" />
+                      )}
                       <span className="text-sm font-semibold">{cat.name}</span>
                       <div className="flex items-center justify-end gap-2">
                         <button

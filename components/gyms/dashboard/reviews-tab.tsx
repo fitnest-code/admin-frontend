@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { Loader2, Search, ChevronDown, Star, X, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { statusBadgeClass, type StatusTone } from '@/components/ui/status-badge'
 import { useGymStore } from "@/lib/store/gym-store";
 import { useGymReviews, useApproveReview, useRejectReview } from "@/lib/query/gym-query";
 import { format } from "date-fns";
@@ -26,6 +27,8 @@ const SORT_OPTIONS = [
   { key: "gym_asc", label: "Zal : A-Z" },
   { key: "gym_desc", label: "Zal : Z-A" },
 ];
+
+const REVIEW_TONE: Record<string, StatusTone> = { PENDING: 'warning', ACCEPTED: 'success', REJECTED: 'danger' }
 
 const STATUS_BADGE_MAP: Record<string, { label: string, color: string, bgColor: string, dotColor: string }> = {
   PENDING: { 
@@ -178,11 +181,7 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
           const reviewStatus = normalizeReviewStatus(review.status);
           const badge = STATUS_BADGE_MAP[reviewStatus];
           return (
-            <div
-              className="flex w-fit items-center gap-2 rounded-[20px] px-3 py-1.5 text-[12px] font-bold"
-              style={{ backgroundColor: badge?.bgColor, color: badge?.color }}
-            >
-              <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: badge?.dotColor }} />
+            <div className={statusBadgeClass(REVIEW_TONE[reviewStatus] ?? 'neutral')}>
               {badge?.label || review.status || "—"}
             </div>
           );
@@ -374,11 +373,7 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
 
                   <div className="flex flex-col items-start gap-1.5">
                      <span className="text-[14px] font-medium text-[#364153]">Status</span>
-                     <div 
-                       className="w-fit rounded-[20px] px-3 py-1.5 flex items-center gap-2 text-[12px] font-bold"
-                       style={{ backgroundColor: selectedBadge?.bgColor, color: selectedBadge?.color }}
-                     >
-                       <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedBadge?.dotColor }} />
+                     <div className={statusBadgeClass(REVIEW_TONE[selectedStatus] ?? 'neutral')}>
                        {selectedBadge?.label || selectedReview.status}
                      </div>
                   </div>

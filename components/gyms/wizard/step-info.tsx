@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Loader2, Plus, Trash2, ChevronDown, Check, AlertCircle } from "lucide-react";
+import { Loader2, Plus, Trash2, ChevronDown, Check } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useCategories, useValidateGymStep1V3 } from "@/lib/query/gym-query";
@@ -12,9 +12,9 @@ import {
   toLocalizedTextMap,
   type LocalizedTextMap,
 } from "@/lib/gyms/multilingual";
-import { LocalizedTextTabs } from "./localized-text-tabs";
 import { toast } from "sonner";
-import Image from "next/image";
+import { EmptyBox, FIELD, FIELD_ERROR, Field, PRIMARY_BUTTON, Section, StepFooter, StepHeader, TEXTAREA } from "./wizard-ui";
+import { PhoneInput } from "@/components/ui/phone-input";
 
 const AZ_PHONE_REGEX = /^(\+994|0)?\s?(10|50|51|55|60|70|77|99)(\s?\d){7}$/;
 
@@ -345,20 +345,32 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
 
   const isSaving = validateStep1.isPending;
 
-  return (
-    <div className="flex flex-col gap-8 font-sans text-black animate-in fade-in duration-500">
-      {/* 1. Zal məlumatları Section */}
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between border-b border-[#ececed] pb-3">
-          <h2 className="text-[18px] font-semibold leading-[28px]">Zal məlumatları</h2>
-        </div>
+  const resetAll = () => {
+    const { resetStep1Data } = useGymStore.getState();
+    resetStep1Data();
+    setName("");
+    setAbout({ ...EMPTY_LOCALIZED_TEXT });
+    setPhone("");
+    setEmail("");
+    setMainCategoryId(null);
+    setHasSubcategories(false);
+    setSubCategoryBlocks([]);
+    setSelectedLessonTypeIds(new Set());
+    setErrors({});
+  };
 
-        <div className="flex flex-col gap-5">
-          {/* Gym Name */}
-          <div className="flex flex-col gap-2">
-            <label className="text-[14px] leading-[20px] text-black/60 font-medium">
-              Zal adı <span className="text-red-500">*</span>
-            </label>
+  const DROPDOWN_PANEL =
+    "absolute left-0 right-0 top-full z-50 mt-1 max-h-[240px] overflow-y-auto rounded-[6px] border border-[rgb(1_23_41/0.08)] bg-white p-1.5 shadow-[0_16px_36px_-16px_rgba(2,22,42,0.3)] animate-in fade-in duration-150";
+  const DROPDOWN_ITEM =
+    "flex w-full cursor-pointer items-center justify-between rounded-[4px] px-2.5 py-2 text-left text-[13px] font-medium text-[#14234b] transition-colors hover:bg-[#00b4cc]/10";
+
+  return (
+    <div className="flex flex-col gap-7 animate-in fade-in duration-500">
+      <StepHeader title="Zal məlumatları" hint="Zalın adı, kateqoriyası və əlaqə məlumatları" />
+
+      <Section title="Əsas məlumat">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Zal adı" required error={errors.name}>
             <input
               type="text"
               value={name}
@@ -367,302 +379,211 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
                 if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
               }}
               placeholder="Zal adı"
-              className={cn(
-                "h-[48px] w-full bg-[#fafafa] border rounded-xl px-4 text-[15px] outline-none placeholder:text-black/30 font-medium transition-all focus:border-[#00b4cc] focus:bg-white",
-                errors.name ? "border-red-500 focus:border-red-500" : "border-[#ececed]"
-              )}
+              className={cn(FIELD, errors.name && FIELD_ERROR)}
             />
-            {errors.name && (
-              <span className="text-red-500 text-xs font-medium flex items-center gap-1">
-                <AlertCircle size={12} /> {errors.name}
-              </span>
-            )}
-          </div>
+          </Field>
 
           {/* Main Category Dropdown */}
-          <div className="flex flex-col gap-2" ref={mainDropdownRef}>
-            <label className="text-[14px] leading-[20px] text-black/60 font-medium">
-              Kateqoriya <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsMainDropdownOpen(!isMainDropdownOpen)}
-                className={cn(
-                  "h-[48px] w-full bg-[#fafafa] border rounded-xl px-4 text-[15px] font-medium transition-all flex items-center justify-between outline-none focus:border-[#00b4cc] focus:bg-white",
-                  errors.mainCategoryId ? "border-red-500" : "border-[#ececed]"
-                )}
-              >
-                {mainCategoryId ? (
-                  <span className="text-black">
-                    {categoriesData?.items?.find((c) => c.id === mainCategoryId)?.name || "Fitness"}
-                  </span>
-                ) : (
-                  <span className="text-black/30">Kateqoriya seçin</span>
-                )}
-                <ChevronDown
-                  size={18}
-                  className={cn("text-black/40 transition-transform", isMainDropdownOpen && "rotate-180")}
-                />
-              </button>
-
-              {isMainDropdownOpen && (
-                <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[240px] overflow-y-auto rounded-xl border border-[#ececed] bg-white p-1.5 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150">
-                  {categoriesLoading ? (
-                    <div className="flex items-center justify-center p-4 gap-2 text-sm text-black/50">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#00b4cc]" />
-                      Yüklənir...
-                    </div>
-                  ) : mainCategoryOptions.length > 0 ? (
-                    mainCategoryOptions.map((cat) => {
-                      const isSelected = mainCategoryId === cat.id;
-                      return (
-                        <button
-                          type="button"
-                          key={cat.id}
-                          onClick={() => selectMainCategory(cat.id)}
-                          className={cn(
-                            "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors",
-                            isSelected
-                              ? "bg-[#00b4cc]/10 text-[#00b4cc]"
-                              : "text-black hover:bg-slate-50"
-                          )}
-                        >
-                          {cat.name}
-                          {isSelected && <Check size={16} />}
-                        </button>
-                      );
-                    })
+          <div ref={mainDropdownRef}>
+            <Field label="Kateqoriya" required error={errors.mainCategoryId}>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsMainDropdownOpen(!isMainDropdownOpen)}
+                  className={cn(FIELD, "flex cursor-pointer items-center justify-between", errors.mainCategoryId && FIELD_ERROR)}
+                >
+                  {mainCategoryId ? (
+                    <span>{categoriesData?.items?.find((c) => c.id === mainCategoryId)?.name || "Fitness"}</span>
                   ) : (
-                    <div className="p-4 text-center text-sm text-black/40">Kateqoriya tapılmadı</div>
+                    <span className="font-normal text-[#94a3b8]">Kateqoriya seçin</span>
                   )}
-                </div>
-              )}
-            </div>
-            {errors.mainCategoryId && (
-              <span className="text-red-500 text-xs font-medium flex items-center gap-1">
-                <AlertCircle size={12} /> {errors.mainCategoryId}
-              </span>
-            )}
+                  <ChevronDown
+                    size={16}
+                    className={cn("text-[#64748b] transition-transform", isMainDropdownOpen && "rotate-180")}
+                  />
+                </button>
+
+                {isMainDropdownOpen && (
+                  <div className={DROPDOWN_PANEL}>
+                    {categoriesLoading ? (
+                      <div className="flex items-center justify-center gap-2 p-4 text-[13px] text-[#64748b]">
+                        <Loader2 className="h-4 w-4 animate-spin text-[#00b4cc]" />
+                        Yüklənir...
+                      </div>
+                    ) : mainCategoryOptions.length > 0 ? (
+                      mainCategoryOptions.map((cat) => {
+                        const isSelected = mainCategoryId === cat.id;
+                        return (
+                          <button
+                            type="button"
+                            key={cat.id}
+                            onClick={() => selectMainCategory(cat.id)}
+                            className={cn(DROPDOWN_ITEM, isSelected && "bg-[#00b4cc]/10 text-[#006b79]")}
+                          >
+                            {cat.name}
+                            {isSelected && <Check size={15} />}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="p-4 text-center text-[13px] text-[#94a3b8]">Kateqoriya tapılmadı</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Field>
           </div>
-
-          {/* About — free text only; EN/RU fall back to AZ when blank */}
-          <LocalizedTextTabs
-            label="Haqqında"
-            value={about}
-            onChange={updateAbout}
-            placeholder="Haqqında"
-            multiline
-            className="h-[100px] rounded-xl p-4 text-[15px]"
-          />
         </div>
-      </div>
 
-      {/* 2. Subcategories Switch & Dynamic Blocks */}
-      <div className="flex flex-col gap-5">
-        <div
+        {/* About — free text only; EN/RU fall back to AZ when blank */}
+        <Field label="Haqqında">
+          <textarea value={about.AZ ?? ""} onChange={(e) => updateAbout("AZ", e.target.value)} placeholder="Zal haqqında qısa məlumat" className={TEXTAREA} />
+        </Field>
+      </Section>
+
+      {/* Subcategories switch and dynamic blocks */}
+      <Section
+        title="Alt kateqoriyalar"
+        action={
+          hasSubcategories ? (
+            <button type="button" onClick={addSubcategoryBlock} className={PRIMARY_BUTTON}>
+              <Plus size={16} />
+              Əlavə et
+            </button>
+          ) : undefined
+        }
+      >
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={hasSubcategories}
           onClick={() => handleToggleSubcategories(!hasSubcategories)}
-          className="flex items-center gap-3 cursor-pointer select-none py-1 group"
+          className="group flex cursor-pointer items-center gap-3 self-start text-left select-none"
         >
-          <div
+          <span
             className={cn(
-              "h-[28px] w-[28px] rounded-lg border-2 flex items-center justify-center transition-all duration-200",
-              hasSubcategories
-                ? "bg-[#00b4cc] border-[#00b4cc] text-white shadow-sm shadow-[#00b4cc]/20"
-                : "border-[#ececed] bg-white group-hover:border-slate-400"
+              "flex size-5 items-center justify-center rounded-[4px] border transition-colors",
+              hasSubcategories ? "border-[#00b4cc] bg-[#00b4cc] text-white" : "border-[#c9d3dc] bg-white group-hover:border-[#00b4cc]",
             )}
           >
-            {hasSubcategories && (
-              <svg className="h-[14px] w-[14px] stroke-white stroke-[3.5] fill-none" viewBox="0 0 24 24">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            )}
-          </div>
-          <div className="text-[15px] font-semibold text-[#333333] leading-6 select-none">
-            Bu zalda alt kateqoriyalar mövcuddur.
-          </div>
-        </div>
+            {hasSubcategories && <Check size={13} strokeWidth={3} />}
+          </span>
+          <span className="text-[14px] font-medium text-[#14234b]">Bu zalda alt kateqoriyalar mövcuddur.</span>
+        </button>
 
         {hasSubcategories && (
-          <div className="flex flex-col gap-5 rounded-xl border border-[#ececed] p-4 bg-[#fafafa]/50 animate-in slide-in-from-top-2 duration-200">
-            <div className="flex items-center justify-between border-b border-[#ececed] pb-2">
-              <span className="text-[16px] font-semibold text-black">Alt Kateqoriyalar</span>
-            </div>
+          <div className="flex flex-col gap-4 animate-in slide-in-from-top-2 duration-200">
+            {subCategoryBlocks.length === 0 && <EmptyBox text="Alt kateqoriya əlavə edilməyib" />}
+            {subCategoryBlocks.map((block, idx) => {
+              const availableOptions = getSubcategoryOptions(block.id);
+              const blockError = errors.subcategories?.[block.id];
+              const blockPhoneError = errors.subcategories?.[`${block.id}_phone`];
 
-            <div className="flex flex-col gap-5">
-              {subCategoryBlocks.map((block, idx) => {
-                const availableOptions = getSubcategoryOptions(block.id);
-                const blockError = errors.subcategories?.[block.id];
-                const blockPhoneError = errors.subcategories?.[`${block.id}_phone`];
-
-                return (
-                  <div
-                    key={block.id}
-                    className="flex flex-col gap-4 rounded-xl border border-[#ececed] p-4 bg-white shadow-sm animate-in fade-in duration-200"
-                  >
-                    {/* Header with Subcategory label and custom clean delete button */}
-                    <div className="flex items-center justify-between border-b border-[#ececed] pb-2">
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                        Alt Kateqoriya #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeSubcategoryBlock(block.id)}
-                        className="flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-50"
-                        title="Alt kateqoriyanı sil"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-
-                    {/* Form elements in block */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Subcategory Select */}
-                      <div
-                        className="flex flex-col gap-2 relative"
-                        ref={(el) => {
-                          subDropdownRefs.current[block.id] = el;
-                        }}
-                      >
-                        <label className="text-[13px] text-black/50 font-medium">Alt kateqoriya</label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenSubDropdownId(openSubDropdownId === block.id ? null : block.id)
-                          }
-                          className={cn(
-                            "h-[44px] w-full bg-[#fafafa] border rounded-lg px-3 text-[14px] font-medium transition-all flex items-center justify-between outline-none focus:border-[#00b4cc] focus:bg-white",
-                            blockError ? "border-red-500" : "border-[#ececed]"
-                          )}
-                        >
-                          {block.categoryId ? (
-                            <span className="text-black">
-                              {categoriesData?.items?.find((c) => c.id === block.categoryId)?.name}
-                            </span>
-                          ) : (
-                            <span className="text-black/30">Alt kateqoriya seçin</span>
-                          )}
-                          <ChevronDown size={16} className="text-black/40" />
-                        </button>
-
-                        {openSubDropdownId === block.id && (
-                          <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[200px] overflow-y-auto rounded-lg border border-[#ececed] bg-white p-1 shadow-lg animate-in fade-in duration-100">
-                            {availableOptions.length > 0 ? (
-                              availableOptions.map((cat) => (
-                                <button
-                                  type="button"
-                                  key={cat.id}
-                                  onClick={() => {
-                                    updateSubcategoryBlock(block.id, { categoryId: cat.id });
-                                    setOpenSubDropdownId(null);
-                                  }}
-                                  className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-sm font-medium text-black hover:bg-slate-50 transition-colors"
-                                >
-                                  {cat.name}
-                                </button>
-                              ))
-                            ) : (
-                              <div className="p-3 text-center text-xs text-black/40">
-                                Əlavə edilə bilən kateqoriya yoxdur
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        {blockError && (
-                          <span className="text-red-500 text-xs font-medium flex items-center gap-1 mt-0.5">
-                            <AlertCircle size={10} /> {blockError}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Phone number */}
-                      <div className="flex flex-col gap-2">
-                        <label className="text-[13px] text-black/50 font-medium">Telefon nömrəsi</label>
-                        <input
-                          type="tel"
-                          value={block.phone}
-                          onChange={(e) => updateSubcategoryBlock(block.id, { phone: e.target.value })}
-                          placeholder="+994 00 000 00 00"
-                          className={cn(
-                            "h-[44px] w-full bg-[#fafafa] border rounded-lg px-3 text-[14px] outline-none placeholder:text-black/30 font-medium transition-all focus:border-[#00b4cc] focus:bg-white",
-                            blockPhoneError ? "border-red-500 focus:border-red-500" : "border-[#ececed]"
-                          )}
-                        />
-                        {blockPhoneError && (
-                          <span className="text-red-500 text-xs font-medium flex items-center gap-1 mt-0.5">
-                            <AlertCircle size={10} /> {blockPhoneError}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* About subcategory — same AZ/EN/RU tabs as the gym description */}
-                    <LocalizedTextTabs
-                      label="Haqqında"
-                      value={block.about}
-                      onChange={(locale, value) =>
-                        updateSubcategoryBlock(block.id, {
-                          about: { ...block.about, [locale]: value },
-                        })
-                      }
-                      placeholder="Haqqında"
-                      multiline
-                    />
+              return (
+                <div
+                  key={block.id}
+                  className="flex flex-col gap-4 rounded-[6px] border border-[#e3e9ee] bg-[#fafbfc] p-4 animate-in fade-in duration-200"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold tracking-wide text-[#476c8c] uppercase">
+                      Alt Kateqoriya #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeSubcategoryBlock(block.id)}
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-[4px] text-[#64748b] transition-colors hover:bg-[#e5484d]/10 hover:text-[#c62a2f]"
+                      title="Alt kateqoriyanı sil"
+                    >
+                      <Trash2 size={16} />
+                    </button>
                   </div>
-                );
-              })}
-            </div>
 
-            {/* Add subcategory button styled exactly like design */}
-            <div className="flex justify-end mt-2">
-              <button
-                type="button"
-                onClick={addSubcategoryBlock}
-                className="flex items-center justify-center gap-3 rounded-[12px] bg-[#00b4cc] text-white hover:opacity-90 w-[160px] h-[42px] text-sm font-semibold transition-all shadow-md shadow-[#00b4cc]/10"
-              >
-                <span>Əlavə et</span>
-                <Image src="/vuesax/linear/add.png" width={18} height={18} alt="" className="shrink-0" />
-              </button>
-            </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div
+                      ref={(el) => {
+                        subDropdownRefs.current[block.id] = el;
+                      }}
+                    >
+                      <Field label="Alt kateqoriya" error={blockError}>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setOpenSubDropdownId(openSubDropdownId === block.id ? null : block.id)}
+                            className={cn(FIELD, "flex cursor-pointer items-center justify-between", blockError && FIELD_ERROR)}
+                          >
+                            {block.categoryId ? (
+                              <span>{categoriesData?.items?.find((c) => c.id === block.categoryId)?.name}</span>
+                            ) : (
+                              <span className="font-normal text-[#94a3b8]">Alt kateqoriya seçin</span>
+                            )}
+                            <ChevronDown size={16} className="text-[#64748b]" />
+                          </button>
+
+                          {openSubDropdownId === block.id && (
+                            <div className={DROPDOWN_PANEL}>
+                              {availableOptions.length > 0 ? (
+                                availableOptions.map((cat) => (
+                                  <button
+                                    type="button"
+                                    key={cat.id}
+                                    onClick={() => {
+                                      updateSubcategoryBlock(block.id, { categoryId: cat.id });
+                                      setOpenSubDropdownId(null);
+                                    }}
+                                    className={DROPDOWN_ITEM}
+                                  >
+                                    {cat.name}
+                                  </button>
+                                ))
+                              ) : (
+                                <div className="p-3 text-center text-[12px] text-[#94a3b8]">
+                                  Əlavə edilə bilən kateqoriya yoxdur
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </Field>
+                    </div>
+
+                    <Field label="Telefon nömrəsi" error={blockPhoneError}>
+                      <PhoneInput
+                        value={block.phone}
+                        onChange={(value) => updateSubcategoryBlock(block.id, { phone: value })}
+                        invalid={Boolean(blockPhoneError)}
+                      />
+                    </Field>
+                  </div>
+
+                  <Field label="Haqqında">
+                    <textarea
+                      value={block.about.AZ ?? ""}
+                      onChange={(e) => updateSubcategoryBlock(block.id, { about: { ...block.about, AZ: e.target.value } })}
+                      placeholder="Alt kateqoriya haqqında qısa məlumat"
+                      className={TEXTAREA}
+                    />
+                  </Field>
+                </div>
+              );
+            })}
           </div>
         )}
-      </div>
+      </Section>
 
-      {/* 3. Əlaqə Section */}
-      <div className="flex flex-col gap-5">
-        <div className="border-b border-[#ececed] pb-3">
-          <h2 className="text-[18px] font-semibold leading-[28px]">Əlaqə</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Phone */}
-          <div className="flex flex-col gap-2">
-            <label className="text-[14px] leading-[20px] text-black/60 font-medium">
-              Telefon nömrəsi <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="tel"
+      <Section title="Əlaqə">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Telefon nömrəsi" required error={errors.phone}>
+            <PhoneInput
               value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
+              onChange={(value) => {
+                setPhone(value);
                 if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
               }}
-              placeholder="+994 00 000 00 00"
-              className={cn(
-                "h-[48px] w-full bg-[#fafafa] border rounded-xl px-4 text-[15px] outline-none placeholder:text-black/30 font-semibold transition-all focus:border-[#00b4cc] focus:bg-white",
-                errors.phone ? "border-red-500 focus:border-red-500" : "border-[#ececed]"
-              )}
+              invalid={Boolean(errors.phone)}
             />
-            {errors.phone && (
-              <span className="text-red-500 text-xs font-medium flex items-center gap-1">
-                <AlertCircle size={12} /> {errors.phone}
-              </span>
-            )}
-          </div>
+          </Field>
 
-          {/* Email */}
-          <div className="flex flex-col gap-2">
-            <label className="text-[14px] leading-[20px] text-black/60 font-medium">E-Poçt</label>
+          <Field label="E-Poçt" error={errors.email}>
             <input
               type="email"
               value={email}
@@ -671,53 +592,13 @@ export function StepInfo({ onNext }: { onNext: () => void }) {
                 if (errors.email) setErrors((p) => ({ ...p, email: undefined }));
               }}
               placeholder="asss@gmail.com"
-              className={cn(
-                "h-[48px] w-full bg-[#fafafa] border rounded-xl px-4 text-[15px] outline-none placeholder:text-black/30 font-semibold transition-all focus:border-[#00b4cc] focus:bg-white",
-                errors.email ? "border-red-500 focus:border-red-500" : "border-[#ececed]"
-              )}
+              className={cn(FIELD, errors.email && FIELD_ERROR)}
             />
-            {errors.email && (
-              <span className="text-red-500 text-xs font-medium flex items-center gap-1">
-                <AlertCircle size={12} /> {errors.email}
-              </span>
-            )}
-          </div>
+          </Field>
         </div>
-      </div>
+      </Section>
 
-
-
-      {/* 5. Footer Buttons */}
-      <div className="flex items-center justify-end gap-3 border-t border-[#ececed] pt-5 mt-2">
-        <button
-          type="button"
-          onClick={() => {
-            const { resetStep1Data } = useGymStore.getState();
-            resetStep1Data();
-            setName("");
-            setAbout({ ...EMPTY_LOCALIZED_TEXT });
-            setPhone("");
-            setEmail("");
-            setMainCategoryId(null);
-            setHasSubcategories(false);
-            setSubCategoryBlocks([]);
-            setSelectedLessonTypeIds(new Set());
-            setErrors({});
-          }}
-          className="h-[44px] px-8 rounded-xl border border-[#ececed] text-black text-[14px] font-semibold hover:bg-slate-50 transition-colors"
-        >
-          Sıfırla
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          disabled={isSaving}
-          className="h-[44px] w-[240px] rounded-xl bg-[#00b4cc] text-white text-[14px] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-sm"
-        >
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-          Növbəti
-        </button>
-      </div>
+      <StepFooter onReset={resetAll} onNext={handleNext} busy={isSaving} />
     </div>
   );
 }

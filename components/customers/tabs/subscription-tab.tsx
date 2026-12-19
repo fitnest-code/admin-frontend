@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Calendar, Check, Clock, Minus, Pencil, Plus, ShieldCheck, Snowflake, X } from 'lucide-react'
+import { Minus, Pencil, Plus, ShieldOff, Snowflake } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCustomerCurrentSubscriptionQuery,
@@ -11,8 +11,14 @@ import {
 } from '@/modules/customers/hooks/use-customers-query'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { cn } from '@/lib/utils'
+import { ApiError } from '@/lib/api/client'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
+import { PlanBadge } from '@/components/subscriptions/plan-face'
+import { CHOICE, CHOICE_ON, EmptyBox, PRIMARY_BUTTON, SECONDARY_BUTTON, StepFooter } from '@/components/gyms/wizard/wizard-ui'
+import { AssignSubscriptionModal } from '../modals/assign-subscription-modal'
 import { PrimaryGymCard } from '../membership/primary-gym-card'
-import { getPaymentMethodLabel } from '../list/customer-list-utils'
+import { SubscriptionSkeleton } from '../customer-skeletons'
+import { PaymentMethod } from '@/components/payments/payment-method'
 
 const AZ_MONTHS = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
@@ -43,15 +49,57 @@ function getDaysRemaining(endDateStr: string): number {
   }
 }
 
-function SkeletonRow() {
-  return <div className="h-4 w-full animate-pulse rounded-md bg-secondary" />
+const CARD = 'flex flex-col gap-5 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5'
+
+const STATUS: Record<string, [string, StatusTone]> = {
+  ACTIVE: ['Aktiv', 'success'],
+  FROZEN: ['Dondurulub', 'info'],
+  PENDING: ['Gözləmədə', 'warning'],
+  FINISHED: ['Bitib', 'neutral'],
+  EXPIRED: ['Bitib', 'neutral'],
+  CANCELLED: ['Ləğv edilib', 'danger'],
+}
+
+/** One number the admin reads at a glance, with a bar showing how much is left. */
+function Meter({ label, value, total, unit, note, children }: { label: string; value: number; total: number; unit?: string; note?: string; children?: React.ReactNode }) {
+  const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((value / total) * 100))) : 0
+  const low = total > 0 && pct <= 15
+  return (
+    <div className="flex flex-col gap-2 rounded-[6px] border border-[#e6ebf0] p-3.5">
+      <span className="text-[12.5px] text-[#64748b]">{label}</span>
+      {children ?? (
+        <span className="text-[20px] font-semibold leading-7 text-[#14234b] tabular-nums">
+          {value}
+          <span className="text-[13px] font-normal text-[#64748b]"> / {total}{unit ? ` ${unit}` : ''}</span>
+        </span>
+      )}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#eef3f6]">
+        <div className={cn('h-full rounded-full transition-[width] duration-500 ease-out', low ? 'bg-[#e5484d]' : 'bg-[#00b4cc]')} style={{ width: `${pct}%` }} />
+      </div>
+      {note ? <span className="text-[12px] text-[#64748b]">{note}</span> : null}
+    </div>
+  )
+}
+
+function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <dl className="divide-y divide-[#f1f5f9]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_1fr] sm:gap-6">
+          <dt className="text-[13px] text-[#64748b]">{label}</dt>
+          <dd className="text-sm leading-6 text-[#0f172a]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
 export function SubscriptionTab({ userId }: { userId: string }) {
   const [isEditing, setIsEditing] = useState(false)
   const [draftRemaining, setDraftRemaining] = useState(0)
   const [selectedDays, setSelectedDays] = useState(1)
-  const { data, isLoading, isError } = useCustomerCurrentSubscriptionQuery(userId)
+  const { data, isLoading, isError, error, refetch } = useCustomerCurrentSubscriptionQuery(userId)
+  const [assignOpen, setAssignOpen] = useState(false)
   const updateLimit = useUpdateEntryLimitMutation(userId)
   const freezeMutation = useFreezeCustomerSubscriptionMutation(userId)
   const unfreezeMutation = useUnfreezeCustomerSubscriptionMutation(userId)
@@ -86,46 +134,56 @@ export function SubscriptionTab({ userId }: { userId: string }) {
     )
   }, [dayOptions])
 
-  if (isLoading) {
+  if (isLoading) return <SubscriptionSkeleton />
+
+  // The backend answers 404 when the customer has no subscription.
+  const none = !data || (isError && error instanceof ApiError && error.status === 404)
+  if (none || isError) {
     return (
-      <div className="flex flex-col rounded-2xl bg-white border border-border p-7 shadow-xs gap-6 animate-in fade-in-50 duration-300">
-        <div className="border-b border-border pb-3.5">
-          <h2 className="text-lg font-bold text-foreground tracking-tight">Abunəlik məlumatları</h2>
+      <div className="flex flex-col gap-5">
+        <div className={CARD}>
+          <h2 className="text-[15px] font-semibold text-[#14234b]">Abunəlik</h2>
+          {none ? (
+            <EmptyBox
+              icon={<ShieldOff size={28} />}
+              text="Bu müştərinin aktiv abunəliyi yoxdur."
+              action={isAdmin ? (
+                <button type="button" onClick={() => setAssignOpen(true)} className={PRIMARY_BUTTON}>
+                  <Plus size={16} /> Abunəlik təyin et
+                </button>
+              ) : undefined}
+            />
+          ) : (
+            <EmptyBox
+              text="Abunəlik məlumatı yüklənmədi."
+              action={<button type="button" onClick={() => refetch()} className={SECONDARY_BUTTON}>Yenidən yoxla</button>}
+            />
+          )}
         </div>
-        <div className="flex flex-col gap-4">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-        </div>
+        {assignOpen && (
+          <AssignSubscriptionModal userId={Number(userId)} onClose={() => setAssignOpen(false)} onSuccess={() => { setAssignOpen(false); refetch() }} />
+        )}
       </div>
     )
   }
 
-  if (isError || !data) {
-    return (
-      <div className="flex flex-col rounded-2xl bg-white border border-border p-7 shadow-xs gap-6 animate-in fade-in-50 duration-300">
-        <div className="border-b border-border pb-3.5">
-          <h2 className="text-lg font-bold text-foreground tracking-tight">Abunəlik məlumatları</h2>
-        </div>
-        <div className="rounded-xl border border-border/60 bg-[#FAFAFA] p-8 text-center text-sm font-medium text-muted-foreground">
-          Bu müştəri üçün aktiv abunəlik planı tapılmadı.
-        </div>
-      </div>
-    )
-  }
-
-  const effectivePrice = data.discountedPrice < data.price ? data.discountedPrice : data.price
+  const discounted = data.discountedPrice > 0 && data.discountedPrice < data.price
+  const effectivePrice = discounted ? data.discountedPrice : data.price
   const daysLeft = getDaysRemaining(data.endDate)
 
   const displayedRemaining = isEditing ? draftRemaining : serverRemaining
   const serverTotal = data.totalEntryLimit ?? 0
   const displayedTotal = Math.max(serverTotal, displayedRemaining)
-  const pct = displayedTotal > 0
-    ? Math.min(100, Math.max(0, Math.round((displayedRemaining / displayedTotal) * 100)))
-    : 0
   const isDirty = draftRemaining !== serverRemaining
   const busy = freezeMutation.isPending || unfreezeMutation.isPending
+  const statusKey = currentlyFrozen ? 'FROZEN' : String(data.status || 'ACTIVE').toUpperCase()
+  const [statusLabel, statusTone] = STATUS[statusKey] ?? [data.status ?? '—', 'neutral' as StatusTone]
+  const totalDays = data.startDate && data.endDate
+    ? Math.max(1, Math.round((new Date(data.endDate).getTime() - new Date(data.startDate).getTime()) / 86400000))
+    : 0
+  const totalFreeze = data.totalFreezeDays ?? availableFreezeDays
+  const money = (v: number) => (Number.isFinite(v) ? `${new Intl.NumberFormat('az-AZ', { maximumFractionDigits: 2 }).format(v)} ₼` : '—')
+
 
   const handleStartEdit = () => {
     setDraftRemaining(serverRemaining)
@@ -188,230 +246,116 @@ export function SubscriptionTab({ userId }: { userId: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-    <div className="flex flex-col rounded-2xl bg-white border border-border p-7 shadow-xs gap-6 animate-in fade-in-50 duration-300">
-      <div className="flex items-center justify-between border-b border-border pb-3.5">
-        <h2 className="text-lg font-bold text-foreground tracking-tight">Abunəlik məlumatları</h2>
-        {isAdmin && !isEditing && (
-          <button
-            type="button"
-            onClick={handleStartEdit}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#00B4CC]/30"
-          >
-            <Pencil size={13} /> Düzəliş et
-          </button>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00B4CC]/10 text-[#00B4CC]">
-              <ShieldCheck size={20} />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <h3 className="text-xl font-bold tracking-tight text-foreground">
-                {data.packageName || 'Bronze'}
-              </h3>
-              {data.status && (
-                <span className="text-xs font-medium text-muted-foreground">
-                  Status: {data.status}
-                </span>
-              )}
-            </div>
+      <div className={CARD}>
+        {/* What the customer has: package, state, length and price on one line */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <PlanBadge id={data.packageId} name={data.packageName || '—'} />
+            <StatusBadge tone={statusTone} className="h-7 rounded-[4px] text-[13px]">{statusLabel}</StatusBadge>
+            <span className="text-[13px] text-[#64748b]">{data.optionDuration || 1} aylıq</span>
+            <span className="text-[13px] text-[#cbd5e1]" aria-hidden>|</span>
+            <span className="text-sm font-semibold text-[#14234b] tabular-nums">{money(effectivePrice)}</span>
+            {discounted ? <span className="text-[13px] text-[#94a3b8] line-through tabular-nums">{money(data.price)}</span> : null}
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {currentlyFrozen && (
-              <div className="flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700">
-                <Snowflake size={13} /> Dondurulub
-                {data.unfreezesAt ? ` · ${formatDate(data.unfreezesAt)}` : ''}
-              </div>
-            )}
-            {daysLeft <= 7 && daysLeft >= 0 && !currentlyFrozen && (
-              <div className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-600 animate-pulse">
-                <Clock size={13} /> Son {daysLeft} gün
-              </div>
-            )}
-          </div>
+          {isAdmin && !isEditing ? (
+            <button type="button" onClick={handleStartEdit} className="fn-control">
+              <Pencil size={14} />
+              <span>Limiti dəyiş</span>
+            </button>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-6 rounded-xl bg-[#FAFAFA] p-4.5 border border-border/60">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-muted-foreground">Seçilmiş plan:</span>
-            <strong className="text-base font-bold text-foreground">{data.optionDuration ? `${data.optionDuration} Aylıq` : '1 Aylıq'}</strong>
-          </div>
-          <div className="flex flex-col gap-1 text-right">
-            <span className="text-xs font-medium text-muted-foreground">Qiymət:</span>
-            <strong className="text-base font-bold text-[#00B4CC]">{effectivePrice ?? 165} ₼</strong>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-4 border-t border-border/40 pt-4">
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <Calendar size={16} className="text-[#00B4CC] shrink-0" />
-              <span className="text-sm font-medium text-muted-foreground">Başlama tarixi:</span>
-            </div>
-            <span className="text-sm font-semibold text-foreground">{formatDate(data.startDate)}</span>
-          </div>
-
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <Calendar size={16} className="text-[#00B4CC] shrink-0" />
-              <span className="text-sm font-medium text-muted-foreground">Növbəti ödəniş:</span>
-            </div>
-            <span className="text-sm font-semibold text-foreground">{formatDate(data.endDate)}</span>
-          </div>
-
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <Calendar size={16} className="text-[#00B4CC] shrink-0" />
-              <span className="text-sm font-medium text-muted-foreground">Ödəniş üsulu:</span>
-            </div>
-            <span className="text-sm font-semibold text-foreground">{getPaymentMethodLabel(data.paymentMethod)}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 border-t border-border/40 pt-4">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-muted-foreground">Qalıq Limit:</span>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Meter label="Qalan giriş" value={displayedRemaining} total={displayedTotal}>
             {isEditing ? (
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDraftRemaining((v) => Math.max(0, v - 1))}
-                  disabled={draftRemaining <= 0 || updateLimit.isPending}
-                  aria-label="Azalt"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-white text-foreground transition-colors hover:bg-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[#00B4CC]/30"
-                >
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setDraftRemaining((v) => Math.max(0, v - 1))} disabled={draftRemaining <= 0 || updateLimit.isPending} aria-label="Azalt" className={cn(SECONDARY_BUTTON, 'size-8 px-0')}>
                   <Minus size={14} />
                 </button>
-                <strong className="min-w-[3.5rem] text-center font-bold text-foreground tabular-nums">
-                  {draftRemaining}/{displayedTotal}
-                </strong>
-                <button
-                  type="button"
-                  onClick={() => setDraftRemaining((v) => v + 1)}
-                  disabled={updateLimit.isPending}
-                  aria-label="Artır"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-white text-foreground transition-colors hover:bg-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[#00B4CC]/30"
-                >
+                <input
+                  type="number"
+                  min={0}
+                  aria-label="Qalan giriş"
+                  value={draftRemaining}
+                  onChange={(e) => setDraftRemaining(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                  className="h-8 w-16 rounded-[6px] border border-[#dfe5eb] text-center text-[15px] font-semibold text-[#14234b] tabular-nums outline-none focus:border-[#00b4cc]"
+                />
+                <button type="button" onClick={() => setDraftRemaining((v) => v + 1)} disabled={updateLimit.isPending} aria-label="Artır" className={cn(SECONDARY_BUTTON, 'size-8 px-0')}>
                   <Plus size={14} />
                 </button>
+                <span className="text-[13px] text-[#64748b] tabular-nums">/ {displayedTotal}</span>
               </div>
-            ) : (
-              <strong className="font-bold text-foreground">
-                {serverRemaining}/{serverTotal}
-              </strong>
-            )}
-          </div>
-
-          <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden p-0.5">
-            <div
-              className="h-full rounded-full bg-[#00B4CC] transition-all duration-500 ease-out"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+            ) : undefined}
+          </Meter>
+          <Meter
+            label="Bitməsinə qalan"
+            value={Math.max(0, daysLeft)}
+            total={totalDays}
+            unit="gün"
+            note={!data.endDate ? undefined : daysLeft < 0 ? 'Müddət bitib' : daysLeft <= 7 ? 'Son həftədir' : undefined}
+          />
+          <Meter
+            label="Dondurma günləri"
+            value={availableFreezeDays}
+            total={totalFreeze}
+            unit="gün"
+            note={currentlyFrozen && data.unfreezesAt ? `${formatDate(data.unfreezesAt)} tarixinə qədər dondurulub` : undefined}
+          />
         </div>
 
-        {/* Freeze controls — duration from this subscription's available days */}
-        <div className="flex flex-col gap-3 border-t border-border/40 pt-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-foreground">Abunəliyi dondur</span>
-              <span className="text-xs text-muted-foreground">
-                Qalan hüquq: {availableFreezeDays} gün
-                {typeof data.totalFreezeDays === 'number'
-                  ? ` · cəmi ${data.totalFreezeDays}`
-                  : ''}
-              </span>
-            </div>
-            {currentlyFrozen && isAdmin && (
-              <button
-                type="button"
-                onClick={handleUnfreeze}
-                disabled={busy}
-                className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-[#FAFAFA] disabled:opacity-50"
-              >
-                {unfreezeMutation.isPending ? 'Açılır…' : 'Dondurmanı bitir'}
-              </button>
-            )}
-          </div>
+        <Rows
+          rows={[
+            ['Başlama tarixi', formatDate(data.startDate)],
+            ['Bitmə tarixi', formatDate(data.endDate)],
+            ['Ödəniş üsulu', <PaymentMethod key="m" method={data.paymentMethod} />],
+          ]}
+        />
 
-          {!currentlyFrozen && isAdmin && (
-            <>
-              {canFreeze ? (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    {dayOptions.map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setSelectedDays(d)}
-                        disabled={busy}
-                        className={cn(
-                          'min-w-10 rounded-lg border px-3 py-1.5 text-sm font-semibold tabular-nums transition-colors',
-                          selectedDays === d
-                            ? 'border-[#00B4CC] bg-[#00B4CC] text-white'
-                            : 'border-border bg-white text-foreground hover:bg-[#FAFAFA]',
-                        )}
-                      >
-                        {d}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleFreeze}
-                    disabled={busy || !dayOptions.includes(selectedDays)}
-                    className="self-start flex items-center gap-1.5 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#00a2b8] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Snowflake size={15} />
-                    {freezeMutation.isPending
-                      ? 'Dondurulur…'
-                      : `${selectedDays} gün dondur`}
-                  </button>
-                </>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {availableFreezeDays <= 0
-                    ? 'Bu abunəlik üçün dondurma günü qalmayıb.'
-                    : 'Abunəlik hazırda dondurula bilməz.'}
-                </p>
-              )}
-            </>
-          )}
+        {isEditing ? (
+          <StepFooter resetLabel="Ləğv et" nextLabel="Yadda saxla" onReset={handleCancel} onNext={handleSave} busy={updateLimit.isPending} idle={!isDirty} />
+        ) : null}
+      </div>
 
-          {!isAdmin && (
-            <p className="text-xs text-muted-foreground">
-              Dondurma yalnız sistem admin tərəfindən edilə bilər.
+      {/* Freezing: pick days, then one clear action */}
+      <div className={CARD}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-[15px] font-semibold text-[#14234b]">Abunəliyi dondur</h2>
+            <p className="text-[12.5px] text-[#64748b]">
+              {currentlyFrozen
+                ? `Abunəlik dondurulub${data.unfreezesAt ? `, ${formatDate(data.unfreezesAt)} tarixində açılacaq` : ''}.`
+                : `Müştəri bu abunəlikdə ${availableFreezeDays} gün dondura bilər. Dondurulan günlər bitmə tarixinə əlavə olunur.`}
             </p>
-          )}
+          </div>
+          {currentlyFrozen && isAdmin ? (
+            <button type="button" onClick={handleUnfreeze} disabled={busy} className={SECONDARY_BUTTON}>
+              {unfreezeMutation.isPending ? 'Açılır…' : 'Dondurmanı bitir'}
+            </button>
+          ) : null}
         </div>
 
-        {isEditing && (
-          <div className="flex items-center justify-end gap-3 border-t border-border/40 pt-4">
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={updateLimit.isPending}
-              className="flex items-center gap-1.5 rounded-lg border border-border bg-white px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-border"
-            >
-              <X size={15} /> Ləğv et
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={updateLimit.isPending || !isDirty}
-              className="flex items-center gap-1.5 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#00a2b8] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#00B4CC]/40"
-            >
-              <Check size={15} /> {updateLimit.isPending ? 'Yadda saxlanılır...' : 'Yadda saxla'}
+        {!isAdmin ? (
+          <p className="text-[12.5px] text-[#64748b]">Dondurma yalnız sistem admin tərəfindən edilə bilər.</p>
+        ) : currentlyFrozen ? null : canFreeze ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {dayOptions.map((d) => (
+              <button key={d} type="button" onClick={() => setSelectedDays(d)} disabled={busy} aria-pressed={selectedDays === d} className={cn(CHOICE, 'min-w-10 px-0 tabular-nums', selectedDays === d && CHOICE_ON)}>
+                {d}
+              </button>
+            ))}
+            <button type="button" onClick={handleFreeze} disabled={busy || !dayOptions.includes(selectedDays)} className={cn(PRIMARY_BUTTON, 'ml-auto')}>
+              <Snowflake size={15} />
+              {freezeMutation.isPending ? 'Dondurulur…' : `${selectedDays} gün dondur`}
             </button>
           </div>
+        ) : (
+          <p className="text-[12.5px] text-[#64748b]">
+            {availableFreezeDays <= 0 ? 'Bu abunəlik üçün dondurma günü qalmayıb.' : 'Abunəlik hazırda dondurula bilməz.'}
+          </p>
         )}
       </div>
-    </div>
-    <PrimaryGymCard userId={userId}/>
+
+      <PrimaryGymCard userId={userId} subscriptionId={data.subscriptionId} packageId={data.packageId} />
     </div>
   )
 }

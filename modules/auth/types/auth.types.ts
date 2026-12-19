@@ -1,6 +1,8 @@
 export interface LoginRequest {
   mobile: string
   password: string
+  /** false: log out when the browser closes. */
+  remember?: boolean
 }
 
 export interface AuthApiUser {

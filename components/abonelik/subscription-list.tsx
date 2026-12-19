@@ -1,8 +1,10 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useState, useRef, useEffect } from 'react'
 import { Plus, Pencil, Trash2, X, ChevronDown, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import {
   type SubPackage, type PriceTier, type SubStatus,
   ENTRY_LIMIT_OPTIONS,
@@ -13,6 +15,7 @@ import { ConfirmDeleteModal } from '../gyms/modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
 import { useLanguages } from '@/lib/query/use-languages'
 import { apiGet } from '@/lib/api/client'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 const PAGE_SIZE = 6
 
@@ -48,44 +51,6 @@ function buildBenefitTranslationPayload(
   return payload
 }
 
-// ── Pagination ────────────────────────────────────────────────────────────────
-function Pagination({ total, page, perPage, onChange }: {
-  total: number; page: number; perPage: number; onChange: (p: number) => void
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / perPage))
-  if (totalPages <= 1) return null
-
-  function getPages(): (number | '...')[] {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
-    const pages: (number | '...')[] = [1]
-    if (page > 3) pages.push('...')
-    for (let p = Math.max(2, page - 1); p <= Math.min(totalPages - 1, page + 1); p++) pages.push(p)
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-1 pt-2">
-      {getPages().map((p, i) =>
-        p === '...' ? (
-          <span key={`e-${i}`} className="flex h-8 w-8 items-center justify-center text-sm text-muted-foreground">...</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => onChange(p)}
-            className={cn(
-              'h-8 w-8 rounded-lg text-sm font-medium transition-colors',
-              p === page ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-            )}
-          >
-            {p}
-          </button>
-        ),
-      )}
-    </div>
-  )
-}
 
 // ── Entry limit select ────────────────────────────────────────────────────────
 function EntryLimitSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -393,27 +358,7 @@ function PackageForm({
       <div className="w-full h-[1px] border-t border-[#cecfd2]" />
 
       {/* Language Tabs */}
-      <div className="flex border-b border-[#ececed] gap-2">
-        {languages.map((lang) => (
-          <button
-            key={lang}
-            type="button"
-            onClick={() => {
-              setActiveTab(lang);
-              setEditingServiceIdx(null);
-              setEditingServiceValue("");
-            }}
-            className={cn(
-              "h-[40px] px-6 text-[14px] font-semibold transition-all border-b-2 outline-none",
-              activeTab === lang
-                ? "border-[#00b4cc] text-[#00b4cc]"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            )}
-          >
-            {lang}
-          </button>
-        ))}
-      </div>
+      <LangSwitch languages={languages} value={activeTab} onChange={(lang) => { setActiveTab(lang); setEditingServiceIdx(null); setEditingServiceValue(""); }} />
 
       {/* Content Body Grid (.frameGroup) */}
       <div className="w-full flex flex-col md:flex-row items-stretch justify-between gap-6 text-[16px]">
@@ -650,13 +595,9 @@ function PackageCard({
           <div className="w-full flex items-center justify-between gap-5">
             <b className="text-[18px] font-bold text-black leading-[28px]">{pkg.name}</b>
             <div className="flex items-center gap-2">
-              <div className={cn(
-                "h-[26px] rounded-[20px] flex items-center justify-center px-3 py-1 gap-1 text-[12px] font-medium text-white transition-colors",
-                pkg.status === 'active' ? "bg-[#166728]" : "bg-gray-500"
-              )}>
-                <div className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                <span className="leading-[18px] font-medium">{pkg.status === 'active' ? t.subscriptions.active : t.subscriptions.deactive}</span>
-              </div>
+              <StatusBadge tone={pkg.status === 'active' ? 'success' : 'neutral'}>
+                {pkg.status === 'active' ? t.subscriptions.active : t.subscriptions.deactive}
+              </StatusBadge>
 
               {/* Visual native CSS switch matching the design asset knobs */}
               <button
@@ -933,7 +874,7 @@ export function SubscriptionList() {
         </div>
       )}
 
-      <Pagination total={currentPackages.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <TablePagination total={currentPackages.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
 
       {deletingId && (
         <ConfirmDeleteModal

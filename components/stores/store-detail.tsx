@@ -1,11 +1,13 @@
 'use client'
 
+import { useObjectUrl } from '@/lib/hooks/use-object-url'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil, Trash2, Plus, Image as ImageIcon, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type Store, type StorePackage } from '@/lib/stores-data'
 import { emptyLanguageRecord, useLanguages } from '@/lib/query/use-languages'
+import { LangSwitch } from "@/components/ui/lang-switch";
 
 interface Props {
   store?: Store
@@ -33,7 +35,9 @@ export function StoreDetail({ store, isNew }: Props) {
   const [email, setEmail] = useState(store?.email ?? '')
   const [hours, setHours] = useState(store?.workingHours ?? '')
   const [packages, setPackages] = useState<StorePackage[]>(store?.packages ?? [])
-  const [photo, setPhoto] = useState<string | null>(store?.photo ?? null)
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(store?.photo ?? null)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const photo = useObjectUrl(photoFile) ?? savedPhoto
   const [pkgModal, setPkgModal] = useState<PkgModal>(null)
 
   useEffect(() => {
@@ -58,7 +62,7 @@ export function StoreDetail({ store, isNew }: Props) {
 
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (file) setPhoto(URL.createObjectURL(file))
+    if (file) setPhotoFile(file)
   }
 
   return (
@@ -77,20 +81,7 @@ export function StoreDetail({ store, isNew }: Props) {
       <section className="rounded-xl border border-border bg-card p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">Mağaza məlumatları</h2>
-          <div className="flex overflow-hidden rounded-lg border border-border">
-            {languages.map((l) => (
-              <button
-                key={l}
-                onClick={() => setLang(l)}
-                className={cn(
-                  'px-3 py-1 text-xs font-medium transition-colors',
-                  lang === l ? 'bg-[#00B4CC] text-white' : 'text-muted-foreground hover:bg-secondary',
-                )}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          <LangSwitch languages={languages} value={lang} onChange={(l) => setLang(l as typeof lang)} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -133,7 +124,7 @@ export function StoreDetail({ store, isNew }: Props) {
               </label>
               {photo && (
                 <button
-                  onClick={() => setPhoto(null)}
+                  onClick={() => { setPhotoFile(null); setSavedPhoto(null) }}
                   className="flex items-center gap-2 text-sm text-red-500 hover:text-red-600 transition-colors"
                 >
                   <ImageIcon size={15} /> Şəkli sil

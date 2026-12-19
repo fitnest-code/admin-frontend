@@ -112,6 +112,9 @@ export interface PrimaryGymStatus {
     endedAt: string | null;
     source: string;
     endReason: string | null;
+    /** Admin who made an ADMIN selection (newer rows only). */
+    selectedBy?: number | null;
+    selectedByName?: string | null;
   }[];
 }
 export interface MembershipQuote {

@@ -1,6 +1,6 @@
 export type CustomerStatus = 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'BLOCKED' | 'BANNED' | 'SUSPENDED' | 'PENDING_REGISTRATION' | string
 
-export type CustomerSubscriptionType = 'ALL' | 'ACTIVE' | 'FINISHED' | 'FROZEN' | 'LAST_7_DAYS' | 'CHANGED'
+export type CustomerSubscriptionType = 'ALL' | 'ACTIVE' | 'FINISHED' | 'FROZEN' | 'LAST_7_DAYS'
 
 export interface CustomerListItem {
   id: number
@@ -12,6 +12,11 @@ export interface CustomerListItem {
   role?: string | null
   gymName?: string | null
   paymentMethod?: string | null
+  /** The current or last subscription's plan; null when the customer never had one. */
+  packageId?: number | null
+  packageName?: string | null
+  /** That subscription's paid months (gift months excluded). */
+  durationMonths?: number | null
 }
 
 export interface CustomerDetailApiResponse {
@@ -70,6 +75,19 @@ export interface GetCustomersParams {
   roles?: string[]
 }
 
+/** GET /admin/v1/customers/summary: today's counts and 30 daily values each, ending today. */
+export interface CustomersSummary {
+  total: number
+  last7Days: number
+  finished: number
+  active: number
+  frozen: number
+  /** total/active/frozen/last7Days are counts at each day's end; finished is endings per day. Empty when unavailable. */
+  trends: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
+  dateFrom: string
+  dateTo: string
+}
+
 export interface SubscriptionPackageName {
   id: number
   name: string
@@ -91,6 +109,8 @@ export interface QrHistoryItem {
   status: string
   failedReason?: string
   platform: string
+  /** Metres between the phone and the gym at scan time, when location was shared. */
+  distanceMeters?: number | null
 }
 
 export interface UserPaymentHistoryItem {

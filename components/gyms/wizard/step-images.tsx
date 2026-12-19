@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Loader2, Upload, X, Edit3 } from "lucide-react";
+import { X, Edit3, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useGymStore } from "@/lib/store/gym-store";
 import { useValidateGymStep5, useCategories } from "@/lib/query/gym-query";
 import { cn } from "@/lib/utils";
+import { CHOICE, CHOICE_ON, FIELD, Section, StepFooter, StepHeader } from "./wizard-ui";
 import {
   ImagePrepareError,
   MAX_TOTAL_UPLOAD_BYTES,
@@ -155,6 +156,43 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
     }
   };
 
+  const handleRemoveCover = () => {
+    if (!activeCategoryId) return;
+    setCovers(({ [activeCategoryId]: _gone, ...rest }) => rest);
+    setCoverPreviews(({ [activeCategoryId]: old, ...rest }) => {
+      if (old) URL.revokeObjectURL(old);
+      return rest;
+    });
+  };
+
+  // The "+" tile: fill the next empty slots, several files at once.
+  const addRoomPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const categoryId = activeCategoryId;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!categoryId || !files.length) return;
+    const free = (roomPhotos[categoryId] || []).filter((r) => !r.photo).length;
+    if (files.length > free) toast.error(`Yalnız ${free} şəkil əlavə etmək olar, qalanları götürülmədi`);
+    const prepared: File[] = [];
+    for (const file of files.slice(0, free)) {
+      try {
+        prepared.push(await prepareUploadImage(file));
+      } catch (err) {
+        toast.error(err instanceof ImagePrepareError ? `${file.name}: ${err.message}` : `${file.name} hazırlanmadı`);
+      }
+    }
+    if (!prepared.length) return;
+    setRoomPhotos((prev) => {
+      const queue = [...prepared];
+      const catRooms = (prev[categoryId] || []).map((room) => {
+        if (room.photo || !queue.length) return room;
+        const photo = queue.shift()!;
+        return { ...room, photo, previewUrl: URL.createObjectURL(photo) };
+      });
+      return { ...prev, [categoryId]: catRooms };
+    });
+  };
+
   const handleRoomNameChange = (index: number, val: string) => {
     if (!activeCategoryId) return;
     setRoomPhotos(prev => {
@@ -171,8 +209,9 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
       if (catRooms[index].previewUrl) URL.revokeObjectURL(catRooms[index].previewUrl!);
       catRooms[index] = { 
         ...catRooms[index], 
-        photo: null, 
-        previewUrl: null 
+        photo: null,
+        previewUrl: null,
+        name: "",
       };
       return { ...prev, [activeCategoryId]: catRooms };
     });
@@ -186,7 +225,7 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
     // 1. Validation checks
     for (const cat of selectedCategories) {
       if (!covers[cat.id]) {
-        return toast.error(`Zəhmət olmasa "${cat.name}" kateqoriyası üçün Cover Şəkil yükləyin.`);
+        return toast.error(`Zəhmət olmasa "${cat.name}" kateqoriyası üçün Əsas şəkil yükləyin.`);
       }
 
       const catRooms = roomPhotos[cat.id] || [];
@@ -282,181 +321,130 @@ export function StepImages({ onNext }: { onNext?: () => void }) {
 
   if (!mounted) return null;
 
+  const resetAll = () => {
+    const { resetStep5Photos } = useGymStore.getState();
+    resetStep5Photos();
+    setCovers({});
+    setCoverPreviews({});
+
+    const freshRooms: Record<number, RoomPhotoState[]> = {};
+    selectedCategories.forEach((cat) => {
+      freshRooms[cat.id] = Array.from({ length: 9 }).map((_, i) => ({
+        id: `rp-${cat.id}-${i}`,
+        photo: null,
+        name: "",
+        previewUrl: null,
+        categoryId: cat.id
+      }));
+    });
+    setRoomPhotos(freshRooms);
+  };
+
+  const ICON_BTN = "flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] bg-white shadow-sm transition-colors hover:bg-[#f6f8fa]";
+  const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+
   return (
-    <div className="w-full bg-white rounded-[12px] border border-[#ECECED] p-6 md:p-8 flex flex-col gap-9 shadow-sm animate-in fade-in duration-500 font-sans text-black">
+    <div className="flex w-full flex-col gap-6 animate-in fade-in duration-300">
+      <StepHeader title="Şəkillər" hint="Hər kateqoriya üçün zalın şəkillərini yükləyin" />
 
-      {/* Header */}
-      <div className="flex items-center justify-between pb-1 border-b border-[#ECECED]">
-        <h1 className="text-[20px] font-semibold leading-[30px]">Zal məlumatları</h1>
-      </div>
-
-      {/* Category Selection Tab List */}
-      <div className="flex flex-col gap-6 w-full">
-        <label className="text-[16px] font-medium leading-[24px]">Kateqoriya seçimi</label>
-        <div className="flex items-center flex-wrap gap-6">
-          {selectedCategories.map((c) => {
-            const isActive = activeCategoryId === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setActiveCategoryId(c.id)}
-                className={cn(
-                  "h-12 min-w-[180px] px-7 rounded-full flex items-center justify-center font-semibold text-[16px] transition-all tracking-tight",
-                  isActive 
-                    ? "bg-[#00b4cc] text-white shadow-sm shadow-[#00b4cc]/15" 
-                    : "border border-[#00b4cc] bg-white text-black hover:bg-[#00b4cc]/5"
-                )}
-              >
-                {c.name}
-              </button>
-            );
-          })}
+      <Section title="Kateqoriya seçimi">
+        <div className="flex flex-wrap gap-2">
+          {selectedCategories.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setActiveCategoryId(c.id)}
+              className={cn(CHOICE, activeCategoryId === c.id && CHOICE_ON)}
+            >
+              {c.name}
+            </button>
+          ))}
         </div>
-      </div>
+      </Section>
 
-      {/* Uploaders Container */}
       {activeCategoryId && (
-        <div className="flex flex-col gap-8 w-full max-w-[727px] animate-in fade-in duration-200">
-          
-          {/* Cover Photo Slot */}
-          <div className="flex flex-col gap-3 w-full">
-            <div className="text-[16px] font-medium leading-[20px]">Cover Şəkil</div>
-            <div className="relative w-full h-[252px] max-w-[444px] flex flex-col gap-3">
-              <div
-                onClick={() => coverInputRef.current?.click()}
-                className="relative w-full h-[252px] rounded-2xl border border-dashed border-[#99a1af] bg-[#fafafa] flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors overflow-hidden group"
-              >
-                <input
-                  type="file"
-                  ref={coverInputRef}
-                  className="hidden"
-                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-                  onChange={handleCoverChange}
-                />
+        <>
+          <Section
+            title={`${selectedCategories.find((c) => c.id === activeCategoryId)?.name ?? ""} şəkilləri`}
+            hint={`Əsas şəkil tələb olunur, digərləri istəyə bağlıdır (${activePhotosCount} / 9). Bir dəfəyə bir neçə şəkil seçə bilərsiniz. JPG, PNG, WEBP və ya HEIC.`}
+          >
+            <input type="file" ref={coverInputRef} className="hidden" accept={ACCEPT} onChange={handleCoverChange} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 {currentCoverPreview ? (
-                  <>
-                    <img src={currentCoverPreview} alt="Cover" className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span className="text-white font-semibold text-sm flex items-center gap-2"><Upload size={16} /> Şəkili dəyiş</span>
+                  <div className="group relative aspect-[4/3] overflow-hidden rounded-[6px] border-2 border-[#00b4cc]">
+                    <img src={currentCoverPreview} alt="Əsas şəkil" className="h-full w-full object-cover" />
+                    <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <button type="button" title="Dəyiş" aria-label="Əsas şəkli dəyiş" onClick={() => coverInputRef.current?.click()} className={cn(ICON_BTN, "text-[#14234b]")}>
+                        <Edit3 size={14} />
+                      </button>
+                      <button type="button" title="Sil" aria-label="Əsas şəkli sil" onClick={handleRemoveCover} className={cn(ICON_BTN, "text-[#e5484d]")}>
+                        <X size={14} />
+                      </button>
                     </div>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center text-[#4a5565] gap-7 text-center">
-                    <Upload size={40} className="text-[#99a1af]" />
-                    <span className="text-[14px] leading-5 font-semibold">Upload cover</span>
                   </div>
-                )}
-              </div>
-              <span className="text-[14px] leading-5 text-[#6a7282] italic">
-                JPG, PNG, WEBP və ya HEIC • avtomatik sıxılır • mənbə max 50MB
-              </span>
-            </div>
-          </div>
-
-          {/* Room Photos Slot Grid */}
-          <div className="flex flex-col gap-4 w-full">
-            <div className="text-[16px] font-medium leading-[20px]">Digər şəkillər ( {activePhotosCount}/9 )</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {currentRooms.map((room, index) => (
-                <div key={room.id} className="flex flex-col gap-3 w-[231px] h-[224px]">
-                  
-                  {/* Image slot box */}
-                  <div
-                    onClick={() => !room.previewUrl && roomInputRefs.current[room.id]?.click()}
-                    className={cn(
-                      "relative w-full h-[180px] rounded-2xl border flex flex-col items-center justify-center transition-colors overflow-hidden",
-                      room.previewUrl 
-                        ? "border-[#ececed] bg-cover bg-center bg-no-repeat cursor-default" 
-                        : "border-dashed border-[#d1d5dc] bg-[#fafafa] cursor-pointer hover:bg-slate-50"
-                    )}
-                    style={room.previewUrl ? { backgroundImage: `url(${room.previewUrl})` } : undefined}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => coverInputRef.current?.click()}
+                    className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[6px] border-2 border-dashed border-[#00b4cc]/60 bg-[#00b4cc]/[0.04] text-[#00808f] transition-colors hover:border-[#00b4cc] hover:bg-[#00b4cc]/[0.08]"
                   >
-                    <input
-                      type="file"
-                      ref={el => { roomInputRefs.current[room.id] = el }}
-                      className="hidden"
-                      accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-                      onChange={(e) => handleRoomPhotoChange(index, e)}
-                    />
-
-                    {room.previewUrl ? (
-                      <div className="absolute top-3 right-3 flex items-center gap-2 overflow-hidden animate-in fade-in duration-200">
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); roomInputRefs.current[room.id]?.click(); }}
-                          className="p-1 rounded-full bg-white text-black hover:opacity-90 transition-opacity flex items-center justify-center w-6 h-6 shadow"
-                        >
+                    <Plus size={24} />
+                    <span className="text-[12.5px] font-semibold">Əsas şəkil</span>
+                  </button>
+                )}
+                <span className="flex h-9 items-center text-[13px] font-semibold text-[#14234b]">
+                  Əsas şəkil<span className="ml-0.5 text-[#e5484d]">*</span>
+                </span>
+              </div>
+              {currentRooms.map((room, index) =>
+                room.previewUrl ? (
+                  <div key={room.id} className="flex min-w-0 flex-col gap-1.5">
+                    <div className="group relative aspect-[4/3] overflow-hidden rounded-[6px] border border-[#e6ebf0]">
+                      <img src={room.previewUrl} alt={room.name || `Şəkil ${index + 1}`} className="h-full w-full object-cover" />
+                      <input
+                        type="file"
+                        ref={el => { roomInputRefs.current[room.id] = el }}
+                        className="hidden"
+                        accept={ACCEPT}
+                        onChange={(e) => handleRoomPhotoChange(index, e)}
+                      />
+                      <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <button type="button" title="Dəyiş" aria-label="Şəkli dəyiş" onClick={() => roomInputRefs.current[room.id]?.click()} className={cn(ICON_BTN, "text-[#14234b]")}>
                           <Edit3 size={14} />
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleRemoveRoomPhoto(index); }}
-                          className="p-1 rounded-full bg-white text-red-500 hover:opacity-90 transition-opacity flex items-center justify-center w-6 h-6 shadow"
-                        >
+                        <button type="button" title="Sil" aria-label="Şəkli sil" onClick={() => handleRemoveRoomPhoto(index)} className={cn(ICON_BTN, "text-[#e5484d]")}>
                           <X size={14} />
                         </button>
                       </div>
-                    ) : (
-                      <div className="flex flex-col items-center text-[#4a5565] gap-4">
-                        <Upload size={28} className="text-[#99a1af]" />
-                        <span className="text-[14px] leading-[18px]">Upload</span>
-                      </div>
-                    )}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Ad (məs: SPA)"
+                      aria-label={`Şəkil ${index + 1} adı`}
+                      value={room.name}
+                      onChange={(e) => handleRoomNameChange(index, e.target.value)}
+                      className={cn(FIELD, "h-9 text-[13px]")}
+                    />
                   </div>
-
-                  {/* Room Name input */}
-                  <input
-                    type="text"
-                    placeholder="Ad (məs: SPA)"
-                    value={room.name}
-                    onChange={(e) => handleRoomNameChange(index, e.target.value)}
-                    className="w-full h-8 bg-[#f9fafb] border border-[#e5e7eb] rounded-lg px-3 text-[14px] font-medium text-[#717182] outline-none focus:border-[#00b4cc] transition-colors placeholder:text-[#717182]/60"
-                  />
+                ) : null,
+              )}
+              {activePhotosCount < 9 ? (
+                <div className="flex min-w-0 flex-col gap-1.5">
+                <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-[#c9d3dc] bg-[#fafbfc] text-[#476c8c] transition-colors hover:border-[#00b4cc] hover:bg-[#00b4cc]/[0.04] hover:text-[#00b4cc] focus-within:border-[#00b4cc]">
+                  <input type="file" multiple accept={ACCEPT} onChange={addRoomPhotos} className="sr-only" />
+                  <Plus size={24} />
+                  <span className="text-[12.5px] font-medium">Şəkil əlavə et</span>
+                </label>
+                <span className="h-9" aria-hidden />
                 </div>
-              ))}
+              ) : null}
             </div>
-          </div>
-
-        </div>
+          </Section>
+        </>
       )}
 
-      {/* Footer Buttons */}
-      <div className="w-full flex justify-end items-center gap-5 border-t border-[#ececed] pt-5">
-        <button
-          type="button"
-          onClick={() => {
-            const { resetStep5Photos } = useGymStore.getState();
-            resetStep5Photos();
-            setCovers({});
-            setCoverPreviews({});
-            
-            const freshRooms: Record<number, RoomPhotoState[]> = {};
-            selectedCategories.forEach((cat) => {
-              freshRooms[cat.id] = Array.from({ length: 9 }).map((_, i) => ({
-                id: `rp-${cat.id}-${i}`,
-                photo: null,
-                name: "",
-                previewUrl: null,
-                categoryId: cat.id
-              }));
-            });
-            setRoomPhotos(freshRooms);
-          }}
-          className="h-[48px] w-[280px] rounded-lg border border-[#00b4cc] bg-white text-[16px] font-semibold text-[#00b4cc] hover:bg-[#00b4cc]/5 transition-colors"
-        >
-          Sıfırla
-        </button>
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={handleNext}
-          className="h-[48px] w-[280px] rounded-lg bg-[#00b4cc] text-white text-[16px] font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-md shadow-[#00b4cc]/10"
-        >
-          {isPending ? <Loader2 className="animate-spin animate-infinite" size={20} /> : "Növbəti"}
-        </button>
-      </div>
-
+      <StepFooter onReset={resetAll} onNext={handleNext} busy={isPending} />
     </div>
   );
 }

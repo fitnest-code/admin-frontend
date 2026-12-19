@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2, Pencil } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
+import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
 import { ApiError } from "@/lib/api/client";
 import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
 import {
-  useCategoryPrices,
-  useSaveCategoryPrice,
+  useCategoryPricesMany,
+  useSaveCategoryPriceAny,
 } from "@/lib/query/use-gym-category-offerings";
 import type { GymCategoryChip } from "@/lib/types/category-offerings";
 import { monthStartIso } from "@/lib/types/category-offerings";
@@ -34,143 +29,6 @@ function parseMoney(raw: string): number | null {
 
 export type IncludedPackage = { id: number; name: string };
 
-function PriceModal({
-  gymId,
-  chip,
-  packageList,
-  open,
-  onClose,
-}: {
-  gymId: number;
-  chip: GymCategoryChip;
-  packageList: IncludedPackage[];
-  open: boolean;
-  onClose: () => void;
-}) {
-  const copy = useCategoryOfferingsCopy();
-  const prices = useCategoryPrices(gymId, chip.categoryId);
-  const save = useSaveCategoryPrice(gymId, chip.categoryId);
-  const [draft, setDraft] = useState<Record<number, string>>({});
-  const [dirty, setDirty] = useState(false);
-
-  // Parent rebuilds the array each render; key on ids so typing doesn't reset the draft.
-  const packageKey = packageList.map((p) => p.id).join(",");
-  useEffect(() => {
-    if (!open) return;
-    const next: Record<number, string> = {};
-    for (const pkg of packageList) {
-      const pkgId = Number(pkg.id);
-      const row = (prices.data ?? []).find((p) => Number(p.packageId) === pkgId);
-      next[pkgId] = money(row?.singlePrice);
-    }
-    setDraft(next);
-    setDirty(false);
-  }, [open, packageKey, prices.data, chip.categoryId]);
-
-  const onSaveAll = async () => {
-    try {
-      for (const pkg of packageList) {
-        const pkgId = Number(pkg.id);
-        const raw = draft[pkgId] ?? "";
-        const singlePrice = parseMoney(raw);
-        if ((raw.trim() && singlePrice == null) || (singlePrice != null && singlePrice < 0)) {
-          toast.error(copy.saveFailed);
-          return;
-        }
-        await save.mutateAsync({
-          packageId: pkgId,
-          singlePrice,
-          unlimitedPrice: null,
-          effectiveFrom: monthStartIso(),
-        });
-      }
-      toast.success(copy.saved);
-      setDirty(false);
-      onClose();
-    } catch (e) {
-      toast.error(
-        e instanceof ApiError && e.message ? e.message : copy.saveFailed,
-      );
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className={`sm:max-w-[560px] ${styles.dialog}`}>
-        <DialogHeader>
-          <DialogTitle>
-            {copy.prices}: {chip.name}
-          </DialogTitle>
-        </DialogHeader>
-        <div className={styles.modalBody}>
-          <p className={styles.modalHint}>{copy.subPriceHelp}</p>
-          {prices.isLoading ? (
-            <div className={styles.busy}>{copy.loading}</div>
-          ) : prices.isError ? (
-            <div className={styles.busy}>{copy.failed}</div>
-          ) : packageList.length === 0 ? (
-            <p className={styles.muted}>{copy.noIncludedPackages}</p>
-          ) : (
-            <div className={styles.fieldGridSingle}>
-              <div className={styles.fieldRowSingle}>
-                <span className={styles.fieldLabel}>{copy.package}</span>
-                <span className={styles.fieldLabel}>{copy.entry}</span>
-              </div>
-              {packageList.map((pkg) => {
-                const pkgId = Number(pkg.id);
-                const value = draft[pkgId] ?? "";
-                return (
-                  <div key={pkgId} className={styles.fieldRowSingle}>
-                    <div className={styles.pkgName}>{pkg.name}</div>
-                    <label className={styles.price}>
-                      <input
-                        inputMode="decimal"
-                        disabled={save.isPending}
-                        value={value}
-                        placeholder="0.00"
-                        onChange={(e) => {
-                          setDraft((prev) => ({
-                            ...prev,
-                            [pkgId]: e.target.value,
-                          }));
-                          setDirty(true);
-                        }}
-                      />
-                      <span>₼</span>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          <div className={styles.modalActions}>
-            <button type="button" className={styles.secondary} onClick={onClose}>
-              {copy.cancel}
-            </button>
-            {packageList.length > 0 ? (
-              <button
-                type="button"
-                className={styles.button}
-                disabled={save.isPending || !dirty}
-                onClick={onSaveAll}
-              >
-                {save.isPending ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" />
-                    {copy.saving}
-                  </>
-                ) : (
-                  copy.save
-                )}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function CategoryPricesSection({
   gymId,
   includedPackages = [],
@@ -181,12 +39,89 @@ export function CategoryPricesSection({
 }) {
   const copy = useCategoryOfferingsCopy();
   const { chips, isLoading, isError, hasSubs } = useGymCategoryChips(gymId);
-  const [editing, setEditing] = useState<GymCategoryChip | null>(null);
+  const rows = chips.filter((c) => c.role === "SUB" || chips.length > 1);
+  const subIds = rows.filter((c) => c.role === "SUB").map((c) => c.categoryId);
+  const priceQueries = useCategoryPricesMany(gymId, subIds);
+  const save = useSaveCategoryPriceAny(gymId);
+  // Edited cells only, keyed "categoryId:packageId"; everything else shows the saved price.
+  const [draft, setDraft] = useState<Record<string, string>>({});
 
-  // Dual-main / multi-offer gyms still need the section; MAIN rows stay view-only (no pencil).
-  const showSection =
-    hasSubs || chips.filter((c) => c.role === "MAIN").length > 1;
+  const saved = (categoryId: number, packageId: number) => {
+    const rowsOf = priceQueries[subIds.indexOf(categoryId)]?.data ?? [];
+    return money(rowsOf.find((p) => Number(p.packageId) === packageId)?.singlePrice);
+  };
+  const changed = Object.entries(draft).filter(([key, value]) => {
+    const [cat, pkg] = key.split(":").map(Number);
+    return value.trim() !== saved(cat, pkg);
+  });
+  const dirty = changed.length > 0;
+
+  const onSave = async () => {
+    for (const [, raw] of changed) {
+      const n = parseMoney(raw);
+      if ((raw.trim() && n == null) || (n != null && n < 0)) return toast.error(copy.saveFailed);
+    }
+    try {
+      for (const [key, raw] of changed) {
+        const [categoryId, packageId] = key.split(":").map(Number);
+        await save.mutateAsync({
+          categoryId,
+          body: { packageId, singlePrice: parseMoney(raw), unlimitedPrice: null, effectiveFrom: monthStartIso() },
+        });
+      }
+      setDraft({});
+      toast.success(copy.saved);
+    } catch (e) {
+      toast.error(e instanceof ApiError && e.message ? e.message : copy.saveFailed);
+    }
+  };
+
+  // Dual-main / multi-offer gyms still need the section; MAIN rows stay view-only.
+  const showSection = hasSubs || chips.filter((c) => c.role === "MAIN").length > 1;
   if (!isLoading && !isError && !showSection) return null;
+
+  const columns: AdminDataTableColumn<GymCategoryChip>[] = [
+    {
+      id: "category",
+      label: copy.category,
+      defaultWidth: 220,
+      minWidth: 160,
+      maxWidth: 320,
+      render: (chip) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate">{chip.name}</span>
+          <span className={`${styles.badge} ${chip.role === "SUB" ? styles.badgeSub : ""}`}>
+            {chip.role === "SUB" ? copy.sub : copy.main}
+          </span>
+        </span>
+      ),
+    },
+    ...includedPackages.map((pkg) => ({
+      id: `pkg-${pkg.id}`,
+      label: `${pkg.name} · AZN`,
+      defaultWidth: 160,
+      minWidth: 120,
+      maxWidth: 260,
+      flex: true,
+      render: (chip: GymCategoryChip) => {
+        if (chip.role !== "SUB") return <span className={styles.muted} title={copy.mainPriceRowHint}>—</span>;
+        const key = `${chip.categoryId}:${pkg.id}`;
+        return (
+          <label className={styles.price}>
+            <input
+              inputMode="decimal"
+              aria-label={`${chip.name} ${pkg.name}`}
+              disabled={save.isPending}
+              value={draft[key] ?? saved(chip.categoryId, Number(pkg.id))}
+              placeholder="0.00"
+              onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+            />
+            <span>AZN</span>
+          </label>
+        );
+      },
+    })),
+  ];
 
   return (
     <section className={styles.root}>
@@ -206,55 +141,20 @@ export function CategoryPricesSection({
         ) : includedPackages.length === 0 ? (
           <p className={styles.muted}>{copy.noIncludedPackages}</p>
         ) : (
-          <div className={styles.list}>
-            {chips
-              .filter((c) => c.role === "SUB" || chips.length > 1)
-              .map((chip) => {
-                const editable = chip.role === "SUB";
-                return (
-                  <div key={chip.categoryId} className={styles.row}>
-                    <div className={styles.rowMain}>
-                      <div className={styles.rowName}>{chip.name}</div>
-                      <div className={styles.rowMeta}>
-                        {editable
-                          ? copy.subPriceRowHint
-                          : copy.mainPriceRowHint}
-                      </div>
-                    </div>
-                    <span
-                      className={`${styles.badge} ${
-                        editable ? styles.badgeSub : ""
-                      }`}
-                    >
-                      {editable ? copy.sub : copy.main}
-                    </span>
-                    {editable ? (
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        aria-label={copy.editPrices}
-                        onClick={() => setEditing(chip)}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                    ) : (
-                      <span className={styles.iconBtnSpacer} aria-hidden />
-                    )}
-                  </div>
-                );
-              })}
-          </div>
+          <AdminDataTable fixed storageKey="gym-category-prices-v1" rows={rows} getRowId={(c) => c.categoryId} columns={columns} />
         )}
+        {hasSubs && includedPackages.length > 0 ? (
+          <StepFooter
+            resetLabel={copy.cancel}
+            nextLabel={copy.save}
+            onReset={() => setDraft({})}
+            onNext={() => void onSave()}
+            busy={save.isPending}
+            idle={!dirty}
+            resetIdle={!dirty}
+          />
+        ) : null}
       </div>
-      {editing ? (
-        <PriceModal
-          gymId={gymId}
-          chip={editing}
-          packageList={includedPackages}
-          open
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
     </section>
   );
 }

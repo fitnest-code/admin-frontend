@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { CustomerDetail } from '@/components/customers/customer-detail'
+import { CustomerDetailSkeleton } from '@/components/customers/customer-skeletons'
 import { useCustomerQuery } from '@/modules/customers'
 
 export function CustomerDetailPage({ id }: { id: string }) {
@@ -9,11 +10,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
   const customerQuery = useCustomerQuery(id)
 
   if (customerQuery.isLoading) {
-    return (
-      <div className="rounded-xl border border-border bg-card px-4 py-16 text-center text-sm text-muted-foreground">
-        Müştəri məlumatları yüklənir...
-      </div>
-    )
+    return <CustomerDetailSkeleton />
   }
 
   if (customerQuery.isError || !customerQuery.data) {

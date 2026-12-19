@@ -169,6 +169,31 @@ export function useSupportedServices(gymId?: number) {
   });
 }
 
+/** One page of shared services, searched on the server (catalog folds case and Azerbaijani letters). */
+export function useSupportedServicesPage(params: { page: number; size: number; search: string }) {
+  const locale = useI18nStore((s) => s.locale)
+  return useQuery({
+    queryKey: ['supported-services', 'page', params, locale],
+    queryFn: () =>
+      apiGet<PaginatedResponse<SupportedServiceResponse>>('/admin/gyms/services', {
+        params: { page: params.page, size: params.size, search: params.search || undefined },
+      }),
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** The service rows for these names (a package's picks), at most 200; one request. */
+export function useSupportedServicesByNames(names: string[]) {
+  const locale = useI18nStore((s) => s.locale)
+  const key = [...new Set(names.map((n) => n.trim()).filter(Boolean))].sort().slice(0, 200)
+  return useQuery({
+    queryKey: ['supported-services', 'names', key, locale],
+    queryFn: () => apiGet<SupportedServiceResponse[]>('/admin/gyms/services', { params: { names: key.join(',') } }),
+    enabled: key.length > 0,
+    placeholderData: (previous) => previous,
+  })
+}
+
 // 5. Yeni xidmət əlavə etmək üçün
 export function useCreateSupportedService() {
   const queryClient = useQueryClient();
@@ -332,30 +357,6 @@ export function useCreateGymCompleteV3() {
   return useCreateGymCompleteVersion('v3', true);
 }
 
-// 8. Analitik məlumatları çəkmək üçün
-export function useGymAnalytics(
-  gymId: number | string | null | undefined, 
-  params?: {
-    startDate?: string,
-    endDate?: string,
-    status?: string,
-    sort?: string,
-    page?: number,
-    pageSize?: number
-  }
-) {
-  const locale = useI18nStore((s) => s.locale)
-  return useQuery({
-    queryKey: ['gym-analytics', gymId ? Number(gymId) : null, params, locale],
-    queryFn: () => {
-      if (!gymId) return Promise.resolve(null)
-      return apiGet<GymAnalyticsResponse>(`/admin/gyms/${gymId}/analytics`, { params })
-    },
-    enabled: !!gymId,
-    staleTime: 60 * 1000,
-  })
-}
-
 // 8.1 Analitika xülasə göstəricilərini əl ilə yeniləmək üçün (Admin)
 export interface UpdateGymAnalyticsRequest {
   totalProfit?: number
@@ -370,6 +371,8 @@ export function useUpdateGymAnalytics(gymId: number | string | null | undefined)
       apiPatch<GymAnalyticsResponse>(`/admin/gyms/${gymId}/analytics`, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gym-analytics', gymId ? Number(gymId) : null] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries'] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries-summary'] })
     },
   })
 }
@@ -381,6 +384,8 @@ export function useDeleteGymEntranceHistory(gymId: number | string | null | unde
       apiDelete<void>(`/admin/gyms/${gymId}/history`, { body: { ids } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gym-analytics', gymId ? Number(gymId) : null] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries'] })
+      queryClient.invalidateQueries({ queryKey: ['gyms', String(gymId), 'entries-summary'] })
     },
   })
 }
@@ -429,7 +434,7 @@ export function useUpdateGymDetails() {
 }
 
 // 11. Məşqçiləri çəkmək üçün
-export function useGymTrainers(gymId: number | string | null | undefined, params?: { page?: number, pageSize?: number, sort_dir?: string }, initialData?: any) {
+export function useGymTrainers(gymId: number | string | null | undefined, params?: { page?: number, pageSize?: number, sort_dir?: string, search?: string }, initialData?: any, keepPrevious?: boolean) {
   const normalizedParams = {
     ...params,
     sort_dir: params?.sort_dir?.toUpperCase() || 'DESC'
@@ -443,7 +448,8 @@ export function useGymTrainers(gymId: number | string | null | undefined, params
       return apiGet<PaginatedResponse<ITrainer>>(`/api/v2/admin/gyms/${gymId}/trainers`, { params: normalizedParams })
     },
     enabled: !!gymId,
-    initialData: initialData
+    initialData: initialData,
+    placeholderData: keepPrevious ? (previous) => previous : undefined,
   })
 }
 

@@ -8,11 +8,9 @@ export const useCategories = (lang: string = "AZ", page: number = 1, pageSize: n
   // 1. Siyahı
   const { data: categories, isLoading, refetch } = useQuery({
     queryKey: ["categories", lang, page, pageSize],
-    queryFn: () => apiRequest<any>("/categories", {
-      headers: {
-        "Accept-Language": lang,
-      },
-      params: { page, size: pageSize }
+    // Catalog /admin/v1/categories: 0-based pages, names in the asked language, no lesson types.
+    queryFn: () => apiRequest<any>("/api/admin/v1/categories", {
+      params: { page: page - 1, size: pageSize, lang },
     }),
   });
 

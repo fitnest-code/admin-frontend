@@ -348,7 +348,7 @@
     gap: 4px;
     padding: 8px;
     box-sizing: border-box;
-    font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .timePickerColumn {

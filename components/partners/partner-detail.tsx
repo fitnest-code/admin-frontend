@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, UserCog, RefreshCw, Ban, Trash2, ShieldCheck, Bell, MessageSquare, Mail, Upload, Coins, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import type { CustomerProfile } from '@/modules/customers'
 import { resetDeviceLimit } from '@/modules/customers/api/customers.service'
 import { getCustomerStatusLabel, normalizeCustomerStatus, type UiCustomerStatus } from '../customers/list/customer-list-utils'
@@ -25,13 +26,13 @@ import { SubscriptionTab } from '../customers/tabs/subscription-tab'
 import { PaymentsTab } from '../customers/tabs/payments-tab'
 import { AccessTab } from '../customers/tabs/access-tab'
 
-const STATUS_STYLES = {
-  active: 'bg-[#166728] text-white',
-  inactive: 'bg-[#6B7280] text-white',
-  blocked: 'bg-[#c9373a] text-white',
-  deleted: 'bg-[#991b1b] text-white',
-  pending_registration: 'bg-amber-600 text-white',
-} satisfies Record<UiCustomerStatus, string>
+const STATUS_TONE = {
+  active: 'success',
+  inactive: 'neutral',
+  blocked: 'danger',
+  deleted: 'danger',
+  pending_registration: 'warning',
+} satisfies Record<UiCustomerStatus, StatusTone>
 
 const CUSTOMER_TABS = [
   { key: 'profile', labelKey: 'tabProfile' },
@@ -163,16 +164,13 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
               <h1 className="text-[20px] font-bold tracking-tight text-foreground">
                 {fullName}
               </h1>
-              <div className={cn('flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[10px] font-bold uppercase shadow-2xs', STATUS_STYLES[status])}>
-                <span className="h-1 w-1 rounded-full bg-white animate-pulse" />
-                <span>
-                  {status === 'active' 
-                    ? t.details.activeStatus 
-                    : status === 'inactive' 
-                      ? t.details.inactiveStatus 
-                      : t.details.blockedStatus}
-                </span>
-              </div>
+              <StatusBadge tone={STATUS_TONE[status]}>
+                {status === 'active'
+                  ? t.details.activeStatus
+                  : status === 'inactive'
+                    ? t.details.inactiveStatus
+                    : t.details.blockedStatus}
+              </StatusBadge>
             </div>
             <span className="text-xs font-medium text-muted-foreground">
               {t.details.role}: <span className="text-[#00B4CC] font-medium">{roleLabel}</span>
@@ -229,10 +227,7 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
             <div className="flex flex-col">
               <div className="flex items-center justify-between gap-4 py-2.5 border-b border-border/40">
                 <span className="text-sm font-medium text-muted-foreground shrink-0">{t.details.role}:</span>
-                <div className="flex items-center gap-1.5 rounded-full bg-[#00B4CC]/10 px-2.5 py-0.5 text-xs font-semibold text-[#00B4CC]">
-                  <Image src={roleIcon} width={12} height={12} alt="" className="shrink-0" />
-                  <span>{roleLabel}</span>
-                </div>
+                <StatusBadge tone="brand">{roleLabel}</StatusBadge>
               </div>
               <InfoRow label={t.details.phoneNumber} value={formatValue(customer.phoneNumber, t.details.noData)} />
               <InfoRow label={t.details.gymName} value={formatValue((customer as any).gymName || 'Fitnest Club', t.details.noData)} />

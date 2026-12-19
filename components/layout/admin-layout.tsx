@@ -90,9 +90,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main content — offset by sidebar width */}
       <div
         className={cn(
-          'flex flex-1 flex-col overflow-hidden transition-all duration-500 ease-in-out',
+          'flex flex-1 flex-col overflow-hidden transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           // On desktop, push content right of sidebar
-          isGymAdmin ? 'lg:pl-0' : (sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[230px]'),
+          isGymAdmin ? 'lg:pl-0' : (sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[256px]'),
           // On mobile, no padding (sidebar overlays)
           'pl-0',
         )}

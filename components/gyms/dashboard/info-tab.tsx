@@ -1,8 +1,11 @@
 "use client";
 
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy } from "lucide-react";
-import Image from "next/image";
+import { Upload, Trash2, ChevronDown, Pencil, Loader2, Copy, Check, X } from "lucide-react";
+import { StepFooter } from "@/components/gyms/wizard/wizard-ui"
+import { PhoneInput } from "@/components/ui/phone-input"
+import { LangSwitch } from "@/components/ui/lang-switch";
 import { cn } from "@/lib/utils";
 import { 
   useGymDetailsAdmin, 
@@ -21,7 +24,6 @@ import { toast } from "sonner";
 import { AZ_CITIES, BAKI_RAYONS, isBakiCity } from "@/lib/constants/az-cities";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { useLanguages } from "@/lib/query/use-languages";
-import styles from "./info-tab.module.css";
 
 interface InfoTabProps {
   gymId?: number | string
@@ -35,6 +37,7 @@ const getImageUrl = (urlOrFsId: string | undefined | null) => {
 
 const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   AZ: {
+    basicInfo: "Əsas məlumat",
     loading: "Yüklənir...",
     dataNotFound: "Məlumat tapılmadı",
     gymInfo: "Zal məlumatları",
@@ -56,6 +59,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "Rayon",
     address: "Ünvan",
     creationDate: "Yaradılma tarixi",
+    edit: "Düzəliş et",
+    subcategory: "Alt kateqoriya",
+    location: "Xəritədə yeri",
     cancel: "Ləğv et",
     save: "Yadda saxla",
     successMessage: "Zal məlumatları uğurla yeniləndi!",
@@ -65,6 +71,7 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     roomDeleted: "Otaq uğurla silindi!",
   },
   EN: {
+    basicInfo: "Basic info",
     loading: "Loading...",
     dataNotFound: "Data not found",
     gymInfo: "Gym Information",
@@ -86,6 +93,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "District",
     address: "Address",
     creationDate: "Creation date",
+    edit: "Edit",
+    subcategory: "Subcategory",
+    location: "Location",
     cancel: "Cancel",
     save: "Save",
     successMessage: "Gym information updated successfully!",
@@ -95,6 +105,7 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     roomDeleted: "Room deleted successfully!",
   },
   RU: {
+    basicInfo: "Основная информация",
     loading: "Загрузка...",
     dataNotFound: "Данные не найдены",
     gymInfo: "Информация о зале",
@@ -116,6 +127,9 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     rayon: "Район",
     address: "Адрес",
     creationDate: "Дата создания",
+    edit: "Редактировать",
+    subcategory: "Подкатегория",
+    location: "На карте",
     cancel: "Отмена",
     save: "Сохранить",
     successMessage: "Информация о зале успешно обновлена!",
@@ -125,6 +139,142 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
     roomDeleted: "Комната успешно удалена!",
   },
 };
+
+const INPUT = "h-10 w-full rounded-lg border border-[#e2e8f0] bg-white px-3 text-sm text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
+const TEXTAREA = "w-full resize-y rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-sm leading-6 text-[#0f172a] outline-none transition-colors focus:border-[#00B4CC]";
+
+/** Phone per category: from the category descriptions, else the gym phone for every category. */
+function phonesOf(gym: { descriptions?: { categoryId: number; phone?: string }[]; phone?: string; mainCategories?: { id: number }[]; subCategories?: { id: number }[]; categories?: { id: number }[] }) {
+  const phones: Record<number, string> = {};
+  if (gym.descriptions?.length) gym.descriptions.forEach((d) => { phones[d.categoryId] = d.phone || ""; });
+  else [...(gym.mainCategories || []), ...(gym.subCategories || []), ...(gym.categories || [])].forEach((c) => { phones[c.id] = gym.phone || ""; });
+  return phones;
+}
+
+function FormSection({ title, aside, children, index = 0 }: { title: string; aside?: React.ReactNode; children: React.ReactNode; index?: number }) {
+  return (
+    <section
+      style={{ animationDelay: `${index * 70}ms` }}
+      className="relative flex w-full flex-col gap-4 border-t border-[#f1f5f9] pt-5 has-[[data-dropdown-open]]:z-30 first-of-type:border-t-0 first-of-type:pt-0 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[15px] font-semibold text-[#0f172a]">{title}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-1.5">
+      <span className="text-[13px] text-[#64748b]">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function SelectBox(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative w-full">
+      <select {...props} className={cn(INPUT, "cursor-pointer appearance-none pr-9")} />
+      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-3 text-[#64748b]" />
+    </div>
+  );
+}
+
+function Segmented({ options, value, onChange }: { options: { value: string; label: string }[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-[4px] bg-[#eef3f6] p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "h-8 cursor-pointer rounded-[4px] px-3 text-xs font-semibold transition-colors duration-200",
+            o.value === value ? "bg-white text-[#14234b] shadow-[0_1px_2px_rgba(20,35,75,0.12)]" : "text-[#476c8c] hover:text-[#14234b]",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CategoryMultiSelect({
+  refEl, open, onToggle, options, all, selected, onPick, placeholder, emptyText,
+}: {
+  refEl: React.RefObject<HTMLDivElement | null>;
+  open: boolean;
+  onToggle: () => void;
+  options: { id: number; name: string }[];
+  all: { id: number; name: string }[];
+  selected: number[];
+  onPick: (id: number) => void;
+  placeholder: string;
+  emptyText: string;
+}) {
+  const chosen = all.filter((c) => selected.includes(c.id));
+  return (
+    <div ref={refEl} className="relative w-full">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onToggle}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
+        className={cn(INPUT, "flex h-auto min-h-10 cursor-pointer items-center gap-2 py-1.5 pr-9", open && "border-[#00B4CC]")}
+      >
+        {chosen.length === 0 ? (
+          <span className="text-[#94a3b8]">{placeholder}</span>
+        ) : (
+          <span className="flex flex-wrap gap-1.5">
+            {chosen.map((c) => (
+              <span key={c.id} className="inline-flex h-6 items-center gap-1 rounded-md bg-[#f1f5f9] pl-2 pr-1 text-xs font-medium text-[#0f172a]">
+                {c.name}
+                <button
+                  type="button"
+                  aria-label={`${c.name} sil`}
+                  onClick={(e) => { e.stopPropagation(); onPick(c.id); }}
+                  className="flex size-4 cursor-pointer items-center justify-center rounded text-[#64748b] hover:bg-[#e2e8f0] hover:text-[#0f172a]"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </span>
+        )}
+        <ChevronDown size={16} className={cn("pointer-events-none absolute right-3 top-3 text-[#64748b] transition-transform", open && "rotate-180")} />
+      </div>
+      {open && (
+        <div data-dropdown-open className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-[#e2e8f0] bg-white p-1 shadow-lg">
+          {options.length === 0 ? (
+            <div className="px-3 py-2 text-sm text-[#94a3b8]">{emptyText}</div>
+          ) : (
+            options.map((c) => {
+              const on = selected.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onPick(c.id); }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-[#0f172a] hover:bg-[#f8fafc]"
+                >
+                  <span className={cn("flex size-4 items-center justify-center rounded border", on ? "border-[#00B4CC] bg-[#00B4CC] text-white" : "border-[#cbd5e1]")}>
+                    {on ? <Check size={12} strokeWidth={3} /> : null}
+                  </span>
+                  {c.name}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function InfoTab({ gymId }: InfoTabProps) {
   const { languages } = useLanguages();
@@ -201,6 +351,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
   const [catDescriptions, setCatDescriptions] = useState<Record<number, string>>({});
+  // Phone per category (was the separate Əlaqə tab); saved with the rest of the gym details.
+  const [catPhones, setCatPhones] = useState<Record<number, string>>({});
 
   const allCategories = useMemo(() => {
     if (!categoriesData?.items) return [];
@@ -209,9 +361,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
     return [...selectedMain, ...selectedSub];
   }, [categoriesData, formData.mainCategoryIds, formData.subCategoryIds]);
 
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
   const [activeSearchField, setActiveSearchField] = useState<"city" | "address" | null>(null);
 
   // Local inputs state for coordinates
@@ -226,24 +376,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
 
   const debouncedSearch = (query: string, field: "city" | "address") => {
     setActiveSearchField(field);
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Geocoding error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {
@@ -308,6 +441,8 @@ export function InfoTab({ gymId }: InfoTabProps) {
     })()
   ) : "";
 
+  const initialPhonesStr = gymInfo ? JSON.stringify(phonesOf(gymInfo)) : "";
+
   const hasRoomNameChanges = isEditing && gymInfo?.rooms?.some(
     room => roomNames[room.id] !== undefined && roomNames[room.id] !== room.name
   );
@@ -316,6 +451,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
     JSON.stringify(formData) !== initialDataStr || 
     hasRoomNameChanges || 
     JSON.stringify(catDescriptions) !== initialDescsStr ||
+    JSON.stringify(catPhones) !== initialPhonesStr ||
     JSON.stringify(gymCatDescs) !== JSON.stringify(initialGymCatDescs)
   );
 
@@ -353,6 +489,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
         });
       }
       setCatDescriptions(descs);
+      setCatPhones(phonesOf(gymInfo));
 
       if (allCats.length > 0 && activeCategoryId === null) {
         setActiveCategoryId(allCats[0].id);
@@ -638,7 +775,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
         }
       }
 
-      const infoHasChanges = JSON.stringify(formData) !== initialDataStr || JSON.stringify(catDescriptions) !== initialDescsStr;
+      const infoHasChanges = JSON.stringify(formData) !== initialDataStr || JSON.stringify(catDescriptions) !== initialDescsStr || JSON.stringify(catPhones) !== initialPhonesStr;
       if (infoHasChanges) {
         updateGymInfo({
           id: Number(gymId),
@@ -647,7 +784,7 @@ export function InfoTab({ gymId }: InfoTabProps) {
               const existingDesc = info.descriptions?.find((d: any) => d.categoryId === id);
               return {
                 categoryId: id,
-                phone: existingDesc?.phone || info.phone || '',
+                phone: catPhones[id] ?? existingDesc?.phone ?? info.phone ?? '',
                 description: catDescriptions[id] || '',
                 coverImageUrl: existingDesc?.coverImageUrl || ''
               };
@@ -656,14 +793,14 @@ export function InfoTab({ gymId }: InfoTabProps) {
               const existingDesc = info.descriptions?.find((d: any) => d.categoryId === id);
               return {
                 categoryId: id,
-                phone: existingDesc?.phone || info.phone || '',
+                phone: catPhones[id] ?? existingDesc?.phone ?? info.phone ?? '',
                 description: catDescriptions[id] || '',
                 coverImageUrl: existingDesc?.coverImageUrl || ''
               };
             }),
             name: formData.name,
             description: allCategories.length > 0 ? (catDescriptions[allCategories[0].id] || '') : formData.description,
-            phone: formData.phone,
+            phone: Object.values(catPhones).find((v) => v?.trim()) || formData.phone,
             email: formData.email.trim() === "" ? null : formData.email.trim(),
             city: formData.city,
             rayon: isBakiCity(formData.city) ? formData.rayon : "",
@@ -695,556 +832,191 @@ export function InfoTab({ gymId }: InfoTabProps) {
   if (!gymInfo) return <div className="p-8 text-center text-muted-foreground">{lt.dataNotFound}</div>;
 
   return (
-    <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-5 gap-8 text-left text-sm text-foreground font-sans shadow-sm">
+    <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start p-4 sm:p-5 gap-6 text-left text-sm text-foreground font-sans">
       
-      {/* Zal məlumatları Group */}
-      <div className="self-stretch flex flex-col items-start gap-[28px]">
-        
-      {/* Header */}
-      <div className="self-stretch border-b border-[#ececed] flex items-center justify-between pb-2">
-        <div className="flex items-center gap-2">
-          <div className="text-base font-semibold text-[#101828] font-sans tracking-tight">{lt.gymInfo}</div>
-          <button 
-            onClick={() => setIsEditing(!isEditing)}
-            className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors"
-          >
-            <Pencil size={18} className={isEditing ? "text-[#00B4CC]" : "text-[#6a7282]"} />
+      {/* The tab already names the page: only the creation date and the edit control sit on top. */}
+      <div className="self-stretch flex flex-wrap items-center justify-end gap-3">
+        {!isEditing ? (
+          <button type="button" onClick={() => setIsEditing(true)} className="fn-control">
+            <Pencil size={14} />
+            <span>{lt.edit}</span>
           </button>
-        </div>
+        ) : null}
       </div>
 
-        {/* Inputs */}
-        <div className="self-stretch flex flex-col items-start gap-5">
-          
-          {/* Kateqoriyalar (Əsas və Alt) */}
-          <div className="flex flex-col md:flex-row gap-4 w-full">
-            {/* Əsas Kateqoriya */}
-            <div className={cn(styles.kateqoriyaParent, "flex-1")} ref={mainDropdownRef}>
-              <div className={styles.kateqoriya}>{lt.category}</div>
-              
-              {isEditing ? (
-                <>
-                  <div 
-                    className={styles.frameWrapper}
-                    onClick={() => {
-                      setIsMainDropdownOpen(!isMainDropdownOpen);
-                      setIsSubDropdownOpen(false);
-                    }}
-                  >
-                    <div className={styles.frameParent}>
-                      <div className={styles.frameGroup}>
-                        {formData.mainCategoryIds.length === 0 ? (
-                          <span className={styles.placeholder}>{lt.select}</span>
-                        ) : (
-                          (() => {
-                            const selectedCats = categoriesData?.items?.filter(c => formData.mainCategoryIds.includes(c.id)) || [];
-                            return selectedCats.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5 max-w-full overflow-hidden">
-                                {selectedCats.map(cat => (
-                                  <div key={cat.id} className={styles.frameContainer}>
-                                    <div className={styles.yogaWrapper}>
-                                      <span className={styles.yoga}>{cat.name}</span>
-                                    </div>
-                                    <div 
-                                      className={styles.x}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        selectMainCategory(cat.id);
-                                      }}
-                                    >
-                                      <div className={styles.x2}>
-                                        <Image 
-                                          className={styles.vectorIcon} 
-                                          width={15} 
-                                          height={15} 
-                                          sizes="100vw" 
-                                          alt="Remove"
-                                          src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjE4IiB5MT0iNiIgeDI9IjYiIHkyPSIxOCI+PC9saW5lPjxsaW5lIHgxPSI2IiB5MT0iNiIgeDI9IjE4IiB5Mj0iMTgiPjwvbGluZT48L3N2Zz4="
-                                        />
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className={styles.placeholder}>{lt.loading}</span>
-                            );
-                          })()
-                        )}
-                      </div>
-                      <div className={styles.x}>
-                        <Image 
-                          className={styles.vuesaxlineararrowDownIcon} 
-                          width={24} 
-                          height={24} 
-                          sizes="100vw" 
-                          alt="Open"
-                          src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTAxODI4IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTUgOGw3IDcgNy03Ii8+PC9zdmc+"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {isMainDropdownOpen && (
-                    <div className={styles.dropdownMenu}>
-                      {categoriesData?.items && categoriesData.items.length > 0 ? (
-                        categoriesData.items
-                          .filter(cat => !formData.subCategoryIds.includes(cat.id))
-                          .map((cat) => {
-                            const isSelected = formData.mainCategoryIds.includes(cat.id);
-                            return (
-                              <div
-                                key={cat.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  selectMainCategory(cat.id);
-                                }}
-                                className={cn(
-                                  styles.dropdownItem,
-                                  isSelected && styles.dropdownItemActive
-                                )}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className={cn(
-                                    styles.checkbox,
-                                    isSelected && styles.checkboxActive
-                                  )}>
-                                    {isSelected && (
-                                      <svg className={styles.checkboxIcon} viewBox="0 0 24 24">
-                                        <polyline points="20 6 9 17 4 12" />
-                                      </svg>
-                                    )}
-                                  </div>
-                                  <span>{cat.name}</span>
-                                </div>
-                              </div>
-                            );
-                          })
-                      ) : (
-                        <div className="p-4 text-center text-sm text-black/40">
-                          {lt.notSpecified}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className={styles.frameWrapper}>
-                  <div className={styles.frameParent}>
-                    <div className={styles.frameGroup}>
-                      {(() => {
-                        const mainIds = gymInfo.mainCategories?.map((c: any) => c.id) || (gymInfo.category ? [gymInfo.category.id] : []);
-                        const selectedCats = categoriesData?.items?.filter(c => mainIds.includes(c.id)) || gymInfo.mainCategories || (gymInfo.category ? [gymInfo.category] : []);
-                        return selectedCats && selectedCats.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {selectedCats.map((cat: any) => (
-                              <div key={cat.id} className={styles.frameContainer}>
-                                <div className={styles.yogaWrapper}>
-                                  <div className={styles.yoga}>{cat.name}</div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className={styles.placeholder}>{lt.notSpecified}</span>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+      {isEditing ? (<>
+      <FormSection title={lt.basicInfo}>
+        <Field label={lt.gymName}>
+          <input type="text" name="name" value={formData.name} onChange={handleChange} className={INPUT} />
+        </Field>
+        <div className="grid w-full gap-4 md:grid-cols-2">
+          <Field label={lt.category}>
+            <CategoryMultiSelect
+              refEl={mainDropdownRef}
+              open={isMainDropdownOpen}
+              onToggle={() => { setIsMainDropdownOpen(!isMainDropdownOpen); setIsSubDropdownOpen(false); }}
+              options={(categoriesData?.items ?? []).filter((c) => !formData.subCategoryIds.includes(c.id))}
+              all={categoriesData?.items ?? []}
+              selected={formData.mainCategoryIds}
+              onPick={selectMainCategory}
+              placeholder={lt.select}
+              emptyText={lt.notSpecified}
+            />
+          </Field>
+          <Field label={lt.subcategory}>
+            <CategoryMultiSelect
+              refEl={subDropdownRef}
+              open={isSubDropdownOpen}
+              onToggle={() => { setIsSubDropdownOpen(!isSubDropdownOpen); setIsMainDropdownOpen(false); }}
+              options={(categoriesData?.items ?? []).filter((c) => !formData.mainCategoryIds.includes(c.id))}
+              all={categoriesData?.items ?? []}
+              selected={formData.subCategoryIds}
+              onPick={selectSubCategory}
+              placeholder={lt.select}
+              emptyText={lt.notSpecified}
+            />
+          </Field>
+        </div>
+      </FormSection>
 
-            {/* Alt Kateqoriya */}
-            <div className={cn(styles.kateqoriyaParent, "flex-1")} ref={subDropdownRef}>
-              <div className={styles.kateqoriya}>
-                {locale === "AZ" ? "Alt kateqoriya" : locale === "RU" ? "Подкатегория" : "Subcategory"}
-              </div>
-              
-              {isEditing ? (
-                <>
-                  <div 
-                    className={styles.frameWrapper}
-                    onClick={() => {
-                      setIsSubDropdownOpen(!isSubDropdownOpen);
-                      setIsMainDropdownOpen(false);
-                    }}
-                  >
-                    <div className={styles.frameParent}>
-                      <div className={styles.frameGroup}>
-                        {formData.subCategoryIds.length === 0 ? (
-                          <span className={styles.placeholder}>{lt.select}</span>
-                        ) : (
-                          (() => {
-                            const selectedCats = categoriesData?.items?.filter(c => formData.subCategoryIds.includes(c.id)) || [];
-                            return selectedCats.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5 max-w-full overflow-hidden">
-                                {selectedCats.map(cat => (
-                                  <div key={cat.id} className={styles.frameContainer}>
-                                    <div className={styles.yogaWrapper}>
-                                      <span className={styles.yoga}>{cat.name}</span>
-                                    </div>
-                                    <div 
-                                      className={styles.x}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        selectSubCategory(cat.id);
-                                      }}
-                                    >
-                                      <div className={styles.x2}>
-                                        <Image 
-                                          className={styles.vectorIcon} 
-                                          width={15} 
-                                          height={15} 
-                                          sizes="100vw" 
-                                          alt="Remove"
-                                          src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjE4IiB5MT0iNiIgeDI9IjYiIHkyPSIxOCI+PC9saW5lPjxsaW5lIHgxPSI2IiB5MT0iNiIgeDI9IjE4IiB5Mj0iMTgiPjwvbGluZT48L3N2Zz4="
-                                        />
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className={styles.placeholder}>{lt.loading}</span>
-                            );
-                          })()
-                        )}
-                      </div>
-                      <div className={styles.x}>
-                        <Image 
-                          className={styles.vuesaxlineararrowDownIcon} 
-                          width={24} 
-                          height={24} 
-                          sizes="100vw" 
-                          alt="Open"
-                          src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTAxODI4IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTUgOGw3IDcgNy03Ii8+PC9zdmc+"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {isSubDropdownOpen && (
-                    <div className={styles.dropdownMenu}>
-                      {categoriesData?.items && categoriesData.items.length > 0 ? (
-                        categoriesData.items
-                          .filter(cat => !formData.mainCategoryIds.includes(cat.id))
-                          .map((cat) => {
-                            const isSelected = formData.subCategoryIds.includes(cat.id);
-                            return (
-                              <div
-                                key={cat.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  selectSubCategory(cat.id);
-                                }}
-                                className={cn(
-                                  styles.dropdownItem,
-                                  isSelected && styles.dropdownItemActive
-                                )}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className={cn(
-                                    styles.checkbox,
-                                    isSelected && styles.checkboxActive
-                                  )}>
-                                    {isSelected && (
-                                      <svg className={styles.checkboxIcon} viewBox="0 0 24 24">
-                                        <polyline points="20 6 9 17 4 12" />
-                                      </svg>
-                                    )}
-                                  </div>
-                                  <span>{cat.name}</span>
-                                </div>
-                              </div>
-                            );
-                          })
-                      ) : (
-                        <div className="p-4 text-center text-sm text-black/40">
-                          {lt.notSpecified}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className={styles.frameWrapper}>
-                  <div className={styles.frameParent}>
-                    <div className={styles.frameGroup}>
-                      {(() => {
-                        const subIds = gymInfo.subCategories?.map((c: any) => c.id) || (gymInfo.subCategory ? [gymInfo.subCategory.id] : []);
-                        const selectedCats = categoriesData?.items?.filter(c => subIds.includes(c.id)) || gymInfo.subCategories || (gymInfo.subCategory ? [gymInfo.subCategory] : []);
-                        return selectedCats && selectedCats.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {selectedCats.map((cat: any) => (
-                              <div key={cat.id} className={styles.frameContainer}>
-                                <div className={styles.yogaWrapper}>
-                                  <div className={styles.yoga}>{cat.name}</div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className={styles.placeholder}>{lt.notSpecified}</span>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+      <FormSection
+        index={1}
+        title={lt.about}
+        aside={<LangSwitch languages={languages} value={infoLangTab} onChange={setInfoLangTab} />}
+      >
+        {allCategories.length > 1 ? (
+          <Segmented
+            options={allCategories.map((c) => ({ value: String(c.id), label: c.name }))}
+            value={String(activeCategoryId)}
+            onChange={(v) => setActiveCategoryId(Number(v))}
+          />
+        ) : null}
+        {activeCategoryId !== null ? (
+          <textarea
+            name="description"
+            rows={4}
+            value={infoLangTab === primaryLang ? (catDescriptions[activeCategoryId] || "") : (gymCatDescs[infoLangTab]?.[activeCategoryId] || "")}
+            onChange={(e) => {
+              if (infoLangTab === primaryLang) {
+                setCatDescriptions(prev => ({ ...prev, [activeCategoryId!]: e.target.value }));
+              } else {
+                setGymCatDescs(prev => ({ ...prev, [infoLangTab]: { ...prev[infoLangTab], [activeCategoryId!]: e.target.value } }));
+              }
+            }}
+            placeholder={`${allCategories.find(c => c.id === activeCategoryId)?.name ?? ""} (${infoLangTab})`}
+            className={TEXTAREA}
+          />
+        ) : (
+          <textarea name="description" rows={4} value={formData.description} onChange={handleChange} className={TEXTAREA} />
+        )}
+      </FormSection>
 
-          {/* Language Tabs (only in edit mode) */}
-          {isEditing && (
-            <div className="w-full flex items-center border-b border-[#ececed] gap-1">
-              {languages.map((lang) => (
-                <button key={lang} type="button" onClick={() => setInfoLangTab(lang)}
-                  className={`px-4 py-2 text-[13px] font-semibold transition-all border-b-2 ${
-                    infoLangTab === lang ? "border-[#00b4cc] text-[#00b4cc]" : "border-transparent text-gray-500 hover:text-gray-700"
-                  }`}>{lang}</button>
-              ))}
-            </div>
-          )}
-
-          {/* Zal adı — one name for AZ/EN/RU (not per-language) */}
-          <div className="flex flex-col items-start gap-3 w-full">
-            <div className="self-stretch relative leading-[24px]">{lt.gymName}</div>
-            <div className={cn(
-              "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors",
-              isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-            )}>
-              <input 
-                type="text" 
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                readOnly={!isEditing}
-                className="bg-transparent text-foreground outline-none w-full h-full"
+      <FormSection title={lt.address} index={2}>
+        <div className={cn("grid w-full gap-4", isBakiCity(formData.city) ? "md:grid-cols-3" : "md:grid-cols-2")}>
+          <Field label={lt.city}>
+            <SelectBox
+              name="city"
+              value={formData.city || ""}
+              onChange={(e) => {
+                handleChange(e);
+                if (!isBakiCity(e.target.value)) setFormData(prev => ({ ...prev, city: e.target.value, rayon: "" }));
+              }}
+            >
+              <option value="">{lt.city}</option>
+              {formData.city && !AZ_CITIES.includes(formData.city as (typeof AZ_CITIES)[number]) ? <option value={formData.city}>{formData.city}</option> : null}
+              {AZ_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+            </SelectBox>
+          </Field>
+          {isBakiCity(formData.city) ? (
+            <Field label={lt.rayon}>
+              <SelectBox name="rayon" value={formData.rayon} onChange={handleChange}>
+                <option value="">{lt.rayon}</option>
+                {formData.rayon && !(BAKI_RAYONS as readonly string[]).includes(formData.rayon) ? <option value={formData.rayon}>{formData.rayon}</option> : null}
+                {BAKI_RAYONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              </SelectBox>
+            </Field>
+          ) : null}
+          <Field label={lt.address}>
+            <div className="relative w-full">
+              <input
+                type="text"
+                name="address"
+                value={formData.address}
+                onChange={(e) => { handleChange(e); debouncedSearch(e.target.value, "address"); }}
+                className={cn(INPUT, "pr-9")}
+                autoComplete="off"
               />
-            </div>
-          </div>
-
-          {/* Haqqında */}
-          <div className="self-stretch flex flex-col items-start gap-3 w-full">
-            <div className="self-stretch relative leading-[24px]">{lt.about} {isEditing && infoLangTab !== primaryLang ? `(${infoLangTab})` : ""}</div>
-            
-            {/* Category selection inside description if there are categories */}
-            {allCategories.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-1">
-                {allCategories.map(cat => {
-                  const isActive = activeCategoryId === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setActiveCategoryId(cat.id)}
-                      className={cn(
-                        "h-8 px-4 rounded-full text-xs font-semibold transition-all border",
-                        isActive 
-                          ? "bg-[#00B4CC] border-[#00B4CC] text-white" 
-                          : "bg-white border-[#ececed] text-[#4a5565] hover:bg-slate-50"
-                      )}
-                    >
-                      {cat.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {activeCategoryId !== null ? (
-              <div className={cn(
-                "self-stretch min-h-[80px] rounded-lg border flex flex-col items-start p-[8px_12px] text-sm transition-colors w-full",
-                isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-              )}>
-                <textarea 
-                  name="description"
-                  value={infoLangTab === primaryLang
-                    ? (catDescriptions[activeCategoryId] || "")
-                    : (gymCatDescs[infoLangTab]?.[activeCategoryId] || "")}
-                  onChange={(e) => {
-                    if (infoLangTab === primaryLang) {
-                      setCatDescriptions(prev => ({ ...prev, [activeCategoryId!]: e.target.value }));
-                    } else {
-                      setGymCatDescs(prev => ({
-                        ...prev,
-                        [infoLangTab]: { ...prev[infoLangTab], [activeCategoryId!]: e.target.value }
-                      }));
-                    }
-                  }}
-                  readOnly={!isEditing}
-                  placeholder={infoLangTab === primaryLang
-                    ? `${allCategories.find(c => c.id === activeCategoryId)?.name} haqqında məlumat...`
-                    : `Description (${infoLangTab})...`}
-                  className="bg-transparent text-foreground outline-none w-full h-full min-h-[64px] resize-none"
-                />
-              </div>
-            ) : (
-              <div className={cn(
-                "self-stretch min-h-[80px] rounded-lg border flex flex-col items-start p-[8px_12px] text-sm transition-colors w-full",
-                isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-              )}>
-                <textarea 
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  readOnly={!isEditing}
-                  className="bg-transparent text-foreground outline-none w-full h-full min-h-[64px] resize-none"
-                />
-              </div>
-            )}
-          </div>
-
-
-        </div>
-      </div>
-
-
-
-
-      {/* Ünvan Group */}
-      <div className="self-stretch flex flex-col items-start gap-[28px]">
-        <div className="self-stretch border-b border-[#ececed] flex items-center justify-between pb-1">
-          <div className="relative leading-[24px] font-semibold text-base">{lt.address}</div>
-        </div>
-
-        <div className="self-stretch flex flex-col items-start gap-5">
-          <div className="self-stretch flex flex-col sm:flex-row items-center justify-between gap-5">
-            {/* Şəhər */}
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.city}</div>
-              <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
-                isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-              )}>
-                <select
-                  name="city"
-                  value={formData.city && AZ_CITIES.includes(formData.city as (typeof AZ_CITIES)[number]) ? formData.city : formData.city || ""}
-                  onChange={(e) => {
-                    handleChange(e);
-                    if (!isBakiCity(e.target.value)) {
-                      setFormData(prev => ({ ...prev, city: e.target.value, rayon: "" }));
-                    }
-                  }}
-                  disabled={!isEditing}
-                  className="bg-transparent text-foreground outline-none w-full h-full"
-                >
-                  <option value="">{lt.city}</option>
-                  {formData.city && !AZ_CITIES.includes(formData.city as (typeof AZ_CITIES)[number]) ? (
-                    <option value={formData.city}>{formData.city}</option>
-                  ) : null}
-                  {AZ_CITIES.map((city) => (
-                    <option key={city} value={city}>{city}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Rayon */}
-            {isBakiCity(formData.city) ? (
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.rayon}</div>
-              <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
-                isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-              )}>
-                <select
-                  name="rayon"
-                  value={formData.rayon}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                  className="bg-transparent text-foreground outline-none w-full h-full"
-                >
-                  <option value="">{lt.rayon}</option>
-                  {formData.rayon && !(BAKI_RAYONS as readonly string[]).includes(formData.rayon) ? (
-                    <option value={formData.rayon}>{formData.rayon}</option>
-                  ) : null}
-                  {BAKI_RAYONS.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            ) : null}
-
-            {/* Ünvan */}
-            <div className="flex-1 w-full flex flex-col items-start gap-3 relative">
-              <div className="self-stretch relative leading-[24px]">{lt.address}</div>
-              <div className={cn(
-                "self-stretch h-[44px] rounded-lg border flex items-center p-[0px_12px] text-sm transition-colors relative",
-                isEditing ? "bg-white border-[#ececed] focus-within:border-[#00B4CC]" : "bg-[#fafafa] border-[#ececed]"
-              )}>
-                <input 
-                  type="text" 
-                  name="address"
-                  value={formData.address}
-                  onChange={(e) => {
-                    handleChange(e);
-                    if (isEditing) debouncedSearch(e.target.value, "address");
-                  }}
-                  readOnly={!isEditing}
-                  className="bg-transparent text-foreground outline-none w-full h-full"
-                  autoComplete="off"
-                />
-                {isSearching && activeSearchField === "address" && <Loader2 size={18} className="absolute right-4 animate-spin text-[#00B4CC]" />}
-              </div>
-
-              {/* Suggestions Dropdown for Address */}
-              {isEditing && suggestions.length > 0 && activeSearchField === "address" && (
-                <div className="absolute top-[90px] left-0 right-0 z-[1000] bg-white border border-[#ECECED] rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2">
-                  {suggestions.map((s, i) => {
-                    const text = s.addressText || s.display_name || "";
-                    const shortText = text.split(',')[0] || text;
+              {isSearching && activeSearchField === "address" && <Loader2 size={16} className="absolute right-3 top-3 animate-spin text-[#00B4CC]" />}
+              {suggestions.length > 0 && activeSearchField === "address" && (
+                <div className="absolute left-0 right-0 top-full z-[1000] mt-1 overflow-hidden rounded-lg border border-[#e2e8f0] bg-white shadow-lg">
+                  {suggestions.map((sg, i) => {
+                    const text = sg.addressText || sg.display_name || "";
                     return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => handleSelectSuggestion(s)}
-                        className="w-full text-left px-4 py-3 text-sm font-medium hover:bg-slate-50 border-b border-slate-100 last:border-0 transition-colors flex flex-col gap-0.5"
-                      >
-                        <span className="text-slate-800">{shortText}</span>
-                        <span className="text-xs text-slate-400 truncate">{text}</span>
+                      <button key={i} type="button" onClick={() => handleSelectSuggestion(sg)}
+                        className="flex w-full flex-col gap-0.5 border-b border-[#f1f5f9] px-3 py-2 text-left text-sm last:border-0 hover:bg-[#f8fafc]">
+                        <span className="text-[#0f172a]">{text.split(",")[0] || text}</span>
+                        <span className="truncate text-xs text-[#94a3b8]">{text}</span>
                       </button>
                     );
                   })}
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Map */}
-          <div className="self-stretch rounded-xl overflow-hidden border border-[#ececed] w-full mt-4">
-            <LocationPickerMap
-              lat={formData.latitude}
-              lng={formData.longitude}
-              height="320px"
-              disabled={!isEditing}
-              onLocationSelect={(lat, lng) => {
-                setFormData(prev => ({ ...prev, latitude: lat, longitude: lng }));
-                setIsUpdatingFromCoords(true);
-              }}
-            />
-          </div>
+          </Field>
         </div>
-      </div>
-
-      {/* Yaradılma tarixi */}
-      <div className="self-stretch flex items-start text-sm">
-        <div className="flex-1 flex flex-col items-start gap-2">
-          <div className="self-stretch relative leading-[20px]">{lt.creationDate}</div>
-          <div className="self-stretch h-[44px] rounded-lg bg-[#fafafa] border border-[#ececed] flex items-center p-[0px_12px] text-sm">
-            <div className="relative leading-[24px] font-semibold">{gymInfo.createdAt || "---"}</div>
-          </div>
+        <div className="w-full overflow-hidden rounded-lg border border-[#e2e8f0]">
+          <LocationPickerMap
+            lat={formData.latitude}
+            lng={formData.longitude}
+            height="320px"
+            onLocationSelect={(lat, lng) => {
+              setFormData(prev => ({ ...prev, latitude: lat, longitude: lng }));
+              setIsUpdatingFromCoords(true);
+            }}
+          />
         </div>
-      </div>
+      </FormSection>
+      <FormSection title={lt.contact} index={3}>
+        <div className="grid w-full gap-4 md:grid-cols-2">
+          <Field label={lt.email}>
+            <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="info@example.com" className={INPUT} />
+          </Field>
+          {allCategories.map((c) => (
+            <Field key={c.id} label={allCategories.length > 1 ? `${lt.phoneNumber} · ${c.name}` : lt.phoneNumber}>
+              <PhoneInput
+                className="h-10"
+                aria-label={`${lt.phoneNumber} ${c.name}`}
+                value={catPhones[c.id] || ""}
+                onChange={(v) => setCatPhones((prev) => ({ ...prev, [c.id]: v }))}
+              />
+            </Field>
+          ))}
+        </div>
+      </FormSection>
+      </>) : (
+        <InfoView
+          lt={lt}
+          name={gymInfo.name}
+          mainCategories={gymInfo.mainCategories?.length ? gymInfo.mainCategories : gymInfo.category ? [gymInfo.category] : []}
+          subCategories={gymInfo.subCategories?.length ? gymInfo.subCategories : gymInfo.subCategory ? [gymInfo.subCategory] : []}
+          descriptions={allCategories.map((c) => ({ id: c.id, name: c.name, text: catDescriptions[c.id] || "" }))}
+          fallbackDescription={gymInfo.description || ""}
+          address={[gymInfo.city, gymInfo.rayon, gymInfo.address].filter(Boolean).join(", ")}
+          latitude={gymInfo.latitude}
+          longitude={gymInfo.longitude}
+          phones={allCategories.map((c) => ({ id: c.id, name: c.name, phone: catPhones[c.id] || "" }))}
+          email={gymInfo.email || ""}
+          createdAt={gymInfo.createdAt || ""}
+        />
+      )}
 
       {/* Action Buttons */}
       {isEditing && (
-        <div className="self-stretch flex items-center justify-end mt-10 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={() => {
+        <div style={{ animationDelay: "200ms" }} className="self-stretch animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none">
+          <StepFooter
+            resetLabel={lt.cancel}
+            nextLabel={lt.save}
+            onReset={() => {
                 setIsEditing(false);
                 if (gymInfo) {
                   setFormData({
@@ -1269,21 +1041,10 @@ export function InfoTab({ gymId }: InfoTabProps) {
                   }
                 }
               }}
-              className="h-[44px] px-8 rounded-lg border border-[#ececed] bg-white text-[14px] font-medium text-[#101828] hover:bg-slate-50 transition-colors"
-            >
-              {lt.cancel}
-            </button>
-            <button 
-              onClick={handleSave}
-              disabled={isPending || !hasChanges}
-              className={cn(
-                "h-[44px] w-[220px] rounded-lg flex items-center justify-center text-[14px] font-semibold text-white transition-all shadow-sm",
-                hasChanges ? "bg-[#00B4CC] hover:bg-[#009DB3]" : "bg-[#c1c1cc]"
-              )}
-            >
-              {isPending ? <Loader2 size={18} className="animate-spin" /> : lt.save}
-            </button>
-          </div>
+            onNext={handleSave}
+            busy={isPending}
+            idle={!hasChanges}
+          />
         </div>
       )}
 
@@ -1292,6 +1053,98 @@ export function InfoTab({ gymId }: InfoTabProps) {
         onClose={() => setShowSuccessModal(false)}
         message={lt.successMessage}
       />
+    </div>
+  );
+}
+
+type NamedCategory = { id: number; name: string };
+
+function InfoView({
+  lt,
+  name,
+  mainCategories,
+  subCategories,
+  descriptions,
+  fallbackDescription,
+  address,
+  latitude,
+  longitude, phones, email, createdAt
+}: {
+  lt: Record<string, string>;
+  name?: string;
+  mainCategories: NamedCategory[];
+  subCategories: NamedCategory[];
+  descriptions: { id: number; name: string; text: string }[];
+  fallbackDescription: string;
+  address: string;
+  latitude?: number;
+  longitude?: number;
+  phones: { id: number; name: string; phone: string }[];
+  email: string;
+  createdAt: string;
+}) {
+  const empty = <span className="text-[#94a3b8]">{lt.notSpecified}</span>;
+  const filled = phones.filter((p) => p.phone.trim());
+  const samePhone = filled.length > 0 && filled.every((p) => p.phone === filled[0].phone);
+  const phoneView = !filled.length ? empty : samePhone ? filled[0].phone : (
+    <span className="flex flex-col gap-1">
+      {filled.map((p) => (
+        <span key={p.id}><span className="text-[#64748b]">{p.name}:</span> {p.phone}</span>
+      ))}
+    </span>
+  );
+  const chips = (cats: NamedCategory[]) =>
+    cats.length ? (
+      <span className="flex flex-wrap gap-1.5">
+        {cats.map((c) => (
+          <span key={c.id} className="rounded-md bg-[#f1f5f9] px-2 py-0.5 text-[13px] text-[#334155]">{c.name}</span>
+        ))}
+      </span>
+    ) : empty;
+  const written = descriptions.filter((d) => d.text.trim());
+  const about = written.length > 1 ? (
+    <span className="flex flex-col gap-3">
+      {written.map((d) => (
+        <span key={d.id} className="flex flex-col gap-0.5">
+          <span className="text-[12px] font-medium text-[#64748b]">{d.name}</span>
+          <span className="whitespace-pre-line">{d.text}</span>
+        </span>
+      ))}
+    </span>
+  ) : (written[0]?.text || fallbackDescription) ? (
+    <span className="whitespace-pre-line">{written[0]?.text || fallbackDescription}</span>
+  ) : empty;
+  const hasPoint = Boolean(latitude && longitude);
+
+  const rows: [string, React.ReactNode][] = [
+    [lt.gymName, name || empty],
+    [lt.category, chips(mainCategories)],
+    [lt.subcategory, chips(subCategories)],
+    [lt.about, about],
+    [lt.address, address || empty],
+    [lt.phoneNumber, phoneView],
+    [lt.email, email || empty],
+    [lt.creationDate, createdAt || empty],
+  ];
+
+  return (
+    <div className="self-stretch flex flex-col gap-5">
+      <dl className="divide-y divide-[#f1f5f9]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-1 gap-1 py-3 first:pt-0 sm:grid-cols-[200px_1fr] sm:gap-6">
+            <dt className="text-[13px] text-[#64748b]">{label}</dt>
+            <dd className="text-sm leading-6 text-[#0f172a]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {hasPoint ? (
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-[#64748b]">{lt.location}</span>
+          <div className="overflow-hidden rounded-lg border border-[#ececed]">
+            <LocationPickerMap lat={latitude!} lng={longitude!} height="240px" disabled onLocationSelect={() => {}} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

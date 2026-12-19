@@ -1,7 +1,9 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
@@ -14,15 +16,16 @@ import {
   type BmiLeadStatus,
 } from '@/modules/bmi'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { statusBadgeClass, STATUS_DOT, type StatusTone } from '@/components/ui/status-badge'
 
 const PAGE_SIZE = 10
 
-const STATUS_STYLES: Record<BmiLeadStatus, string> = {
-  NEW: 'bg-[#155EEF]',
-  CONTACTING: 'bg-[#AD46FF]',
-  CONTACTED: 'bg-[#EC972F]',
-  CONVERTED: 'bg-[#166728]',
-  CLOSED: 'bg-[#94979C]',
+const STATUS_TONE: Record<BmiLeadStatus, StatusTone> = {
+  NEW: 'info',
+  CONTACTING: 'violet',
+  CONTACTED: 'warning',
+  CONVERTED: 'success',
+  CLOSED: 'neutral',
 }
 
 const STATUSES: BmiLeadStatus[] = ['NEW', 'CONTACTING', 'CONTACTED', 'CONVERTED', 'CLOSED']
@@ -100,31 +103,25 @@ function FilterDropdown({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-12 w-[140px] items-center justify-center gap-3 rounded-xl border border-[#ECECED] bg-white px-3 text-base text-black"
+        aria-expanded={open}
+        className="fn-select justify-between w-[140px]"
       >
         <span className="truncate">{current ? current.label : label}</span>
-        <Image
-          src="/admin-panel-icons/arrow-down.svg"
-          width={20}
-          height={20}
-          alt=""
-          className={cn('shrink-0', open && 'rotate-180')}
-        />
+        <ChevronDown size={14} className="shrink-0" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1 max-h-72 w-64 overflow-auto rounded-xl border border-[#ECECED] bg-white shadow-xl">
+        <div role="listbox" className="fn-menu is-right right-0 w-64">
           <button
             type="button"
             onClick={() => {
               onChange(null)
               setOpen(false)
             }}
-            className={cn(
-              'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-[#FAFAFA]',
-              selected === null && 'font-medium text-[#00B4CC]',
-            )}
+            role="option"
+              aria-selected={selected === null}
+              className="fn-menu-item"
           >
-            <Check size={13} className={cn(selected === null ? 'opacity-100' : 'opacity-0')} />
+            <Check size={14} className={cn('fn-menu-check', !(selected === null) && 'opacity-0')} />
             {label}
           </button>
           {options.map((option) => (
@@ -135,12 +132,11 @@ function FilterDropdown({
                 onChange(option.value)
                 setOpen(false)
               }}
-              className={cn(
-                'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-[#FAFAFA]',
-                selected === option.value && 'font-medium text-[#00B4CC]',
-              )}
+              role="option"
+              aria-selected={selected === option.value}
+              className="fn-menu-item"
             >
-              <Check size={13} className={cn(selected === option.value ? 'opacity-100' : 'opacity-0')} />
+              <Check size={14} className={cn('fn-menu-check', !(selected === option.value) && 'opacity-0')} />
               {option.label}
             </button>
           ))}
@@ -176,12 +172,8 @@ function StatusBadge({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          'inline-flex h-[26px] items-center gap-1 rounded-[20px] px-3 py-1 text-xs font-medium text-white',
-          STATUS_STYLES[status],
-        )}
+        className={cn(statusBadgeClass(STATUS_TONE[status]), 'cursor-pointer transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95')}
       >
-        <span className="size-1.5 rounded-full bg-white" />
         {label}
       </button>
       {open && (
@@ -196,7 +188,7 @@ function StatusBadge({
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]"
             >
-              <span className={cn('size-2 rounded-full', STATUS_STYLES[item])} />
+              <span className={cn('size-2 rounded-[2px]', STATUS_DOT[STATUS_TONE[item]])} />
               {statusLabel(item, t.bmiRequests)}
             </button>
           ))}
@@ -281,17 +273,13 @@ export function BmiRequestsList() {
   const t = useT()
   const copy = t.bmiRequests
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [goalCode, setGoalCode] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(null)
   const [dateFilter, setDateFilter] = useState<DateFilter>(null)
   const [page, setPage] = useState(1)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const debouncedSearch = useDebouncedValue(search.trim())
 
   useEffect(() => {
     setPage(1)
@@ -316,7 +304,6 @@ export function BmiRequestsList() {
 
   const items = leadsQuery.data?.items ?? []
   const total = leadsQuery.data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const people = useMemo(() => {
     const fromStaff = (staffQuery.data?.items ?? [])
@@ -339,11 +326,6 @@ export function BmiRequestsList() {
     updateMutation.mutate({ id, body })
   }
 
-  const pages = useMemo(() => {
-    if (totalPages <= 4) return Array.from({ length: totalPages }, (_, index) => index + 1)
-    const start = Math.min(Math.max(page - 1, 1), Math.max(totalPages - 3, 1))
-    return Array.from({ length: 4 }, (_, index) => start + index).filter((value) => value <= totalPages)
-  }, [page, totalPages])
 
   const columns: AdminDataTableColumn<BmiLead>[] = useMemo(
     () => [
@@ -456,7 +438,7 @@ export function BmiRequestsList() {
       </div>
 
       <div className="flex flex-col flex-wrap gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex h-12 min-w-[240px] max-w-[381px] flex-1 items-center gap-3 rounded-xl border border-[#ECECED] bg-white px-6">
+        <div className="flex h-10 min-w-[240px] max-w-[381px] flex-1 items-center gap-3 rounded-lg border border-[#ECECED] bg-white px-6">
           <Image src="/admin-panel-icons/search-normal.svg" width={24} height={24} alt="" className="shrink-0" />
           <input
             value={search}
@@ -517,41 +499,7 @@ export function BmiRequestsList() {
         emptyDescription={copy.emptyDesc}
       />
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-end gap-4">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-left.svg" width={24} height={24} alt="" />
-          </button>
-          <div className="flex items-start gap-1">
-            {pages.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setPage(item)}
-                className={cn(
-                  'flex size-10 items-center justify-center text-sm font-medium',
-                  item === page ? 'rounded-lg bg-[#00B4CC] text-white' : 'rounded-full text-black',
-                )}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="flex size-10 items-center justify-center rounded-full disabled:opacity-40"
-          >
-            <Image src="/admin-panel-icons/chevron-right.svg" width={24} height={24} alt="" />
-          </button>
-        </div>
-      ) : null}
+      <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { apiGet, apiPatch, apiRequest } from '@/lib/api/client'
 import { DEFAULT_WORKING_HOURS, type Gym, type Review, type Trainer } from '@/lib/gyms-data'
 import type {
+  AdminGymExportItem,
   AdminGymsResponse,
   GetAdminGymsParams,
   GetGymsParams,
@@ -15,8 +16,19 @@ import type {
   GymsResponse,
 } from '@/modules/gyms/types/gym.types'
 
-export function getAdminGyms(params?: GetAdminGymsParams) {
-  return apiGet<AdminGymsResponse>('/api/v1/admin/gyms/list', { params })
+/** Admin gyms table (catalog /admin/v1/gyms: search by name, address or owner; drafts not listed). */
+export async function getAdminGyms({ query, status, sort, page = 1, pageSize = 20 }: GetAdminGymsParams = {}) {
+  const res = await apiGet<AdminGymsResponse>('/api/admin/v1/gyms', {
+    params: { page: page - 1, size: pageSize, search: query || undefined, status, sort },
+  })
+  return { ...res, page }
+}
+
+/** Every gym matching the filters with contact and category data, in one request (for export). */
+export function getAdminGymsExport({ query, status, sort }: Omit<GetAdminGymsParams, 'page' | 'pageSize'> = {}) {
+  return apiGet<AdminGymExportItem[]>('/api/admin/v1/gyms/export', {
+    params: { search: query || undefined, status, sort },
+  })
 }
 
 export async function getGyms(params?: GetGymsParams) {
@@ -145,8 +157,4 @@ export function toggleGymStatus(id: string, enabled: boolean) {
     method: 'PATCH',
     params: { enabled }
   })
-}
-
-export function getGymAdminDetails(id: string | number) {
-  return apiGet<any>(`/api/v1/admin/gyms/${id}/details`)
 }

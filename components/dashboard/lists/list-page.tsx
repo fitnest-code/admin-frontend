@@ -1,5 +1,7 @@
 'use client'
 
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { downloadBlob } from '@/lib/download'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -46,17 +48,12 @@ export function useUrlRange() {
 /** Search, sorting and paging shared by the lists; `filters` are the list's own request parameters. */
 export function useDashboardList<Row, Summary>(list: DashboardListName, filters: object) {
   const [text, setText] = useState('')
-  const [q, setQ] = useState('')
   const [sort, setSort] = useState<string>()
+  const q = useDebouncedValue(text.trim())
   const key = JSON.stringify([filters, q, sort])
   // A page number only means something for the filters it was chosen under.
   const [paging, setPaging] = useState({ key, page: 1 })
   const page = paging.key === key ? paging.page : 1
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQ(text.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [text])
 
   const params = { ...filters, q: q || undefined, sort }
   return {
@@ -160,12 +157,7 @@ function ExportButton({ list, params }: { list: 'payments' | 'refunds'; params: 
     try {
       const csv = await fetchDashboardCsv(list, params)
       // Reading the response drops the mark that tells Excel the file is UTF-8, so it is put back.
-      const url = URL.createObjectURL(new Blob([`﻿${csv.replace(/^﻿/, '')}`], { type: 'text/csv;charset=utf-8' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${list}_${lastDays(1).dateTo}.csv`
-      link.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(`${list}_${lastDays(1).dateTo}.csv`, `\uFEFF${csv.replace(/^\uFEFF/, '')}`, 'text/csv;charset=utf-8')
       setState('idle')
     } catch {
       setState('failed')

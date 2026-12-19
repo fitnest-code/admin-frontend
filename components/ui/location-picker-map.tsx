@@ -19,11 +19,8 @@ const LocationPickerMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        className="flex items-center justify-center bg-gray-50 rounded-xl border border-[#ececed] animate-pulse"
-        style={{ height: "350px", width: "100%" }}
-      >
-        <span className="text-sm text-gray-400">Xəritə yüklənir...</span>
+      <div className="flex h-[350px] w-full animate-pulse items-center justify-center rounded-[6px] bg-[#f4f6f8]">
+        <span className="text-[13px] text-[#94a3b8]">Xəritə yüklənir...</span>
       </div>
     ),
   }

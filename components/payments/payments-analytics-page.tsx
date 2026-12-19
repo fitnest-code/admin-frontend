@@ -1,5 +1,6 @@
 'use client'
 
+import { TablePagination } from '@/components/ui/table-pagination'
 import { useMemo, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar as DatePicker } from '@/components/ui/calendar'
 import { addMonths, format, getMonth, getYear, setMonth, setYear } from 'date-fns'
@@ -20,7 +22,7 @@ import type { DateRange } from 'react-day-picker'
 import {
   usePaymentsAnalytics,
   useRequestTransfer,
-  useAdminPaymentsHistory,
+  useAdminPaymentsPage,
   type PaymentRecordResponse,
 } from '@/lib/query/use-payments-analytics'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
@@ -181,6 +183,7 @@ function getRangeDateValues(range?: DateRange) {
 }
 
 import { useT } from '@/lib/i18n'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 
 function FinanceTabs({ active, onChange }: { active: FinanceTab; onChange: (tab: FinanceTab) => void }) {
   const t = useT()
@@ -374,16 +377,7 @@ function ApplyButton() {
 }
 
 function StatusPill({ label, color }: { label: string; color: 'red' | 'green' }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-7 items-center justify-center rounded-full px-3 text-[11px] font-semibold text-white',
-        color === 'green' ? 'bg-[#438b58]' : 'bg-[#d15d63]',
-      )}
-    >
-      {label}
-    </span>
-  )
+  return <StatusBadge tone={color === 'green' ? 'success' : 'danger'}>{label}</StatusBadge>
 }
 
 function TrendBadge({ value, positive = false }: { value: string; positive?: boolean }) {
@@ -800,24 +794,15 @@ function ReportTabContent({
   )
 }
 
-function getPaginationPages(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1)
-  }
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis', totalPages]
-  }
-  if (currentPage >= totalPages - 3) {
-    return [1, 'ellipsis', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
-  }
-  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages]
-}
-
 /** The backend sends "dd/MM/yyyy HH:mm" in its own time zone, UTC. */
 function parseOccurredAt(value: string) {
   const [day, month, year, hour, minute] = value.split(/\D/).map(Number)
   return new Date(Date.UTC(year, month - 1, day, hour, minute))
 }
+
+/** Local calendar day as yyyy-mm-dd (the backend reads date-only bounds as whole days). */
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   const [showFilter, setShowFilter] = useState(false)
@@ -831,44 +816,19 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
   const [currentPage, setCurrentPage] = useState(1)
   const PER_PAGE = 10
 
-  const { data: paymentsList, isLoading } = useAdminPaymentsHistory()
-
-  const rows = paymentsList ?? []
-  const filteredRows = useMemo(() => {
-    return rows.filter((item) => {
-      if (kind !== 'all' && item.cardBrand && !item.cardBrand.toLowerCase().includes(kind.toLowerCase())) return false
-      if (status !== 'all' && item.status && !item.status.toLowerCase().includes(status.toLowerCase())) return false
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const matchOwner = item.owner?.toLowerCase().includes(q)
-        const matchId = [item.transactionId, item.orderId, item.rrn].some((id) => id?.toLowerCase().includes(q))
-        const matchPan = item.maskedPan?.toLowerCase().includes(q)
-        const matchDesc = item.description?.toLowerCase().includes(q)
-        if (!matchOwner && !matchId && !matchPan && !matchDesc) return false
-      }
-      if (startDate && item.occurredAt) {
-        if (parseOccurredAt(item.occurredAt) < startDate) return false
-      }
-      if (endDate && item.occurredAt) {
-        const end = new Date(endDate)
-        end.setHours(23, 59, 59, 999)
-        if (parseOccurredAt(item.occurredAt) > end) return false
-      }
-      return true
-    })
-  }, [rows, kind, status, searchQuery, startDate, endDate])
-
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PER_PAGE))
-  const paginationPages = useMemo(() => getPaginationPages(currentPage, totalPages), [currentPage, totalPages])
-
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * PER_PAGE
-    return filteredRows.slice(start, start + PER_PAGE)
-  }, [filteredRows, currentPage])
-
-  const totalSum = useMemo(() => {
-    return filteredRows.reduce((acc, curr) => acc + (curr.amount || 0), 0)
-  }, [filteredRows])
+  // Filtering, search, paging and the total all run in payment-backend; search waits for typing to pause.
+  const debouncedSearch = useDebouncedValue(searchQuery.trim())
+  const { data: paymentsPage, isLoading } = useAdminPaymentsPage({
+    page: currentPage,
+    size: PER_PAGE,
+    search: debouncedSearch || undefined,
+    status: status !== 'all' ? status : undefined,
+    cardBrand: kind !== 'all' ? kind : undefined,
+    from: startDate ? isoDay(startDate) : undefined,
+    to: endDate ? isoDay(endDate) : undefined,
+  })
+  const paginatedRows = paymentsPage?.items ?? []
+  const totalSum = paymentsPage?.totalAmount ?? 0
 
   const expandedRow = expanded !== null ? paginatedRows.find((row) => row.paymentId === expanded) : undefined
 
@@ -1024,6 +984,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               placeholder="Axtarış"
+              maxLength={100}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)
@@ -1031,8 +992,8 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
               }}
               className="h-10 sm:h-11 rounded-lg sm:rounded-xl border border-[#ececed] bg-[#fafafa] px-3.5 text-sm text-[#101828] outline-none placeholder:text-[#9ca3af] focus:border-[#00b4cc] focus:bg-white transition-all"
             />
-            <DateFieldPicker value={startDate} onChange={setStartDate} placeholder="Başlanğıc tarixi" />
-            <DateFieldPicker value={endDate} onChange={setEndDate} placeholder="Bitiş tarixi" />
+            <DateFieldPicker value={startDate} onChange={(d) => { setStartDate(d); setCurrentPage(1) }} placeholder="Başlanğıc tarixi" />
+            <DateFieldPicker value={endDate} onChange={(d) => { setEndDate(d); setCurrentPage(1) }} placeholder="Bitiş tarixi" />
             <SelectFilter
               value={kind}
               onChange={(v) => {
@@ -1109,45 +1070,7 @@ function PaymentHistoryTab({ periodRange }: { periodRange?: DateRange }) {
         </div>
       ) : null}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-1 border-t border-[#ececed] px-4 py-3 bg-white">
-          <button
-            type="button"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-[#4b5563] hover:bg-[#f3f4f6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer mr-1"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          {paginationPages.map((item, idx) =>
-            item === 'ellipsis' ? (
-              <span key={`ellipsis-${idx}`} className="px-2 text-sm text-[#9ca3af] font-bold select-none">
-                ...
-              </span>
-            ) : (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setCurrentPage(item)}
-                className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors cursor-pointer',
-                  item === currentPage ? 'bg-[#00b4cc] text-white font-semibold' : 'text-[#4b5563] hover:bg-[#f3f4f6]',
-                )}
-              >
-                {item}
-              </button>
-            ),
-          )}
-          <button
-            type="button"
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-[#4b5563] hover:bg-[#f3f4f6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ml-1"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
+      <TablePagination total={paymentsPage?.total ?? 0} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />
 
       <div className="flex items-center justify-end px-4 py-3 text-[18px] font-medium text-[#001028]">
         Cəmi: {totalSum.toFixed(2)} AZN

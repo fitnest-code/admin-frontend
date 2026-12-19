@@ -1,108 +1,69 @@
 'use client'
 
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { Search, Plus, ChevronDown, Trash2, Check, MoreVertical, Upload, Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { SORT_OPTIONS } from '@/lib/gyms-data'
-import { useAdminGymsQuery, useToggleGymStatus, type AdminGymListItem, type AdminGymSort } from '@/modules/gyms'
-import { getAdminGyms, getGymAdminDetails } from '@/modules/gyms/api/gyms.service'
-import { GymStatusToggle } from './gym-status-toggle'
-import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
+import { FilePen, Plus } from 'lucide-react'
+import { useAdminGymsQuery, type AdminGymListItem, type AdminGymSort, type AdminGymStatusFilter } from '@/modules/gyms'
+import { getAdminGymsExport } from '@/modules/gyms/api/gyms.service'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { ExportGymsModal, type ExportFormat, type ExportScope } from './modals/export-gyms-modal'
-import { useDeleteGym } from '@/lib/query/gym-query'
-import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
-import { useGymStore } from '@/lib/store/gym-store'
+import { hasGymDraft, useGymStore } from '@/lib/store/gym-store'
+import { ConfirmDeleteModal } from './modals/confirm-delete-modal'
 import { useT } from '@/lib/i18n'
-import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
+import { AdminDataTable, type AdminDataTableColumn, TableEmptyState } from '@/components/ui/admin-data-table'
+import { toCsv } from '@/lib/csv'
+import { downloadBlob } from '@/lib/download'
+import { toast } from 'sonner'
+
+// Backend export cap.
+const EXPORT_LIMIT = 5000
 
 const PER_PAGE = 10
 
-function extractGymCategories(g: AdminGymListItem, details?: any) {
-  let mainCat = '-'
-  let subCatsStr = '-'
-
-  if (details) {
-    if (details.mainCategories && details.mainCategories.length > 0) {
-      mainCat = details.mainCategories.map((c: any) => c.name).join(', ')
-    } else if (details.category?.name) {
-      mainCat = details.category.name
-    } else if (details.categoryName) {
-      mainCat = details.categoryName
-    } else if (details.categories && details.categories.length > 0) {
-      mainCat = details.categories[0].name
-    } else if (details.descriptions && details.descriptions.length > 0) {
-      mainCat = details.descriptions[0].categoryName
-    }
-
-    if (details.subCategories && details.subCategories.length > 0) {
-      subCatsStr = details.subCategories.map((c: any) => (typeof c === 'string' ? c : c.name)).join(', ')
-    } else if (details.subCategory?.name) {
-      subCatsStr = details.subCategory.name
-    } else if (details.categories && details.categories.length > 1) {
-      subCatsStr = details.categories.slice(1).map((c: any) => c.name).join(', ')
-    } else if (details.descriptions && details.descriptions.length > 1) {
-      subCatsStr = details.descriptions.slice(1).map((d: any) => d.categoryName).filter(Boolean).join(', ')
-    }
-  }
-
-  if (mainCat === '-' || !mainCat) {
-    mainCat = (g as any).mainCategoryName || (g as any).categoryName || '-'
-  }
-  if (subCatsStr === '-' || !subCatsStr) {
-    if ((g as any).subCategoryName) {
-      subCatsStr = (g as any).subCategoryName
-    } else if (Array.isArray((g as any).subCategories) && (g as any).subCategories.length > 0) {
-      subCatsStr = (g as any).subCategories.map((c: any) => (typeof c === 'string' ? c : c.name)).join(', ')
-    }
-  }
-
-  return {
-    mainCat: mainCat || '-',
-    subCats: subCatsStr || '-',
-  }
+// Header click cycles A→Z, Z→A, then back to the default (newest first).
+const COLUMN_SORT: Partial<Record<string, [AdminGymSort, AdminGymSort]>> = {
+  name: ['name_asc', 'name_desc'],
+  owner: ['owner_asc', 'owner_desc'],
 }
 
 export function GymsList() {
   const t = useT()
   const router = useRouter()
-  const deleteGym = useDeleteGym()
-  const toggleStatus = useToggleGymStatus()
+
+  // The wizard draft lives in localStorage; read it after mount so server and client render the same.
+  const draftStore = useGymStore()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const draft = mounted && hasGymDraft(draftStore)
+  const draftSteps = draftStore.completedSteps.length
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const startNewGym = () => {
+    if (!draft) draftStore.resetGym()
+    router.push('/gyms/new')
+  }
 
   const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [sortValue, setSortValue] = useState<AdminGymSort>('newest')
-  const [sortOpen, setSortOpen] = useState(false)
-  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [statusFilter, setStatusFilter] = useState<AdminGymStatusFilter | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
 
   // Selection states
   const [selected, setSelected] = useState<Map<number, AdminGymListItem>>(new Map())
-  const [isSelectingAll, setIsSelectingAll] = useState(false)
+  // Header checkbox selects every gym matching the filters without loading them.
+  const [allMatching, setAllMatching] = useState(false)
 
   // Export modal state
   const [exportModalOpen, setExportModalOpen] = useState(false)
 
-  const [modalConfig, setModalConfig] = useState<{ isOpen: boolean; message: string; type: 'success' | 'error' }>({
-    isOpen: false,
-    message: '',
-    type: 'success',
-  })
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
-    return () => window.clearTimeout(timer)
-  }, [query])
+  const debouncedQuery = useDebouncedValue(query.trim())
 
   const gymsQuery = useAdminGymsQuery({
     query: debouncedQuery || undefined,
+    status: statusFilter ?? undefined,
     sort: sortValue,
     page: currentPage,
     pageSize: PER_PAGE,
@@ -111,58 +72,34 @@ export function GymsList() {
   // Clear selections when page or search/sort filters change
   useEffect(() => {
     setSelected(new Map())
-  }, [currentPage, debouncedQuery, sortValue])
+    setAllMatching(false)
+  }, [currentPage, debouncedQuery, sortValue, statusFilter])
 
-  const sortRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (sortRef.current && !sortRef.current.contains(e.target as Node)) setSortOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
+  const listFilters = { query: debouncedQuery || undefined, status: statusFilter ?? undefined, sort: sortValue }
   const gyms = gymsQuery.data?.items ?? []
   const total = gymsQuery.data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE))
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
 
-  const allOnPage = gyms.length > 0 && gyms.every((gym) => selected.has(gym.id))
+  const allOnPage = allMatching || (gyms.length > 0 && gyms.every((gym) => selected.has(gym.id)))
   const selectedList = Array.from(selected.values())
+  const selectedCount = allMatching ? total : selected.size
 
-  async function toggleAll() {
-    if (allOnPage) {
-      setSelected((prev) => {
-        const next = new Map(prev)
-        gyms.forEach((gym) => next.delete(gym.id))
-        return next
-      })
-    } else {
-      setIsSelectingAll(true)
-      try {
-        const res = await getAdminGyms({
-          query: debouncedQuery || undefined,
-          sort: sortValue,
-          page: 1,
-          pageSize: 100000,
-        })
-        const allItems = res?.items ?? []
-        setSelected((prev) => {
-          const next = new Map(prev)
-          allItems.forEach((gym) => {
-            next.set(gym.id, gym)
-          })
-          return next
-        })
-      } catch (err) {
-        console.error('Failed to select all gyms:', err)
-      } finally {
-        setIsSelectingAll(false)
-      }
-    }
+  function clearSelection() {
+    setSelected(new Map())
+    setAllMatching(false)
+  }
+
+  function toggleAll() {
+    if (allOnPage) clearSelection()
+    else setAllMatching(true)
   }
 
   function toggleOne(gym: AdminGymListItem) {
+    if (allMatching) {
+      // Leaving "all matching" mode: keep the current page checked except this row.
+      setAllMatching(false)
+      setSelected(new Map(gyms.filter((g) => g.id !== gym.id).map((g) => [g.id, g])))
+      return
+    }
     setSelected((prev) => {
       const next = new Map(prev)
       if (next.has(gym.id)) {
@@ -185,6 +122,7 @@ export function GymsList() {
         minWidth: 140,
         maxWidth: 420,
         flex: true,
+        sortable: true,
         render: (gym) => (
           <span className="block truncate" title={gym.name}>
             {gym.name}
@@ -199,8 +137,8 @@ export function GymsList() {
         maxWidth: 480,
         flex: true,
         render: (gym) => (
-          <span className="block truncate" title={gym.fullAddress}>
-            {gym.fullAddress}
+          <span className="block truncate" title={gym.fullAddress ?? undefined}>
+            {gym.fullAddress || '—'}
           </span>
         ),
       },
@@ -210,11 +148,15 @@ export function GymsList() {
         defaultWidth: 180,
         minWidth: 120,
         maxWidth: 320,
-        render: (gym) => (
-          <span className="block truncate" title={gym.ownerName || ''}>
-            {gym.ownerName || ''}
-          </span>
-        ),
+        sortable: true,
+        render: (gym) =>
+          gym.ownerName ? (
+            <span className="block truncate" title={gym.ownerName}>
+              {gym.ownerName}
+            </span>
+          ) : (
+            <span className="text-[#94a3b8]">—</span>
+          ),
       },
       {
         id: 'status',
@@ -222,209 +164,82 @@ export function GymsList() {
         defaultWidth: 120,
         minWidth: 100,
         maxWidth: 180,
-        render: (gym) => (
-          <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-            <GymStatusToggle
-              active={gym.status === 'ACTIVE'}
-              onToggle={() => handleToggle(gym.id, gym.status === 'ACTIVE')}
-            />
-          </div>
-        ),
-      },
-      {
-        id: 'actions',
-        label: t.gyms.more,
-        defaultWidth: 80,
-        minWidth: 72,
-        maxWidth: 120,
-        reorderable: false,
-        hideable: false,
-        render: (gym) => (
-          <div className="relative flex justify-center" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground transition-all duration-200 outline-none cursor-pointer"
-                  aria-label={t.gyms.more}
-                >
-                  <MoreVertical size={20} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-[180px] flex flex-col gap-3 rounded-[12px] border border-[#ECECED] bg-white p-3 shadow-lg"
-              >
-                <DropdownMenuItem
-                  onClick={() => setDeleteId(gym.id)}
-                  className="flex w-full items-center gap-2 text-base font-normal text-[#F10303] hover:opacity-70 transition-opacity cursor-pointer focus:bg-transparent px-0 py-0"
-                >
-                  <Trash2 size={16} />
-                  <span className="leading-none">{t.common.delete}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
+        render: (gym) =>
+          gym.status === 'ACTIVE' ? (
+            <StatusBadge tone="success">{t.gyms.active}</StatusBadge>
+          ) : (
+            <StatusBadge tone="danger">{t.gyms.inactive}</StatusBadge>
+          ),
       },
     ],
-  // handleToggle is stable enough for column defs; eslint would warn on exhaustive deps
-  // eslint-disable-next-line react-hooks/exhaustive-deps
     [t],
   )
 
-  function handleToggle(id: number, currentEnabled: boolean) {
-    toggleStatus.mutate(
-      { id: String(id), enabled: !currentEnabled },
-      {
-        onSuccess: () => {
-          setModalConfig({ isOpen: true, message: t.gyms.statusUpdated, type: 'success' })
-        },
-        onError: () => {
-          setModalConfig({ isOpen: true, message: t.gyms.statusUpdateFailed, type: 'error' })
-        },
-      }
-    )
-  }
-
-  function handleDelete() {
-    if (!deleteId) return
-    deleteGym.mutate(deleteId, {
-      onSuccess: () => {
-        setDeleteId(null)
-        setModalConfig({ isOpen: true, message: t.gyms.deleted, type: 'success' })
+  const sortableColumns = tableColumns.map((column) => {
+    const pair = COLUMN_SORT[column.id]
+    if (!pair) return column
+    const [asc, desc] = pair
+    return {
+      ...column,
+      sortState: sortValue === asc ? ('asc' as const) : sortValue === desc ? ('desc' as const) : ('none' as const),
+      onSort: () => {
+        setSortValue(sortValue === asc ? desc : sortValue === desc ? 'newest' : asc)
+        setCurrentPage(1)
       },
-      onError: (error: any) => {
-        let msg = error?.message || t.gyms.deleteFailed
-        if (error?.response?.data?.error?.details?.dependencies?.length) {
-          const deps = error.response.data.error.details.dependencies.map((d: any) => d.reason).join(', ')
-          msg = `${t.gyms.cannotDeletePrefix}${deps}`
-        } else if (error?.response?.data?.error?.message) {
-          msg = error.response.data.error.message
-        }
-        setModalConfig({ isOpen: true, message: msg, type: 'error' })
-      },
-    })
-  }
-
-  const getSortLabel = (val: string) => {
-    switch (val) {
-      case 'newest':
-        return t.gyms.sortNewest
-      case 'name_asc':
-        return t.gyms.sortNameAsc
-      case 'name_desc':
-        return t.gyms.sortNameDesc
-      case 'deactivated':
-        return t.gyms.sortDeactivated
-      case 'address_asc':
-        return t.gyms.sortAddressAsc
-      default:
-        return val
     }
-  }
+  })
 
   async function handleExecuteExport(format: ExportFormat, scope: ExportScope) {
-    let exportItems: AdminGymListItem[] = []
-    if (scope === 'selected') {
-      exportItems = selectedList
-    } else {
-      if (total > 0 && gyms.length === total) {
-        exportItems = gyms
-      } else {
-        const res = await getAdminGyms({
-          query: debouncedQuery || undefined,
-          sort: sortValue,
-          page: 1,
-          pageSize: 100000,
-        })
-        exportItems = res?.items ?? gyms
-      }
-    }
-
+    const all = await getAdminGymsExport(listFilters)
+    const exportItems = scope === 'selected' && !allMatching ? all.filter((g) => selected.has(g.id)) : all
     if (exportItems.length === 0) return
-
-    // Fetch detailed info for each gym to populate categories, subcategories, contact info
-    const detailedGyms = await Promise.all(
-      exportItems.map(async (g) => {
-        try {
-          const details = await getGymAdminDetails(g.id)
-          return { g, details }
-        } catch {
-          return { g, details: null }
-        }
-      })
-    )
+    if (all.length >= EXPORT_LIMIT) toast.warning(`Yalnız ilk ${EXPORT_LIMIT} zal ixrac edildi (cəmi ${total}).`)
 
     const dateStr = new Date().toISOString().slice(0, 10)
 
     if (format === 'csv') {
       const headers = ['ID', 'Zal adı', 'Ana kateqoriya', 'Alt kateqoriyalar', 'Ünvan', 'Telefon', 'Email', 'Məsul şəxs', 'Status']
-      const rows = detailedGyms.map(({ g, details }) => {
-        const { mainCat, subCats } = extractGymCategories(g, details)
-        return [
-          g.id,
-          g.name || details?.name || '',
-          mainCat,
-          subCats,
-          g.fullAddress || details?.address || '',
-          details?.phone || '',
-          details?.email || '',
-          g.ownerName || '',
-          g.status === 'ACTIVE' ? 'Aktiv' : 'Deaktiv',
-        ]
-      })
-      const csvContent = [headers, ...rows]
-        .map((row) => row.map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','))
-        .join('\n')
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `gyms_${dateStr}.csv`)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      const rows = exportItems.map((g) => [
+        g.id,
+        g.name,
+        g.mainCategories.join(', ') || '-',
+        g.subCategories.join(', ') || '-',
+        g.fullAddress ?? '',
+        g.phone ?? '',
+        g.email ?? '',
+        g.ownerName ?? '',
+        g.status === 'ACTIVE' ? 'Aktiv' : 'Deaktiv',
+      ])
+      downloadBlob(`gyms_${dateStr}.csv`, '\uFEFF' + toCsv([headers, ...rows]), 'text/csv;charset=utf-8;')
     } else if (format === 'json') {
-      const exportData = detailedGyms.map(({ g, details }) => {
-        const { mainCat, subCats } = extractGymCategories(g, details)
-        return {
-          id: g.id,
-          name: g.name || details?.name,
-          mainCategory: mainCat,
-          subCategories: subCats,
-          address: g.fullAddress || details?.address,
-          phone: details?.phone || '',
-          email: details?.email || '',
-          owner: g.ownerName,
-          status: g.status,
-        }
-      })
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `gyms_${dateStr}.json`)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      const exportData = exportItems.map((g) => ({
+        id: g.id,
+        name: g.name,
+        mainCategory: g.mainCategories.join(', ') || '-',
+        subCategories: g.subCategories.join(', ') || '-',
+        address: g.fullAddress,
+        phone: g.phone ?? '',
+        email: g.email ?? '',
+        owner: g.ownerName,
+        status: g.status,
+      }))
+      downloadBlob(`gyms_${dateStr}.json`, JSON.stringify(exportData, null, 2), 'application/json;charset=utf-8;')
     } else if (format === 'pdf') {
       const printWindow = window.open('', '_blank')
       if (!printWindow) return
 
       const formattedDate = new Date().toLocaleDateString('az-AZ')
-      const rowsHtml = detailedGyms
-        .map(({ g, details }, idx) => {
-          const { mainCat, subCats } = extractGymCategories(g, details)
+      const rowsHtml = exportItems
+        .map((g, idx) => {
+          const mainCat = g.mainCategories.join(', ') || '-'
+          const subCats = g.subCategories.join(', ') || '-'
           return `
           <tr style="background-color: ${idx % 2 === 0 ? '#ffffff' : '#f9fafb'}; border-bottom: 1px solid #e5e7eb;">
             <td style="padding: 10px 12px; font-size: 12px; color: #111827;">${g.id}</td>
-            <td style="padding: 10px 12px; font-size: 12px; font-weight: 600; color: #111827;">${escapeHtml(g.name || details?.name)}</td>
+            <td style="padding: 10px 12px; font-size: 12px; font-weight: 600; color: #111827;">${escapeHtml(g.name)}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #008799; font-weight: 500;">${escapeHtml(mainCat)}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #4b5563;">${escapeHtml(subCats)}</td>
-            <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.fullAddress || details?.address)}</td>
+            <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.fullAddress ?? '')}</td>
             <td style="padding: 10px 12px; font-size: 12px; color: #374151;">${escapeHtml(g.ownerName || '-')}</td>
             <td style="padding: 10px 12px; font-size: 12px; text-align: center;">
               <span style="display: inline-block; padding: 3px 8px; border-radius: 9999px; font-size: 10px; font-weight: 600; text-transform: uppercase; ${
@@ -513,119 +328,104 @@ export function GymsList() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-1 min-w-55 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-          <Search size={14} className="shrink-0 text-muted-foreground" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setCurrentPage(1)
-            }}
-            placeholder={t.gyms.searchToolbarPlaceholder}
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-          />
-        </div>
-
-        <div ref={sortRef} className="relative">
-          <button
-            onClick={() => setSortOpen((p) => !p)}
-            className={cn(
-              'flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-[#00B4CC] hover:text-[#00B4CC]',
-              sortOpen && 'border-[#00B4CC] text-[#00B4CC]'
-            )}
-          >
-            {t.gyms.sort}
-            <ChevronDown size={14} className={cn('transition-transform', sortOpen && 'rotate-180')} />
-          </button>
-          {sortOpen && (
-            <ul className="absolute right-0 z-50 mt-1.5 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-              {SORT_OPTIONS.map((opt) => (
-                <li
-                  key={opt.value}
-                  onClick={() => {
-                    setSortValue(opt.value as AdminGymSort)
-                    setSortOpen(false)
-                    setCurrentPage(1)
-                  }}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors',
-                    opt.value === sortValue
-                      ? 'bg-[#00B4CC26] text-[#00B4CC] font-medium'
-                      : 'text-foreground hover:bg-secondary'
-                  )}
-                >
-                  {getSortLabel(opt.value)}
-                  {opt.value === sortValue && <Check size={13} />}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <ListSearch
+          value={query}
+          onChange={(value) => {
+            setQuery(value)
+            setCurrentPage(1)
+          }}
+          placeholder={t.gyms.searchToolbarPlaceholder}
+        />
+        <FilterMenu
+          label={t.gyms.status}
+          options={[
+            { value: 'ACTIVE' as const, label: t.gyms.active },
+            { value: 'INACTIVE' as const, label: t.gyms.inactive },
+          ]}
+          selected={statusFilter}
+          onChange={(value) => {
+            setStatusFilter(value)
+            setCurrentPage(1)
+          }}
+        />
 
         {/* New Gym Button */}
         <button
-          onClick={() => {
-            useGymStore.getState().resetGym()
-            router.push('/gyms/new')
-          }}
-          className="flex items-center gap-2 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white hover:bg-[#008799] transition-colors cursor-pointer"
+          type="button"
+          onClick={startNewGym}
+          className={`flex h-[40px] cursor-pointer items-center gap-2 rounded-[6px] px-4 text-sm font-semibold text-white transition-colors ${draft ? 'bg-[#f59e0b] hover:bg-[#d97706]' : 'bg-[#00B4CC] hover:bg-[#008799]'}`}
         >
-          <Plus size={15} />
-          {t.gyms.newGym}
+          {draft ? <FilePen size={15} /> : <Plus size={15} />}
+          {draft ? 'Qaralamaya davam et' : t.gyms.newGym}
         </button>
       </div>
 
-      {/* Selected Items Bulk Actions Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 w-full transition-all duration-300 bg-white/50 p-2 rounded-lg border border-dashed border-[#00B4CC]/20">
-        <div className="flex items-center px-2">
-          <span className="text-[14px] font-medium text-foreground">
-            {t.modals?.selectedCount ? t.modals.selectedCount.replace('{count}', String(selected.size)) : `${selected.size} zal seçildi`}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-[13.4px]">
-          <button
-            onClick={() => setExportModalOpen(true)}
-            className="flex h-[40px] min-w-[110px] w-fit items-center justify-center gap-2 rounded-lg border border-[#00B4CC]/40 bg-white text-foreground hover:bg-[#00B4CC]/5 hover:border-[#00B4CC] px-4 text-sm font-medium transition-all duration-200 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap"
-          >
-            <Image src="/export-icon.svg" width={18} height={18} alt="" className="shrink-0" />
-            <span>Export</span>
+      {draft ? (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] border border-[#f59e0b]/35 bg-[#fffbeb] px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[14px] font-semibold text-[#14234b]">
+              Yarımçıq zal: {draftStore.step1Data?.name?.trim() || 'Adsız zal'}
+            </span>
+            <span className="text-[12.5px] text-[#92400e]">
+              {draftSteps} / 7 addım tamamlanıb · zal hələ yaradılmayıb, qaralama bu cihazda saxlanılır
+            </span>
+          </div>
+          <button type="button" onClick={() => setDiscardOpen(true)} className="h-9 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium text-[#b45309] transition-colors hover:bg-[#f59e0b]/12">
+            Qaralamanı sil
           </button>
         </div>
-      </div>
+      ) : null}
+
+      {discardOpen ? (
+        <ConfirmDeleteModal
+          name={draftStore.step1Data?.name?.trim() || 'Adsız zal'}
+          description="Qaralamadakı bütün məlumatlar silinəcək. Bu əməliyyatı geri qaytarmaq olmaz."
+          onConfirm={() => {
+            draftStore.resetGym()
+            setDiscardOpen(false)
+          }}
+          onCancel={() => setDiscardOpen(false)}
+        />
+      ) : null}
 
       {!gymsQuery.isLoading && gyms.length === 0 ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <p className="text-sm font-semibold text-foreground">{t.common.noData}</p>
-            <button
+        <div className="fn-table fn-table-card w-full">
+          <TableEmptyState
+            title={t.common.noData}
+            description="Axtarışı və ya filtrləri dəyişin, ya da yeni zal əlavə edin."
+            action={<button
               type="button"
-              onClick={() => {
-                useGymStore.getState().resetGym()
-                router.push('/gyms/new')
-              }}
+              onClick={startNewGym}
               className="inline-flex items-center gap-2 rounded-lg bg-[#00B4CC] px-4 py-2 text-sm font-semibold text-white hover:bg-[#008799] transition-colors cursor-pointer"
             >
               <Plus size={15} />
               {t.gyms.addNewGym}
-            </button>
-          </div>
+            </button>}
+          />
         </div>
       ) : (
         <AdminDataTable
           storageKey="gyms"
-          columns={tableColumns}
+          columns={sortableColumns}
           rows={gyms}
           getRowId={(row) => row.id}
           isLoading={gymsQuery.isLoading}
           emptyTitle={t.common.noData}
           onRowClick={(gym) => router.push(`/gyms/${gym.id}`)}
+          selectedCount={selectedCount}
+          selectedLabel={t.gyms.selectedCount.replace('{count}', String(selectedCount))}
+          onClearSelection={clearSelection}
+          selectionActions={
+            <button type="button" onClick={() => setExportModalOpen(true)} className="fn-control">
+              <Image src="/export-icon.svg" width={15} height={15} alt="" />
+              <span>Export</span>
+            </button>
+          }
           selection={{
             headerChecked: allOnPage,
             headerIndeterminate: someOnPage && !allOnPage,
             onToggleAll: toggleAll,
-            isSelectingAll,
-            isRowSelected: (id) => selected.has(Number(id)),
+            isRowSelected: (id) => allMatching || selected.has(Number(id)),
             onToggleRow: (id) => {
               const gym = gyms.find((g) => g.id === Number(id))
               if (gym) toggleOne(gym)
@@ -634,49 +434,17 @@ export function GymsList() {
         />
       )}
 
-      {totalPages > 1 && !gymsQuery.isLoading && gyms.length > 0 && (
-        <div className="flex items-center justify-center gap-1 border border-border rounded-lg px-4 py-4 bg-card">
-          {pages.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setCurrentPage(p)}
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors cursor-pointer',
-                p === currentPage ? 'bg-[#00B4CC] text-white' : 'text-foreground hover:bg-secondary',
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {deleteId !== null && (
-        <ConfirmDeleteModal
-          name={gyms.find((g) => g.id === deleteId)?.name ?? ''}
-          onConfirm={handleDelete}
-          onCancel={() => setDeleteId(null)}
-          isLoading={deleteGym.isPending}
-        />
-      )}
+      {!gymsQuery.isLoading && <TablePagination total={total} page={currentPage} perPage={PER_PAGE} onChange={setCurrentPage} />}
 
       <ExportGymsModal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
-        selectedGyms={selectedList}
+        selectedGyms={allMatching ? [] : selectedList}
         totalGymsCount={total}
         onExecuteExport={handleExecuteExport}
       />
 
       {gymsQuery.isError && <p className="text-sm text-red-500">{t.gyms.loadFailed}</p>}
-
-      <SuccessAnimationModal
-        isOpen={modalConfig.isOpen}
-        onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
-        message={modalConfig.message}
-        type={modalConfig.type}
-      />
     </div>
   )
 }

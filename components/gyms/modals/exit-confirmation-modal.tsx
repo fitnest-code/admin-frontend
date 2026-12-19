@@ -1,52 +1,51 @@
 'use client'
 
-import { X, AlertTriangle } from 'lucide-react'
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../wizard/wizard-ui'
 
 interface ExitConfirmationModalProps {
-  onConfirm: () => void
+  /** Leave and keep the draft on this device. */
+  onKeep: () => void
+  /** Leave and throw the draft away. */
+  onDiscard: () => void
   onCancel: () => void
 }
 
-export function ExitConfirmationModal({ onConfirm, onCancel }: ExitConfirmationModalProps) {
-  return (
+export function ExitConfirmationModal({ onKeep, onDiscard, onCancel }: ExitConfirmationModalProps) {
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [onCancel])
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-[#0b1a2b]/45 p-4 backdrop-blur-[2px]"
       onClick={(e) => e.target === e.currentTarget && onCancel()}
-      role="dialog"
-      aria-modal="true"
     >
-      <div className="w-full max-w-sm rounded-2xl bg-card border border-border shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-amber-50/50">
-          <div className="flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amber-500" />
-            <h2 className="text-sm font-bold text-foreground">Diqqət</h2>
-          </div>
-          <button onClick={onCancel} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
-            <X size={15} />
+      <div role="dialog" aria-modal="true" aria-labelledby="exit-draft-title" className="w-full max-w-[440px] overflow-hidden rounded-[6px] border border-[#e6ebf0] bg-white shadow-[0_24px_60px_-20px_rgba(2,22,42,0.35)]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#eef1f4] px-5 py-4">
+          <h2 id="exit-draft-title" className="text-[16px] font-semibold text-[#14234b]">Yaratmanı sonra davam etdirin?</h2>
+          <button type="button" onClick={onCancel} aria-label="Bağla" className="flex size-8 cursor-pointer items-center justify-center rounded-[4px] text-[#476c8c] transition-colors hover:bg-[#f0f3f6] hover:text-[#14234b]">
+            <X size={18} />
           </button>
         </div>
-        <div className="flex flex-col gap-6 p-6">
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Hörmətli istifadəçi, davam edən qeydiyyat prosesini tərk etmək istədiyinizdən əminsiniz?
-            <br /><br />
-            Bildiririk ki, çıxış etdiyiniz təqdirdə daxil edilmiş bütün məlumatlar silinəcəkdir.
-          </p>
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={onCancel} 
-              className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
-            >
-              Geri qayıt
-            </button>
-            <button 
-              onClick={onConfirm} 
-              className="flex-1 rounded-xl bg-red-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-600 transition-colors shadow-sm"
-            >
-              Təsdiqlə və çıx
-            </button>
-          </div>
+        <p className="px-5 py-4 text-[14px] leading-6 text-[#476c8c]">
+          Zal hələ yaradılmayıb. Qaralama bu cihazda saxlanılacaq və «Zallar» səhifəsindən davam edə bilərsiniz. Yüklədiyiniz şəkilləri yenidən seçməli olacaqsınız.
+        </p>
+        <div className="flex flex-col-reverse gap-3 border-t border-[#eef1f4] bg-[#fafbfc] px-5 py-4 sm:flex-row sm:justify-between">
+          <button type="button" onClick={onDiscard} className={cn(SECONDARY_BUTTON, 'border-[#e5484d]/40 text-[#c62a2f] hover:border-[#e5484d] hover:bg-[#e5484d]/[0.05]')}>
+            Qaralamanı sil
+          </button>
+          <button type="button" onClick={onKeep} className={cn(PRIMARY_BUTTON, 'min-w-[180px]')}>
+            Qaralama kimi saxla
+          </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

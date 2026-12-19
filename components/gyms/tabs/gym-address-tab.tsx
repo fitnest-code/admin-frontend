@@ -1,5 +1,6 @@
 "use client";
 
+import { useGeocodeSearch } from "@/lib/hooks/use-geocode-search";
 import { useState, useEffect } from "react";
 import { Copy, Loader2, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -24,9 +25,7 @@ export default function AddressTab({ onNext }: { onNext?: () => void }) {
   const [city, setCity] = useState("");
   const [rayon, setRayon] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
+  const { suggestions, setSuggestions, isSearching, search } = useGeocodeSearch();
 
   // 1. Koordinat dəyişdikcə ünvanı gətirən query
   const { data: addressData, isFetching: isAddressFetching } = useGetAddressByCoords(
@@ -79,25 +78,7 @@ export default function AddressTab({ onNext }: { onNext?: () => void }) {
 
   // Forward Geocoding (Axtarış)
   const debouncedSearch = (query: string) => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    if (!query || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const res = await fetch(`/api/v1/admin/gyms/geocoding/forward?query=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Geocoding error:", error);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
-    setSearchTimeout(timeout);
+    search(query);
   };
 
   const handleSelectSuggestion = (s: any) => {

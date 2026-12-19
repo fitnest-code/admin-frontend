@@ -1,5 +1,6 @@
 'use client'
 
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { format } from 'date-fns'
@@ -95,7 +96,7 @@ function Change({
     <span
       title="Əvvəlki eyni uzunluqda dövrlə müqayisə"
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex h-[22px] items-center gap-1 rounded-[6px] px-[7px] text-xs font-medium',
         value === 0
           ? 'bg-secondary text-muted-foreground'
           : good
@@ -459,7 +460,7 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
           </Link>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="fn-table">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-secondary/40 text-left text-xs text-muted-foreground">
             <tr>
@@ -517,8 +518,8 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  Məlumat yoxdur
+                <td colSpan={9}>
+                  <TableEmptyState description="Seçilmiş dövr üçün zal girişi yoxdur." />
                 </td>
               </tr>
             ) : null}
