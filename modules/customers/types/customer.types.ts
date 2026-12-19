@@ -1,6 +1,7 @@
 export type CustomerStatus = 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'BLOCKED' | 'BANNED' | 'SUSPENDED' | 'PENDING_REGISTRATION' | string
 
-export type CustomerSubscriptionType = 'ALL' | 'ACTIVE' | 'FINISHED' | 'FROZEN' | 'LAST_7_DAYS'
+/** PENDING_REGISTRATION is an account status (signup not finished), filtered the same way. */
+export type CustomerSubscriptionType = 'ALL' | 'ACTIVE' | 'FINISHED' | 'FROZEN' | 'LAST_7_DAYS' | 'PENDING_REGISTRATION'
 
 export interface CustomerListItem {
   id: number
@@ -82,6 +83,8 @@ export interface CustomersSummary {
   finished: number
   active: number
   frozen: number
+  /** Customers who signed in but have not finished registration. */
+  pendingRegistration?: number
   /** total/active/frozen/last7Days are counts at each day's end; finished is endings per day. Empty when unavailable. */
   trends: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
   dateFrom: string

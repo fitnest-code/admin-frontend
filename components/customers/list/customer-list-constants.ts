@@ -47,6 +47,7 @@ export function getSubscriptionStatusOptions(
     { value: 'FROZEN', label: t.subFilterFrozen },
     { value: 'FINISHED', label: t.subFilterFinished },
     { value: 'LAST_7_DAYS', label: t.subFilterLast7 },
+    { value: 'PENDING_REGISTRATION', label: t.statusPendingRegistration },
   ]
 }
 

@@ -366,7 +366,8 @@
 .fn-stat:active { transform: scale(0.985); }
 .fn-stat:focus-visible { outline: 2px solid color-mix(in srgb, var(--stat) 45%, transparent); outline-offset: 2px; }
 .fn-stat.is-active { border-color: var(--stat); background: color-mix(in srgb, var(--stat) 5%, #fff); }
-.fn-stat-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: #476c8c; }
+/* 14px lines: a label that wraps to two lines stays within the 28px icon, so every card's number lines up. */
+.fn-stat-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 14px; font-weight: 500; color: #476c8c; }
 .fn-stat-icon {
   display: inline-grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px;
   background: color-mix(in srgb, var(--stat) 14%, transparent); color: var(--stat);

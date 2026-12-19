@@ -27,7 +27,7 @@ import {
 } from './list/customer-list-utils'
 import { toCsv } from '@/lib/csv'
 
-const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'LAST_7_DAYS'] as const
+const SUBSCRIPTION_STATUSES = ['ACTIVE', 'FROZEN', 'FINISHED', 'LAST_7_DAYS', 'PENDING_REGISTRATION'] as const
 
 function parseSubscriptionStatus(value: string | null) {
   return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? null
@@ -142,6 +142,7 @@ export function CustomersList() {
     expired: summary?.finished ?? 0,
     active: summary?.active ?? 0,
     frozen: summary?.frozen ?? 0,
+    pending: summary?.pendingRegistration ?? 0,
   }
   const packageOptions = packageNamesQuery.data ?? []
 
@@ -189,6 +190,7 @@ export function CustomersList() {
         expired={stats.expired}
         active={stats.active}
         frozen={stats.frozen}
+        pending={stats.pending}
         trends={summary?.trends}
         trendEnd={summary?.dateTo}
         loading={summaryQuery.isLoading}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
-import { HourglassIcon, SnowIcon, UserCheck01Icon, UserGroupIcon, UserRemove01Icon } from '@hugeicons/core-free-icons'
+import { HourglassIcon, SnowIcon, UserCheck01Icon, UserGroupIcon, UserRemove01Icon, UserTime01Icon } from '@hugeicons/core-free-icons'
 import { StatCard } from '@/components/ui/stat-card'
 import { cn } from '@/lib/utils'
 import { FilterMenu } from '@/components/ui/list-toolbar'
@@ -76,6 +76,7 @@ export function CustomerStats({
   expired,
   active,
   frozen,
+  pending,
   trends,
   trendEnd,
   loading,
@@ -87,6 +88,7 @@ export function CustomerStats({
   expired: number
   active: number
   frozen: number
+  pending: number
   trends?: { total: number[]; last7Days: number[]; finished: number[]; active: number[]; frozen: number[] }
   /** Last day of the trends (yyyy-MM-dd), i.e. today. */
   trendEnd?: string
@@ -98,8 +100,8 @@ export function CustomerStats({
   // Same card size as the loaded state, so nothing shifts when the numbers arrive.
   if (loading) {
     return (
-      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" role="status" aria-label="Loading">
-        {Array.from({ length: 5 }, (_, i) => (
+      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" role="status" aria-label="Loading">
+        {Array.from({ length: 6 }, (_, i) => (
           <span key={i} aria-hidden className="fn-stat is-skeleton">
             <span className="fn-stat-label">
               <span className="fn-skeleton !h-7 !w-7 !rounded-[8px]" />
@@ -113,7 +115,7 @@ export function CustomerStats({
     )
   }
   return (
-    <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <StatCard
         icon={UserGroupIcon}
         color="#00b4cc"
@@ -163,6 +165,14 @@ export function CustomerStats({
         value={frozen}
         active={selectedStatus === 'FROZEN'}
         onClick={() => onStatusClick?.('FROZEN')}
+      />
+      <StatCard
+        icon={UserTime01Icon}
+        color="#8e4ec6"
+        label={t.lists.statusPendingRegistration}
+        value={pending}
+        active={selectedStatus === 'PENDING_REGISTRATION'}
+        onClick={() => onStatusClick?.('PENDING_REGISTRATION')}
       />
     </div>
   )
