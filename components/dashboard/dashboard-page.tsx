@@ -9,7 +9,6 @@ import {
   BadgeCheck,
   Hourglass,
   Medal,
-  Percent,
   QrCode,
   RefreshCw,
   Repeat,
@@ -32,6 +31,7 @@ import { COLOR, formatCount, formatManat } from './format'
 import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
+import { ConversionCard } from './conversion-card'
 import { PlanMark, planTier } from '@/components/subscriptions/plan-face'
 import { lastDays, presetRange, type DatePreset } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
@@ -179,9 +179,9 @@ function CardTitle({
 
 function Meter({ percent }: { percent: number }) {
   return (
-    <div className="h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--metric)_15%,transparent)]">
+    <div className="h-2.5 overflow-hidden rounded-[3px] bg-[color-mix(in_srgb,var(--metric)_15%,transparent)]">
       <div
-        className="h-full rounded-full bg-[var(--metric)] transition-[width] duration-500 motion-reduce:transition-none"
+        className="h-full rounded-[3px] bg-[var(--metric)] transition-[width] duration-500 motion-reduce:transition-none"
         style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
       />
     </div>
@@ -199,7 +199,6 @@ function MetricCard({
   values,
   dateTo,
   formatValue = formatCount,
-  percent,
 }: {
   title: string
   icon: LucideIcon
@@ -213,8 +212,6 @@ function MetricCard({
   /** Day of the last value */
   dateTo?: string
   formatValue?: (value: number) => string
-  /** Shows a share bar in place of the trend line */
-  percent?: number
 }) {
   return (
     <CardShell color={color}>
@@ -229,17 +226,11 @@ function MetricCard({
           {value === null ? null : change}
         </div>
       </div>
-      {percent === undefined ? (
-        <Trend
-          values={value === null ? null : values}
-          labels={dayLabels(dateTo, values?.length)}
-          format={formatValue}
-        />
-      ) : (
-        <div className="mt-auto px-5 pb-5">
-          <Cells percent={percent} />
-        </div>
-      )}
+      <Trend
+        values={value === null ? null : values}
+        labels={dayLabels(dateTo, values?.length)}
+        format={formatValue}
+      />
     </CardShell>
   )
 }
@@ -285,24 +276,6 @@ function NewRegistrationsCard() {
         </div>
       </div>
     </CardShell>
-  )
-}
-
-/** A share as 20 cells of 5% each, filled from the start. */
-function Cells({ percent }: { percent: number }) {
-  const filled = Math.round(Math.min(100, Math.max(0, percent)) / 5)
-  return (
-    <div className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1" aria-hidden="true">
-      {Array.from({ length: 20 }, (_, i) => (
-        <span
-          key={i}
-          className={cn(
-            'h-7 rounded-[3px]',
-            i < filled ? 'bg-[var(--metric)]' : 'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)]',
-          )}
-        />
-      ))}
-    </div>
   )
 }
 
@@ -379,12 +352,17 @@ function PackageCard({ card }: { card: DashboardV2PackageCard }) {
           <span className="ml-auto text-xs text-muted-foreground">payı {card.sharePct.toFixed(0)}%</span>
         </div>
         <Meter percent={card.sharePct} />
-        <ul className="grid grid-cols-4 text-sm">
+        <ul className="grid grid-cols-4 gap-1.5 text-sm">
           {card.byDuration.map(({ months, count, share }) => (
-            <li key={months}>
+            // Tinted by its share, so the most bought length stands out.
+            <li
+              key={months}
+              className="rounded-[6px] px-2.5 py-2"
+              style={{ background: `color-mix(in srgb, var(--metric) ${6 + Math.round(share * 0.3)}%, transparent)` }}
+            >
               <span className="block text-xs text-muted-foreground">{months} ay</span>
-              <span className="font-medium">{formatCount(count)}</span>
-              {count > 0 ? <span className="ml-1 text-xs text-muted-foreground">{share.toFixed(0)}%</span> : null}
+              <span className="mt-0.5 block font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
+              <span className="block text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
             </li>
           ))}
         </ul>
@@ -649,7 +627,7 @@ export function DashboardPage() {
           </Section>
 
           <Section title="Müştərilər">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <MetricCard
                 title="Ümumi müştərilər"
                 icon={Users}
@@ -672,16 +650,18 @@ export function DashboardPage() {
                 values={customers?.activeSparkline}
                 dateTo={dateTo}
               />
-              <MetricCard
-                title="Konversiya"
-                icon={Percent}
-                color={COLOR.cyan}
-                info="Seçilmiş dövrdə qeydiyyatdan keçənlərdən həmin dövrdə ödəniş edənlərin payı. Dəyişiklik faiz bəndi ilə göstərilir."
-                value={customers?.conversionPct == null ? null : `${customers.conversionPct.toFixed(1)}%`}
-                change={<Change value={customers?.conversionDeltaPp} suffix=" f.b." />}
-                percent={customers?.conversionPct ?? 0}
-              />
             </div>
+            <ConversionCard
+              rate={customers?.conversionPct}
+              change={<Change value={customers?.conversionDeltaPp} suffix=" f.b." />}
+              steps={[
+                { label: 'Qeydiyyat', value: customers?.registeredCount, change: <Change value={customers?.registeredDeltaPct} suffix="%" /> },
+                { label: 'Ödəniş edən', value: customers?.paidCount, change: <Change value={customers?.paidDeltaPct} suffix="%" /> },
+              ]}
+              labels={dayLabels(dateTo, customers?.registeredSparkline?.length)}
+              registered={customers?.registeredSparkline ?? []}
+              paid={customers?.paidSparkline ?? []}
+            />
           </Section>
 
           <Section title="Abunəliklər">
