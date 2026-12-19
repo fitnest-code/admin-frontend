@@ -477,10 +477,10 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         <ConfirmDeleteModal name={gym.name} onConfirm={handleDelete} onCancel={() => setDeleteOpen(false)} isLoading={isDeleting} />
       )}
 
-      {/* Sections: sized to their labels and scrollable, the open one kept in view */}
+      {/* Sections: share the row width, scroll when they no longer fit; the open one kept in view */}
       {(!isGymAdmin || isYogaOrPilates) && (
         <div className="w-full border-b border-[#e6ebf0]">
-          <nav className="-mb-px flex w-full gap-1 overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
+          <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Zal bölmələri">
             {visibleTabs.map((tab) => {
               const isActive = activeTab === tab.key
               return (
@@ -491,7 +491,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
                   onClick={() => setActiveTab(tab.key)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-[13.5px] font-medium transition-colors',
+                    'flex-1 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:bg-[#00b4cc]/[0.06]',
                     isActive ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
                   )}
                 >
