@@ -1,11 +1,15 @@
 'use client'
 
-import { TableEmptyState } from '@/components/ui/admin-data-table'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
+import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { toCsv } from '@/lib/csv'
+import { downloadBlob } from '@/lib/download'
+import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import {
-  ArrowDown,
   BadgeCheck,
   Hourglass,
   Layers,
@@ -25,7 +29,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SelectDropdown } from '@/components/ui/select-dropdown'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateFilter } from './date-filter'
 import { COLOR, formatCount, formatManat } from './format'
@@ -173,17 +176,6 @@ function CardTitle({
           {children}
         </span>
       )}
-    </div>
-  )
-}
-
-function Meter({ percent }: { percent: number }) {
-  return (
-    <div className="h-2.5 overflow-hidden rounded-[3px] bg-[color-mix(in_srgb,var(--metric)_15%,transparent)]">
-      <div
-        className="h-full rounded-[3px] bg-[var(--metric)] transition-[width] duration-500 motion-reduce:transition-none"
-        style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-      />
     </div>
   )
 }
@@ -337,40 +329,60 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
   )
 }
 
+/** 1, 3, 6 and 12 months: the plan's own colour, light to dark. */
+const DURATION_SHADE = [35, 55, 78, 100]
+
 function PackageCard({ card }: { card: DashboardV2PackageCard }) {
   const tier = planTier(card.packageName || '')
+  const shade = (i: number) => `color-mix(in srgb, var(--metric) ${DURATION_SHADE[i] ?? 100}%, transparent)`
   return (
     <CardShell color={TIER_COLOR[(card.packageName || '').toLowerCase()] ?? COLOR.cyan}>
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        <CardTitle
-          icon={Medal}
-          mark={tier ? <PlanMark tier={tier} /> : undefined}
-          href={href(ACTIVE_LIST, { packageId: card.packageId })}
-        >
-          {card.packageName}
-        </CardTitle>
-        <div className="flex items-center gap-3">
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle
+            icon={Medal}
+            mark={tier ? <PlanMark tier={tier} /> : undefined}
+            href={href(ACTIVE_LIST, { packageId: card.packageId })}
+          >
+            {card.packageName}
+          </CardTitle>
+          <span
+            title="Bütün aktiv abunəliklərdə payı"
+            className="rounded-[6px] bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] px-2 py-1 text-xs font-medium text-foreground tabular-nums"
+          >
+            {card.sharePct.toFixed(0)}%
+          </span>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
           <p className="text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">
             {formatCount(card.activeCount)}
           </p>
           <Change value={card.activeDelta} />
-          <span className="ml-auto text-xs text-muted-foreground">payı {card.sharePct.toFixed(0)}%</span>
         </div>
-        <Meter percent={card.sharePct} />
-        <ul className="grid grid-cols-4 gap-1.5 text-sm">
-          {card.byDuration.map(({ months, count, share }) => (
-            // Tinted by its share, so the most bought length stands out.
-            <li
-              key={months}
-              className="rounded-[6px] px-2.5 py-2"
-              style={{ background: `color-mix(in srgb, var(--metric) ${6 + Math.round(share * 0.3)}%, transparent)` }}
-            >
-              <span className="block text-xs text-muted-foreground">{months} ay</span>
-              <span className="mt-0.5 block font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
-              <span className="block text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
-            </li>
-          ))}
-        </ul>
+        {/* How long people bought this plan for: one bar, one shade per length. */}
+        <div className="mt-auto pt-5">
+          <div className="flex h-2.5 gap-0.5" aria-hidden="true">
+            {card.byDuration.map(({ months, share }, i) =>
+              share > 0 ? (
+                <div key={months} className="min-w-1 rounded-[3px]" style={{ width: `${share}%`, background: shade(i) }} />
+              ) : null,
+            )}
+          </div>
+          <ul className="mt-3 grid grid-cols-4 gap-2 text-sm">
+            {card.byDuration.map(({ months, count, share }, i) => (
+              <li key={months} title={`${months} ay: ${formatCount(count)}, ${share.toFixed(0)}%`}>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="size-2 rounded-[2px]" style={{ background: shade(i) }} aria-hidden="true" />
+                  {months} ay
+                </span>
+                <span className="mt-0.5 flex items-baseline gap-1">
+                  <span className="font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </CardShell>
   )
@@ -427,107 +439,128 @@ function compareGyms(
   return descending ? -order : order
 }
 
+const GYMS_PER_PAGE = 10
+
+/** Up to 50 gyms with the most entries in the period, paged, sorted and exported here in the browser. */
 function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
-  const [limit, setLimit] = useState('10')
-  const [sort, setSort] = useState<{ key: GymColumn; descending: boolean }>({
-    key: 'qrCount',
-    descending: true,
-  })
-  const rows = useMemo(
-    () => [...gyms].sort((a, b) => compareGyms(a, b, sort)).slice(0, Number(limit)),
-    [gyms, limit, sort],
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(GYMS_PER_PAGE)
+  const [sort, setSort] = useState<{ key: GymColumn; descending: boolean }>({ key: 'qrCount', descending: true })
+  const [selected, setSelected] = useState<Map<number, DashboardV2TopGym>>(new Map())
+
+  // Rank by entries, whatever the sort, for the export's "#" column.
+  const rank = useMemo(
+    () => new Map([...gyms].sort((a, b) => b.qrCount - a.qrCount).map((gym, i) => [gym.gymId, i + 1])),
+    [gyms],
   )
+  const sorted = useMemo(() => [...gyms].sort((a, b) => compareGyms(a, b, sort)), [gyms, sort])
+  const rows = sorted.slice((page - 1) * perPage, page * perPage)
+
+  // A new period is a new list: start over.
+  useEffect(() => {
+    setPage(1)
+    setSelected(new Map())
+  }, [gyms])
+
+  const allOnPage = rows.length > 0 && rows.every((gym) => selected.has(gym.gymId))
+  const someOnPage = rows.some((gym) => selected.has(gym.gymId))
+
+  function toggleAll() {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      rows.forEach((gym) => (allOnPage ? next.delete(gym.gymId) : next.set(gym.gymId, gym)))
+      return next
+    })
+  }
+
+  function toggleOne(id: number) {
+    const gym = gyms.find((g) => g.gymId === id)
+    if (!gym) return
+    setSelected((prev) => {
+      const next = new Map(prev)
+      if (!next.delete(id)) next.set(id, gym)
+      return next
+    })
+  }
+
+  function exportSelected() {
+    const keys = Object.keys(GYM_COLUMNS) as GymColumn[]
+    const chosen = sorted.filter((gym) => selected.has(gym.gymId))
+    const csv = toCsv([
+      ['#', ...keys.map((key) => GYM_COLUMNS[key])],
+      ...chosen.map((gym) => [
+        rank.get(gym.gymId),
+        // Money to the qəpik, trend to a tenth; the API sends raw floats.
+        ...keys.map((key) =>
+          key === 'amount' ? gym.amount.toFixed(2) : key === 'trendPct' ? (gym.trendPct?.toFixed(1) ?? '') : (gym[key] ?? ''),
+        ),
+      ]),
+    ])
+    downloadBlob(`top-zallar_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;')
+  }
+
+  const sortable = (key: GymColumn) => ({
+    sortState: (sort.key !== key ? 'none' : sort.descending ? 'desc' : 'asc') as 'asc' | 'desc' | 'none',
+    onSort: () => setSort((prev) => ({ key, descending: prev.key === key ? !prev.descending : true })),
+  })
+
+  const columns: AdminDataTableColumn<DashboardV2TopGym>[] = [
+    {
+      id: 'gymName', label: GYM_COLUMNS.gymName, defaultWidth: 200, minWidth: 140, flex: true, ...sortable('gymName'),
+      render: (gym) => <span className="block truncate font-medium" title={gym.gymName}>{gym.gymName}</span>,
+    },
+    { id: 'category', label: GYM_COLUMNS.category, defaultWidth: 120, minWidth: 100, ...sortable('category'), render: (gym) => <span className="block truncate">{gym.category || '—'}</span> },
+    { id: 'packages', label: GYM_COLUMNS.packages, defaultWidth: 110, minWidth: 95, ...sortable('packages'), render: (gym) => <span className="block truncate">{gym.packages || '—'}</span> },
+    { id: 'qrCount', label: GYM_COLUMNS.qrCount, defaultWidth: 120, minWidth: 120, ...sortable('qrCount'), render: (gym) => <span className="font-medium tabular-nums">{formatCount(gym.qrCount)}</span> },
+    { id: 'uniqueCustomers', label: GYM_COLUMNS.uniqueCustomers, defaultWidth: 135, minWidth: 135, ...sortable('uniqueCustomers'), render: (gym) => <span className="tabular-nums">{formatCount(gym.uniqueCustomers)}</span> },
+    { id: 'primaryGymSelectors', label: GYM_COLUMNS.primaryGymSelectors, defaultWidth: 140, minWidth: 140, ...sortable('primaryGymSelectors'), render: (gym) => <span className="tabular-nums">{formatCount(gym.primaryGymSelectors)}</span> },
+    { id: 'amount', label: GYM_COLUMNS.amount, defaultWidth: 180, minWidth: 180, ...sortable('amount'), render: (gym) => <span className="tabular-nums">{formatManat(gym.amount)}</span> },
+    { id: 'trendPct', label: GYM_COLUMNS.trendPct, defaultWidth: 100, minWidth: 100, ...sortable('trendPct'), render: (gym) => <Change value={gym.trendPct} suffix="%" /> },
+  ]
 
   return (
-    <section className="rounded-2xl border border-border bg-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">Top zallar</h3>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Göstər</span>
-            <SelectDropdown
-              value={limit}
-              onChange={setLimit}
-              options={[
-                { value: '5', label: 'Top 5' },
-                { value: '10', label: 'Top 10' },
-                { value: '20', label: 'Top 20' },
-              ]}
-            />
-          </div>
-          <Link href="/gyms" className="text-sm font-medium text-[#00B4CC] hover:underline">
-            Bütün zallar →
-          </Link>
-        </div>
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">Top zallar</h2>
+        <Link href="/gyms" className="text-sm font-medium text-[#00B4CC] hover:underline">
+          Bütün zallar
+        </Link>
       </div>
-      <div className="fn-table">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead className="bg-secondary/40 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">#</th>
-              {(Object.keys(GYM_COLUMNS) as GymColumn[]).map((key) => (
-                <th
-                  key={key}
-                  className="px-4 py-3 font-medium"
-                  aria-sort={sort.key !== key ? undefined : sort.descending ? 'descending' : 'ascending'}
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSort((prev) => ({ key, descending: prev.key === key ? !prev.descending : true }))
-                    }
-                    className={cn(
-                      'inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground',
-                      sort.key === key && 'text-foreground',
-                    )}
-                  >
-                    {GYM_COLUMNS[key]}
-                    <ArrowDown
-                      size={12}
-                      aria-hidden="true"
-                      className={cn(
-                        'transition-transform',
-                        sort.key !== key && 'opacity-0',
-                        !sort.descending && 'rotate-180',
-                      )}
-                    />
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((gym, index) => (
-              <tr key={gym.gymId} className="border-t border-border hover:bg-secondary/20">
-                <td className="px-4 py-3 text-muted-foreground">{index + 1}</td>
-                <td className="px-4 py-3">
-                  <Link href={`/gyms/${gym.gymId}`} className="font-medium text-[#00B4CC] hover:underline">
-                    {gym.gymName}
-                  </Link>
-                </td>
-                <td className="px-4 py-3">{gym.category || '—'}</td>
-                <td className="px-4 py-3">{gym.packages || '—'}</td>
-                <td className="px-4 py-3 font-medium">{gym.qrCount}</td>
-                <td className="px-4 py-3">{gym.uniqueCustomers}</td>
-                <td className="px-4 py-3">{gym.primaryGymSelectors}</td>
-                <td className="px-4 py-3">{formatManat(gym.amount)}</td>
-                <td className="px-4 py-3">
-                  <Change value={gym.trendPct} suffix="%" />
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={9}>
-                  <TableEmptyState description="Seçilmiş dövr üçün zal girişi yoxdur." />
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+      <AdminDataTable
+        storageKey="dashboard-top-gyms"
+        columns={columns}
+        rows={rows}
+        getRowId={(gym) => gym.gymId}
+        emptyTitle="Seçilmiş dövr üçün zal girişi yoxdur."
+        onRowClick={(gym) => router.push(`/gyms/${gym.gymId}`)}
+        selectedCount={selected.size}
+        selectedLabel={`${selected.size} zal seçildi`}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <button type="button" onClick={exportSelected} className="fn-control">
+            <Image src="/export-icon.svg" width={15} height={15} alt="" />
+            <span>Export</span>
+          </button>
+        }
+        selection={{
+          headerChecked: allOnPage,
+          headerIndeterminate: someOnPage && !allOnPage,
+          onToggleAll: toggleAll,
+          isRowSelected: (id) => selected.has(Number(id)),
+          onToggleRow: (id) => toggleOne(Number(id)),
+        }}
+      />
+      <TablePagination
+        total={gyms.length}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(size) => {
+          setPerPage(size)
+          setPage(1)
+        }}
+      />
     </section>
   )
 }
