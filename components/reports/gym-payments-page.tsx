@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { QrCode, RotateCcw } from 'lucide-react'
 import { planTier } from '@/modules/subscriptions/plan-tier'
 import { presetRange, type LocalDateRangeParams } from '@/modules/dashboard/period'
 import { DateFilter } from '@/components/dashboard/date-filter'
@@ -99,7 +99,13 @@ export function GymPaymentsPage() {
         defaultWidth: 120,
         minWidth: 90,
         maxWidth: 160,
-        render: (row) => <span className="block truncate text-right tabular-nums">{row.qrCount}</span>,
+        skeleton: 'badge',
+        render: (row) => (
+          <span title={`${row.qrCount} QR giriş`} className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#e6f8fb] py-0.5 pr-2 pl-0.5 text-[13px] whitespace-nowrap text-[#14234b] dark:bg-[#00dbdb]/10 dark:text-white">
+            <span className="flex h-6 min-w-6 items-center justify-center rounded-[3px] bg-white px-1 text-xs font-semibold tabular-nums dark:bg-[#0e2a40]">{row.qrCount}</span>
+            <QrCode size={14} aria-hidden className="text-[#007a85] dark:text-[#00dbdb]" />
+          </span>
+        ),
       },
       {
         id: 'subscription',
