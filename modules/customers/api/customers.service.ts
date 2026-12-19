@@ -78,8 +78,19 @@ export function getUserStatistics(refresh = false) {
   })
 }
 
-export function getUserQrHistory(userId: string) {
-  return apiGet<QrHistoryItem[]>(`/api/v1/admin/gyms/users/${userId}/qr-history`)
+export interface QrHistoryParams {
+  page: number
+  size: number
+  query?: string
+  sort?: string
+}
+
+/** One page of a customer's QR scans; search (gym name) and sort run on the server. */
+export function getUserQrHistory(userId: string, p: QrHistoryParams) {
+  return apiGet<{ items: QrHistoryItem[]; total: number; page: number; pageSize: number }>(
+    `/api/v1/admin/gyms/users/${userId}/qr-history`,
+    { params: { page: p.page, size: p.size, query: p.query || undefined, sort: p.sort } },
+  )
 }
 
 export function getUserPaymentHistory(userId: string) {

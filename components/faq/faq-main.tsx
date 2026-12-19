@@ -9,7 +9,7 @@ import { SuccessAnimationModal } from "../ui/success-animation-modal";
 import { CustomerPagination as Pagination } from "../customers/list/customer-list-table";
 import FAQModal from "./modals/faq-modal";
 import FAQCategoryModal from "./modals/category-modal";
-import { matchesSearch } from "@/lib/search";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 
 export default function FaqPage() {
   const t = useT();
@@ -44,6 +44,8 @@ export default function FaqPage() {
     type: "success",
   });
 
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
+
   // Query hook
   const {
     faqsData,
@@ -57,18 +59,12 @@ export default function FaqPage() {
     updateCategory,
     updateCategoryImage,
     deleteCategory,
-  } = useFAQs(selectedLang, faqPage, pageSize, selectedCategoryId);
+  } = useFAQs(selectedLang, faqPage, pageSize, selectedCategoryId, debouncedSearch);
 
   const faqItems = faqsData?.items || [];
   const totalFaqs = faqsData?.total || 0;
 
-  // Filter items locally by search query since backend doesn't support search param
-  const filteredFaqs = searchQuery
-    ? faqItems.filter(
-        (faq: FAQ) =>
-          matchesSearch(searchQuery, faq.question, faq.answer)
-      )
-    : faqItems;
+  const filteredFaqs = faqItems;
 
   const handleSaveFAQ = async (data: { question: string; answer: string; categoryId: number }) => {
     try {
@@ -175,7 +171,8 @@ export default function FaqPage() {
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    maxLength={100}
+                    onChange={(e) => { setSearchQuery(e.target.value); setFaqPage(1); }}
                     placeholder={t.common.search + "..."}
                     className="w-full h-[40px] pl-9 pr-4 rounded-xl bg-[#fafafa] border border-[#ececed] text-[13px] sm:text-[14px] font-medium outline-none focus:border-[#00b4cc] transition-colors text-black"
                   />

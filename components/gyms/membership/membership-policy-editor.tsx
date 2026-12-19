@@ -8,7 +8,6 @@ import { useMembershipCopy } from "@/lib/i18n/membership";
 import {
   useGymSubscriptionsAdmin,
   useGymWorkHours,
-  useSupportedServices,
 } from "@/lib/query/gym-query";
 import { useSubscriptionPackages } from "@/lib/query/use-subscription-packages";
 import {
@@ -57,7 +56,6 @@ export function MembershipPolicyEditor({
   const legacy = useGymSubscriptionsAdmin(gymId);
   const directory = useSubscriptionPackages();
   const hours = useGymWorkHours(gymId);
-  const services = useSupportedServices(gymId);
   const save = useSaveMembership(gymId);
   const [draft, setDraft] = useState<PolicyDraft | null>(null);
   const [baseline, setBaseline] = useState<MembershipPolicy | null>(null);
@@ -392,7 +390,6 @@ export function MembershipPolicyEditor({
         <CategoryEditor
           draft={draft}
           onChange={update}
-          services={services.data ?? []}
           disabled={save.isPending}
         />
       ) : null}

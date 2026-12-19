@@ -169,6 +169,31 @@ export function useSupportedServices(gymId?: number) {
   });
 }
 
+/** One page of shared services, searched on the server (catalog folds case and Azerbaijani letters). */
+export function useSupportedServicesPage(params: { page: number; size: number; search: string }) {
+  const locale = useI18nStore((s) => s.locale)
+  return useQuery({
+    queryKey: ['supported-services', 'page', params, locale],
+    queryFn: () =>
+      apiGet<PaginatedResponse<SupportedServiceResponse>>('/admin/gyms/services', {
+        params: { page: params.page, size: params.size, search: params.search || undefined },
+      }),
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** The service rows for these names (a package's picks), at most 200; one request. */
+export function useSupportedServicesByNames(names: string[]) {
+  const locale = useI18nStore((s) => s.locale)
+  const key = [...new Set(names.map((n) => n.trim()).filter(Boolean))].sort().slice(0, 200)
+  return useQuery({
+    queryKey: ['supported-services', 'names', key, locale],
+    queryFn: () => apiGet<SupportedServiceResponse[]>('/admin/gyms/services', { params: { names: key.join(',') } }),
+    enabled: key.length > 0,
+    placeholderData: (previous) => previous,
+  })
+}
+
 // 5. Yeni xidmət əlavə etmək üçün
 export function useCreateSupportedService() {
   const queryClient = useQueryClient();
@@ -409,7 +434,7 @@ export function useUpdateGymDetails() {
 }
 
 // 11. Məşqçiləri çəkmək üçün
-export function useGymTrainers(gymId: number | string | null | undefined, params?: { page?: number, pageSize?: number, sort_dir?: string }, initialData?: any) {
+export function useGymTrainers(gymId: number | string | null | undefined, params?: { page?: number, pageSize?: number, sort_dir?: string, search?: string }, initialData?: any, keepPrevious?: boolean) {
   const normalizedParams = {
     ...params,
     sort_dir: params?.sort_dir?.toUpperCase() || 'DESC'
@@ -423,7 +448,8 @@ export function useGymTrainers(gymId: number | string | null | undefined, params
       return apiGet<PaginatedResponse<ITrainer>>(`/api/v2/admin/gyms/${gymId}/trainers`, { params: normalizedParams })
     },
     enabled: !!gymId,
-    initialData: initialData
+    initialData: initialData,
+    placeholderData: keepPrevious ? (previous) => previous : undefined,
   })
 }
 

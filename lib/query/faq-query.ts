@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 
 export interface FAQCategory {
@@ -14,17 +14,18 @@ export interface FAQ {
   category: FAQCategory;
 }
 
-export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number = 10, categoryId?: number | null) => {
+export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number = 10, categoryId?: number | null, search: string = "") => {
   const queryClient = useQueryClient();
 
   // 1. Fetch FAQs
   const { data: faqsData, isLoading: isLoadingFaqs, refetch: refetchFaqs } = useQuery({
-    queryKey: ["faqs", lang, page, pageSize, categoryId],
+    queryKey: ["faqs", lang, page, pageSize, categoryId, search],
     queryFn: () => {
       const params: Record<string, any> = { page, size: pageSize };
       if (categoryId) {
         params.categoryId = categoryId;
       }
+      if (search) params.search = search;
       return apiRequest<any>("/admin/faqs", {
         headers: {
           "Accept-Language": lang,
@@ -32,6 +33,7 @@ export const useFAQs = (lang: string = "AZ", page: number = 1, pageSize: number 
         params,
       });
     },
+    placeholderData: keepPreviousData,
   });
 
   // 2. Fetch FAQ Categories

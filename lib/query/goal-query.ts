@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, apiPost } from "../api/client";
 
 export interface IGoal {
@@ -8,20 +8,24 @@ export interface IGoal {
   imageUrl?: string;
 }
 
-export const useGoals = (lang: string = "AZ") => {
+export const useGoals = (lang: string = "AZ", paging: { page: number; size: number; search: string } = { page: 1, size: 48, search: "" }) => {
   const queryClient = useQueryClient();
 
-  const { data: goals, isLoading, refetch } = useQuery({
-    queryKey: ["goals", lang],
+  const { data: pageData, isLoading, refetch } = useQuery({
+    queryKey: ["goals", lang, paging],
     queryFn: async () => {
-      const res = await apiRequest<{ data: IGoal[] }>("/goals", {
+      const res = await apiRequest<{ data: { items: IGoal[]; total: number } }>("/goals", {
         headers: {
           "Accept-Language": lang,
         },
+        params: { page: paging.page, size: paging.size, search: paging.search || undefined },
       });
-      return res.data || res;
+      return res.data;
     },
+    placeholderData: keepPreviousData,
   });
+  const goals = pageData?.items ?? [];
+  const total = pageData?.total ?? 0;
 
   const createGoal = useMutation({
     mutationFn: async (data: { code: string; title: string; subtitle?: string; image: File | null }) => {
@@ -96,6 +100,7 @@ export const useGoals = (lang: string = "AZ") => {
 
   return {
     goals,
+    total,
     isLoading,
     refetch,
     createGoal,

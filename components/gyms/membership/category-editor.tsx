@@ -7,10 +7,9 @@ import { SubscriptionBadge } from "@/components/ui/subscription-badge";
 import { IconPicker } from "@/components/subscriptions/icon-picker";
 import { SERVICE_ICONS, ServiceIcon, isCustomIcon, serviceIcon } from "@/components/subscriptions/plan-face";
 import { iconToPngFile } from "@/lib/icon-to-file";
-import { useCreateSupportedService, useUpdateSupportedService } from "@/lib/query/gym-query";
-import type { SupportedServiceResponse } from "@/lib/types/gym";
+import { useCreateSupportedService, useSupportedServicesByNames, useSupportedServicesPage, useUpdateSupportedService } from "@/lib/query/gym-query";
 import { cn } from "@/lib/utils";
-import { matchesSearch } from "@/lib/search";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { ListSearch } from "@/components/ui/list-toolbar";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { useMembershipCopy } from "@/lib/i18n/membership";
@@ -32,12 +31,10 @@ const iconSrc = (stored?: string) =>
 export function CategoryEditor({
   draft,
   onChange,
-  services,
   disabled,
 }: {
   draft: PolicyDraft;
   onChange: (draft: PolicyDraft) => void;
-  services: SupportedServiceResponse[];
   disabled: boolean;
 }) {
   const c = useMembershipCopy();
@@ -61,32 +58,29 @@ export function CategoryEditor({
   }, [includedTiers, tier]);
 
   const categories = draft.packages.find((p) => p.tier === tier)?.categories ?? [];
-  // Gym services first, then names on the policy that have no service row (older free-text ones).
-  const cards = [
-    ...services.map((s) => ({
-      name: s.name,
-      icon: iconSrc(s.iconImageUrl || s.iconUrl),
-      own: false,
-      id: s.id as number | undefined,
-    })),
-    ...draft.packages
-      .flatMap((p) => p.categories)
-      .filter((n, i, all) => all.findIndex((m) => sameName(m, n)) === i && !services.some((s) => sameName(s.name, n)))
-      .map((n) => ({ name: n, icon: undefined as string | undefined, own: true, id: undefined as number | undefined })),
-  ];
-  // Selected services go first, but only when the search or package changes (not on each tick,
-  // so cards do not jump under the cursor).
-  const [pinned, setPinned] = useState<string[]>(categories);
-  useEffect(() => {
-    setPinned(categories);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-pin on search/package change only
-  }, [query, tier, services.length]);
-  const isPinned = (n: string) => pinned.some((v) => sameName(v, n));
-  // shortcut: GET /admin/gyms/services has no paging or search; ~200 shared rows are filtered and paged here. Add server params if it grows past a few thousand.
-  const found = cards
-    .filter((s) => matchesSearch(query, s.name))
-    .sort((a, b) => Number(isPinned(b.name)) - Number(isPinned(a.name)));
-  const pageCards = found.slice((page - 1) * perPage, page * perPage);
+  const debounced = useDebouncedValue(query.trim());
+  const pageQuery = useSupportedServicesPage({ page, size: perPage, search: debounced });
+  const total = pageQuery.data?.total ?? 0;
+  // Every name on any package, so a service ticked in another package still counts as known.
+  const policyNames = useMemo(
+    () => [...new Set(draft.packages.flatMap((p) => p.categories))],
+    [draft.packages],
+  );
+  const rows = useSupportedServicesByNames(policyNames);
+  const toCard = (s: { name: string; id: number; iconImageUrl?: string; iconUrl?: string }) => ({
+    name: s.name,
+    icon: iconSrc(s.iconImageUrl || s.iconUrl),
+    own: false,
+    id: s.id as number | undefined,
+  });
+  const byName = new Map((rows.data ?? []).map((s) => [s.name.trim().toLocaleLowerCase(), toCard(s)]));
+  // Selected package picks on top; a name with no service row (older free-text one) still shows, with a remove button.
+  const selectedCards = categories.map(
+    (n) => byName.get(n.trim().toLocaleLowerCase()) ?? { name: n, icon: undefined as string | undefined, own: !rows.isFetching, id: undefined as number | undefined },
+  );
+  const pageCards = (pageQuery.data?.items ?? []).map(toCard);
+  const found = pageCards;
+  const knownNames = [...selectedCards, ...pageCards].map((s) => s.name);
   const update = (next: string[]) =>
     onChange({
       ...draft,
@@ -122,7 +116,7 @@ export function CategoryEditor({
     const trimmed = name.trim();
     if (!trimmed || !creating) return;
     const before = creating.mode === "edit" ? creating : null;
-    if (cards.some((s) => sameName(s.name, trimmed) && !(before && sameName(before.name, s.name)))) {
+    if (knownNames.some((n) => sameName(n, trimmed) && !(before && sameName(before.name, n)))) {
       toast.error(c.errorCategory);
       return;
     }
@@ -154,6 +148,67 @@ export function CategoryEditor({
     close();
   };
 
+  const renderCard = (svc: { name: string; icon?: string; own: boolean; id?: number }) => {
+    const on = categories.some((v) => sameName(v, svc.name));
+    return (
+      <div
+        key={svc.name}
+        role="checkbox"
+        aria-checked={on}
+        aria-disabled={disabled}
+        tabIndex={disabled ? -1 : 0}
+        onClick={() => !disabled && toggle(svc.name)}
+        onKeyDown={(e) => {
+          if (!disabled && (e.key === " " || e.key === "Enter")) {
+            e.preventDefault();
+            toggle(svc.name);
+          }
+        }}
+        className={cn(
+          "group flex h-10 cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 text-[13.5px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-[#00b4cc]/20",
+          on ? "border-[#00b4cc] bg-[#00b4cc]/[0.06] text-[#14234b]" : "border-[#e6ebf0] bg-white text-[#476c8c] hover:border-[#c9d3dc]",
+          disabled && "cursor-not-allowed opacity-60",
+        )}
+      >
+        <span className={cn("flex size-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-colors", on ? "border-[#00b4cc] bg-[#00b4cc] text-white" : "border-[#c9d3dc] bg-white")}>
+          {on && <Check size={12} strokeWidth={3} />}
+        </span>
+        <ServiceIcon text={svc.name} picked={svc.icon} size={20} className="rounded-[4px]" />
+        <span className="min-w-0 flex-1 truncate" title={svc.name}>{svc.name}</span>
+        {(
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              openEdit(svc);
+            }}
+            title={c.edit}
+            aria-label={`${c.edit}: ${svc.name}`}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] opacity-0 transition-[opacity,colors] group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[#f0f3f6] hover:text-[#14234b] focus-visible:opacity-100"
+          >
+            <PencilLine size={14} />
+          </button>
+        )}
+        {svc.own ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              removeEverywhere(svc.name);
+            }}
+            title="Xidməti sil"
+            aria-label={`${c.remove}: ${svc.name}`}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] transition-colors hover:bg-[#e5484d]/10 hover:text-[#c62a2f]"
+          >
+            <Trash2 size={14} />
+          </button>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <section className={styles.panel} aria-labelledby="category-heading">
       <div className={styles.heading}>
@@ -163,7 +218,7 @@ export function CategoryEditor({
         </div>
         <span className={styles.pill} aria-live="polite">
           <Check size={13} />
-          {categories.length} / {cards.length} seçilib
+          {categories.length} / {total} seçilib
         </span>
       </div>
       <div className={styles.tabs} role="tablist" aria-label={c.package}>
@@ -187,72 +242,19 @@ export function CategoryEditor({
       <div className="flex flex-wrap items-center gap-3">
         <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
       </div>
-      {query.trim() && !found.length ? (
+      {debounced && !pageQuery.isFetching && !found.length ? (
         <p className="rounded-[6px] border border-dashed border-[#dfe5eb] bg-[#fafbfc] px-4 py-4 text-[13px] text-[#64748b]">
-          “{query.trim()}” adlı xidmət yoxdur. Aşağıdakı “Yeni xidmət” ilə əlavə edin.
+          “{debounced}” adlı xidmət yoxdur. Aşağıdakı “Yeni xidmət” ilə əlavə edin.
         </p>
       ) : null}
+      {selectedCards.length ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-[#64748b]">Seçilmiş</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{selectedCards.map(renderCard)}</div>
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {pageCards.map((svc) => {
-          const on = categories.some((v) => sameName(v, svc.name));
-          return (
-            <div
-              key={svc.name}
-              role="checkbox"
-              aria-checked={on}
-              aria-disabled={disabled}
-              tabIndex={disabled ? -1 : 0}
-              onClick={() => !disabled && toggle(svc.name)}
-              onKeyDown={(e) => {
-                if (!disabled && (e.key === " " || e.key === "Enter")) {
-                  e.preventDefault();
-                  toggle(svc.name);
-                }
-              }}
-              className={cn(
-                "group flex h-10 cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 text-[13.5px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-[#00b4cc]/20",
-                on ? "border-[#00b4cc] bg-[#00b4cc]/[0.06] text-[#14234b]" : "border-[#e6ebf0] bg-white text-[#476c8c] hover:border-[#c9d3dc]",
-                disabled && "cursor-not-allowed opacity-60",
-              )}
-            >
-              <span className={cn("flex size-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-colors", on ? "border-[#00b4cc] bg-[#00b4cc] text-white" : "border-[#c9d3dc] bg-white")}>
-                {on && <Check size={12} strokeWidth={3} />}
-              </span>
-              <ServiceIcon text={svc.name} picked={svc.icon} size={20} className="rounded-[4px]" />
-              <span className="min-w-0 flex-1 truncate" title={svc.name}>{svc.name}</span>
-              {(
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openEdit(svc);
-                  }}
-                  title={c.edit}
-                  aria-label={`${c.edit}: ${svc.name}`}
-                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] opacity-0 transition-[opacity,colors] group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[#f0f3f6] hover:text-[#14234b] focus-visible:opacity-100"
-                >
-                  <PencilLine size={14} />
-                </button>
-              )}
-              {svc.own ? (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeEverywhere(svc.name);
-                  }}
-                  title="Xidməti sil"
-                  aria-label={`${c.remove}: ${svc.name}`}
-                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#94a3b8] transition-colors hover:bg-[#e5484d]/10 hover:text-[#c62a2f]"
-                >
-                  <Trash2 size={14} />
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
+        {pageCards.map(renderCard)}
 
         {creating ? (
           <div className="flex flex-col gap-3 rounded-[6px] border border-[#00b4cc] bg-white p-3 sm:col-span-2 lg:col-span-3 animate-in fade-in duration-200">
@@ -308,7 +310,7 @@ export function CategoryEditor({
           </button>
         )}
       </div>
-      <TablePagination total={found.length} page={page} perPage={perPage} perPageOptions={[12, 24, 48, 96]} onChange={setPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />
+      <TablePagination total={total} page={page} perPage={perPage} perPageOptions={[12, 24, 48, 96]} onChange={setPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />
       </div>
     </section>
   );

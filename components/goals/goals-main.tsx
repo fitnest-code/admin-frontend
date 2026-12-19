@@ -9,13 +9,17 @@ import GoalModal, { GoalFormData } from "./modals/goal-modal";
 import { SuccessAnimationModal } from "../ui/success-animation-modal";
 import { ConfirmDeleteModal } from "../gyms/modals/confirm-delete-modal";
 import { useI18nStore, useT } from "@/lib/i18n";
-import { matchesSearch } from "@/lib/search";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { TablePagination } from "../ui/table-pagination";
 
 export default function GoalsMain() {
   const t = useT();
   const selectedLang = useI18nStore((s) => s.locale);
-  const { goals, isLoading, createGoal, updateGoal, deleteGoal, updateTranslations } = useGoals(selectedLang);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(24);
+  const debounced = useDebouncedValue(search.trim());
+  const { goals, total, isLoading, createGoal, updateGoal, deleteGoal, updateTranslations } = useGoals(selectedLang, { page, size: perPage, search: debounced });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
@@ -29,10 +33,7 @@ export default function GoalsMain() {
     type: "success",
   });
 
-  const filteredGoals = (goals || []).filter(
-    (g: IGoal) =>
-      matchesSearch(search, g.title, g.code)
-  );
+  const filteredGoals = goals;
 
   const handleSave = async (data: GoalFormData, translations?: Record<string, Record<string, string>>) => {
     try {
@@ -139,7 +140,8 @@ export default function GoalsMain() {
                 type="text"
                 placeholder={t.common.search}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                maxLength={100}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 border border-[#ececed] rounded-lg focus:outline-none focus:border-[#00b4cc] transition-colors"
               />
             </div>
@@ -213,6 +215,15 @@ export default function GoalsMain() {
                 </div>
               ))}
             </div>
+            <TablePagination
+              className="w-full"
+              total={total}
+              page={page}
+              perPage={perPage}
+              perPageOptions={[12, 24, 48, 96]}
+              onChange={setPage}
+              onPerPageChange={(n) => { setPerPage(n); setPage(1); }}
+            />
           </div>
         )}
       </div>

@@ -8,7 +8,7 @@ import { useCustomerQrHistoryQuery } from '@/modules/customers/hooks/use-custome
 import type { QrHistoryItem } from '@/modules/customers/types/customer.types'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { matchesSearch } from '@/lib/search'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 
 const PAGE_SIZE = 5
 
@@ -23,21 +23,11 @@ const FAILED_REASON_LABELS: Record<string, string> = {
 }
 
 const SORT_OPTIONS = [
-  { value: 'zal',      label: 'Zal' },
-  { value: 'date',     label: 'Tarix aralığı' },
-  { value: 'result',   label: 'Nəticə' },
-  { value: 'platform', label: 'Platforma' },
+  { value: 'zal',      label: 'Zal',           api: 'gymName_asc' },
+  { value: 'date',     label: 'Tarix aralığı', api: 'date_desc' },
+  { value: 'result',   label: 'Nəticə',        api: 'status_asc' },
+  { value: 'platform', label: 'Platforma',     api: 'platform_asc' },
 ]
-
-function sortRows(rows: QrHistoryItem[], sort: string): QrHistoryItem[] {
-  return [...rows].sort((a, b) => {
-    if (sort === 'zal')      return a.gymName.localeCompare(b.gymName)
-    if (sort === 'result')   return a.status.localeCompare(b.status)
-    if (sort === 'platform') return a.platform.localeCompare(b.platform)
-    // date: newest first (strings are in dd.mm.yyyy HH:MM format — sort lexically reversed)
-    return b.dateTime.localeCompare(a.dateTime)
-  })
-}
 
 function reasonLabel(item: QrHistoryItem): string {
   if (item.status === 'Uğurlu') return 'Uğurlu giriş'
@@ -52,7 +42,13 @@ export function AccessTab({ userId }: { userId: string }) {
   const [page,     setPage]     = useState(1)
   const sortRef = useRef<HTMLDivElement>(null)
 
-  const { data = [], isLoading, isError } = useCustomerQrHistoryQuery(userId)
+  const debounced = useDebouncedValue(search.trim())
+  const { data, isLoading, isError } = useCustomerQrHistoryQuery(userId, {
+    page,
+    size: PAGE_SIZE,
+    query: debounced,
+    sort: SORT_OPTIONS.find((o) => o.value === sort)?.api,
+  })
 
   useEffect(() => {
     function h(e: MouseEvent) {
@@ -64,12 +60,7 @@ export function AccessTab({ userId }: { userId: string }) {
     }
   }, [])
 
-  const filtered = useMemo(() => {
-    const base = data.filter((r) => matchesSearch(search, r.gymName, r.platform, r.status))
-    return sortRows(base, sort)
-  }, [data, search, sort])
-
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const rows = data?.items ?? []
   const currentSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Sırala'
 
   const columns: AdminDataTableColumn<QrHistoryItem>[] = useMemo(
@@ -157,7 +148,7 @@ export function AccessTab({ userId }: { userId: string }) {
           <input
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Zal adı, platforma üzrə axtarış..."
+            placeholder="Zal adı üzrə axtarış..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
@@ -201,7 +192,7 @@ export function AccessTab({ userId }: { userId: string }) {
         />
       )}
 
-      <TablePagination total={filtered.length} page={page} perPage={PAGE_SIZE} onChange={setPage} />
+      <TablePagination total={data?.total ?? 0} page={page} perPage={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }

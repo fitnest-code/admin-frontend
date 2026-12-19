@@ -15,7 +15,7 @@ import { useI18nStore } from "@/lib/i18n";
 import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin-data-table";
 import { ListSearch } from "@/components/ui/list-toolbar";
 import { ITrainer } from "@/lib/types/gym";
-import { foldSearch } from "@/lib/search";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 
 const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   AZ: {
@@ -95,11 +95,7 @@ const LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
   },
 };
 
-// shortcut: loads up to 100 trainers per gym and searches/pages in the browser (the API has no search); add a server-side search param if a gym ever has more.
-const FETCH_LIMIT = 100;
 
-const fold = foldSearch;
-const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 type TrainerRow = ITrainer & { categoryIds?: number[]; lessonTypeIds?: number[] };
 const namesOf = (ids: number[] | undefined, names: Map<number, string>) =>
   (ids ?? []).map((id) => names.get(Number(id))).filter(Boolean) as string[];
@@ -128,7 +124,8 @@ export function TrainersTab() {
   const lt = LOCAL_TRANSLATIONS[locale] || LOCAL_TRANSLATIONS.AZ;
   const { gymId } = useGymStore();
 
-  const { data: apiData, isLoading } = useGymTrainers(gymId || "", { page: 1, pageSize: FETCH_LIMIT, sort_dir: "DESC" });
+  const debounced = useDebouncedValue(query.trim());
+  const { data: apiData, isLoading } = useGymTrainers(gymId || "", { page, pageSize: perPage, sort_dir: "DESC", search: debounced || undefined }, undefined, true);
   const { mutateAsync: deleteTrainer } = useDeleteTrainer();
 
   const { data: categoriesData } = useCategories();
@@ -136,20 +133,11 @@ export function TrainersTab() {
   const categoryNames = useMemo(() => new Map((categoriesData?.items ?? []).map((c: { id: number; name: string }) => [Number(c.id), c.name])), [categoriesData]);
   const lessonNames = useMemo(() => new Map(lessonTypes.map((l) => [Number(l.id), l.name])), [lessonTypes]);
 
-  const all: TrainerRow[] = useMemo(() => apiData?.items ?? [], [apiData]);
-  const filtered = useMemo(() => {
-    const q = fold(query.trim());
-    if (!q) return all;
-    const qDigits = digits(q);
-    return all.filter((t) => {
-      const text = fold([trainerId(t), fullName(t), t.email, ...namesOf(t.categoryIds, categoryNames), ...namesOf(t.lessonTypeIds, lessonNames)].join(" "));
-      return text.includes(q) || (qDigits.length >= 3 && digits(t.phone).includes(qDigits));
-    });
-  }, [all, query, categoryNames, lessonNames]);
-  const rows = filtered.slice((page - 1) * perPage, page * perPage);
+  const rows: TrainerRow[] = useMemo(() => apiData?.items ?? [], [apiData]);
+  const all = rows;
 
   // Selection belongs to one result set.
-  useEffect(() => setSelected(new Set()), [query, page, gymId]);
+  useEffect(() => setSelected(new Set()), [debounced, page, perPage, gymId]);
 
   const runDelete = async () => {
     if (!gymId || !pendingDelete) return;
@@ -262,7 +250,7 @@ export function TrainersTab() {
       {lt.addTrainer}
     </button>
   );
-  const searching = query.trim().length > 0;
+  const searching = debounced.length > 0;
   const deleteName =
     pendingDelete?.length === 1
       ? fullName(all.find((t) => trainerId(t) === pendingDelete[0]) ?? ({} as ITrainer)) || lt.trainer
@@ -310,7 +298,7 @@ export function TrainersTab() {
 
       {!isLoading && (
         <TablePagination
-          total={filtered.length}
+          total={apiData?.total ?? 0}
           page={page}
           perPage={perPage}
           onChange={setPage}
