@@ -20,13 +20,11 @@ import { ChangeRoleModal } from './modals/change-role-modal'
 import { ConfirmDeleteSubscriptionModal } from './modals/confirm-delete-subscription-modal'
 import { AssignSubscriptionModal } from './modals/assign-subscription-modal'
 import { ResetDeviceLimitModal } from './modals/reset-device-limit-modal'
-import { ConfirmDeleteUserModal } from './modals/confirm-delete-user-modal'
 import { SendCoinModal } from './modals/send-coin-modal'
 import { ChangeCoinBalanceModal } from './modals/change-coin-balance-modal'
 import { SubscriptionTab } from './tabs/subscription-tab'
 import { PaymentsTab } from './tabs/payments-tab'
 import { AccessTab } from './tabs/access-tab'
-import { useHardDeleteUserMutation } from '@/modules/customers'
 import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
 import { toast } from 'sonner'
 
@@ -118,7 +116,6 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
   const [assignSubOpen, setAssignSubOpen] = useState(false)
   const [resetDeviceLimitOpen, setResetDeviceLimitOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
-  const [deleteUserOpen, setDeleteUserOpen] = useState(false)
   const [sendCoinOpen, setSendCoinOpen] = useState(false)
   const [changeCoinBalanceOpen, setChangeCoinBalanceOpen] = useState(false)
   const [modalConfig, setModalConfig] = useState<{ isOpen: boolean; message: string; type: "success" | "error" }>({
@@ -127,7 +124,6 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
     type: "success",
   })
 
-  const deleteUserMutation = useHardDeleteUserMutation()
 
   function handleResetDeviceLimit() {
     setResetDeviceLimitOpen(true)
@@ -169,10 +165,6 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
           <button type="button" onClick={() => setBlockOpen(true)} className="fn-control is-danger">
             <Ban size={15} />
             <span>{status === 'blocked' ? t.details.unblock : t.details.block}</span>
-          </button>
-          <button type="button" onClick={() => setDeleteUserOpen(true)} className="fn-control is-danger">
-            <Trash2 size={15} />
-            <span>{t.details.deleteUser}</span>
           </button>
         </div>
       </header>
@@ -322,26 +314,6 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
            }}
          />
        )}
-        {deleteUserOpen && (
-          <ConfirmDeleteUserModal
-            isLoading={deleteUserMutation.isPending}
-            onConfirm={() => {
-              deleteUserMutation.mutate(customer.id, {
-                onSuccess: () => {
-                  setDeleteUserOpen(false)
-                  setModalConfig({ isOpen: true, message: t.details.userDeleted, type: "success" })
-                  setTimeout(() => {
-                    router.push('/customers')
-                  }, 1000)
-                },
-                onError: (err: any) => {
-                  setModalConfig({ isOpen: true, message: err?.message || t.details.userDeleteFailed, type: "error" })
-                }
-              })
-            }}
-            onCancel={() => setDeleteUserOpen(false)}
-          />
-        )}
         <SuccessAnimationModal
           isOpen={modalConfig.isOpen}
           onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
