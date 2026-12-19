@@ -62,10 +62,10 @@ export function TableViewControls({
 
   return (
     <div ref={rootRef} className="fn-view-bar">
-      <span className="text-[12px] text-[#476c8c] dark:text-[#8fb1c6]">{hint}</span>
-      <div className="relative">
+      <div className="relative ml-auto">
         <button
           type="button"
+          title={hint}
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
           className="fn-control"
