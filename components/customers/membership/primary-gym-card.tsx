@@ -1,6 +1,7 @@
 "use client";
 
 import { StatusBadge } from '@/components/ui/status-badge'
+import { AdminDataTable } from '@/components/ui/admin-data-table'
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin, Search } from "lucide-react";
@@ -315,22 +316,33 @@ export function PrimaryGymCard({ userId, subscriptionId, packageId }: { userId: 
 
       <div className="flex flex-col gap-3 border-t border-[#f1f5f9] pt-4">
         <h3 className="text-[13.5px] font-semibold text-[#14234b]">{c.history}</h3>
-        {data.history.length ? (
-          <ol className="flex flex-col divide-y divide-[#f1f5f9]">
-            {data.history.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 text-[13px]">
-                <span className="min-w-0">{gymLink(h.gymId, h.gymName)}</span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#64748b]">
-                  <span className="tabular-nums">{formatMembershipDate(h.selectedAt)} – {h.endedAt ? formatMembershipDate(h.endedAt) : ""}</span>
-                  <span>{sourceLabel(h.source, c)}</span>
-                  <span className={h.endReason ? "" : "font-medium text-[#047857]"}>{reasonLabel(h.endReason, c)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-[13px] text-[#94a3b8]">{c.noHistory}</p>
-        )}
+        <AdminDataTable
+          fixed
+          storageKey="customer-primary-gym-history-v1"
+          rows={data.history}
+          getRowId={(h) => h.id}
+          emptyTitle={c.noHistory}
+          columns={[
+            { id: "gym", label: c.gym, defaultWidth: 240, minWidth: 160, maxWidth: 360, render: (h) => gymLink(h.gymId, h.gymName) },
+            {
+              id: "period",
+              label: c.period,
+              defaultWidth: 220,
+              minWidth: 160,
+              maxWidth: 300,
+              render: (h) => <span className="tabular-nums">{formatMembershipDate(h.selectedAt)} – {h.endedAt ? formatMembershipDate(h.endedAt) : ""}</span>,
+            },
+            { id: "source", label: c.source, defaultWidth: 180, minWidth: 120, maxWidth: 260, render: (h) => sourceLabel(h.source, c) },
+            {
+              id: "reason",
+              label: c.reason,
+              defaultWidth: 180,
+              minWidth: 120,
+              maxWidth: 260,
+              render: (h) => h.endReason ? reasonLabel(h.endReason, c) : <StatusBadge tone="success">{c.active}</StatusBadge>,
+            },
+          ]}
+        />
       </div>
 
       {changing && <ChangePrimaryDialog userId={userId} current={data} onClose={() => setChanging(false)} />}

@@ -124,13 +124,8 @@ export function AdminDataTable<T>({
   // First load shows grey rows inside the real table; later loads keep the old rows.
   const showSkeleton = Boolean(isLoading) && !rows.length
 
-  if (!rows.length && !showSkeleton) {
-    return (
-      <div className={cn('fn-table fn-table-card w-full', className)}>
-        <TableEmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
-      </div>
-    )
-  }
+  // No rows: keep the header so the reader still sees what the table holds.
+  const showEmpty = !rows.length && !showSkeleton
 
   return (
     <div className={cn('fn-table fn-table-card w-full', className)}>
@@ -282,7 +277,13 @@ export function AdminDataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {showSkeleton
+            {showEmpty ? (
+              <tr className="hover:!bg-transparent">
+                <td colSpan={visibleDefs.length + (selection ? 1 : 0)} className="!p-0">
+                  <TableEmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+                </td>
+              </tr>
+            ) : showSkeleton
               ? Array.from({ length: 8 }, (_, i) => (
                   <tr key={`skeleton-${i}`} aria-hidden="true">
                     {selection ? (
