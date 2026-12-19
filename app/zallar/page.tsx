@@ -1,12 +1,6 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { AdminLayout } from '@/components/layout/admin-layout'
-import { ZallarList } from '@/components/zallar/zallar-list'
-
+// Old mock gym pages; the real ones (database, server paging/search) live under /gyms.
 export default function ZallarPage() {
-  return (
-    <AdminLayout>
-      <ZallarList />
-    </AdminLayout>
-  )
+  redirect('/gyms')
 }

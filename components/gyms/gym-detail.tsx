@@ -24,7 +24,6 @@ import { AdminsTab } from './dashboard/admins-tab'
 import { PlansTab } from './dashboard/plans-tab'
 import { ReviewsTab } from './dashboard/reviews-tab'
 import ReservationsTab from './dashboard/reservations-tab'
-import { CustomersTab } from './dashboard/customers-tab'
 import LessonHoursTab from './dashboard/lesson-hours-tab'
 import { ContactTab } from './dashboard/contact-tab'
 import { ImagesTab } from './dashboard/images-tab'
@@ -293,8 +292,6 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
         return <ReservationsTab />
       case 'lessonHours':
         return <LessonHoursTab />
-      case 'customers':
-        return <CustomersTab />
       case 'admins':
         return <AdminsTab />
       default:
