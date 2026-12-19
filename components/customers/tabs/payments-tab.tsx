@@ -98,9 +98,9 @@ export function PaymentsTab({ userId }: { userId: string }) {
           return <StatusBadge tone={tone}>{label}</StatusBadge>
         },
       },
-      { id: 'transactionId', label: 'Tranzaksiya ID', defaultWidth: 150, minWidth: 120, maxWidth: 260, render: (r) => <PaymentId value={r.transactionId} fromBank={r.bankIdField === 'transactionId'} truncate /> },
-      { id: 'orderId', label: 'Sifariş ID', defaultWidth: 120, minWidth: 110, maxWidth: 240, render: (r) => <PaymentId value={r.orderId} fromBank={r.bankIdField === 'orderId'} truncate /> },
-      { id: 'rrn', label: 'RRN', defaultWidth: 130, minWidth: 100, maxWidth: 220, render: (r) => <PaymentId value={r.rrn} fromBank truncate /> },
+      { id: 'transactionId', label: 'Tranzaksiya ID', defaultWidth: 140, minWidth: 120, maxWidth: 260, render: (r) => <PaymentId value={r.transactionId} fromBank={r.bankIdField === 'transactionId'} truncate /> },
+      { id: 'orderId', label: 'Sifariş ID', defaultWidth: 110, minWidth: 110, maxWidth: 240, render: (r) => <PaymentId value={r.orderId} fromBank={r.bankIdField === 'orderId'} truncate /> },
+      { id: 'rrn', label: 'RRN', defaultWidth: 150, minWidth: 100, maxWidth: 220, render: (r) => <PaymentId value={r.rrn} fromBank truncate /> },
       {
         id: 'actions',
         label: '',
