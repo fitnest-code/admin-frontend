@@ -170,7 +170,6 @@ export function SubscriptionTab({ userId }: { userId: string }) {
             />
           )}
         </div>
-        <PrimaryGymCard userId={userId} />
         {assignOpen && (
           <AssignSubscriptionModal userId={Number(userId)} onClose={() => setAssignOpen(false)} onSuccess={() => { setAssignOpen(false); refetch() }} />
         )}
@@ -366,7 +365,7 @@ export function SubscriptionTab({ userId }: { userId: string }) {
         )}
       </div>
 
-      <PrimaryGymCard userId={userId} />
+      <PrimaryGymCard userId={userId} subscriptionId={data.subscriptionId} packageId={data.packageId} />
     </div>
   )
 }

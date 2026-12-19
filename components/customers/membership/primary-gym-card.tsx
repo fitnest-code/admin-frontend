@@ -1,9 +1,9 @@
 "use client";
 
-import { TableEmptyState } from '@/components/ui/admin-data-table'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MapPin, Search, ShieldCheck } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -79,6 +79,7 @@ function ChangePrimaryDialog({
   }, [search]);
   const gyms = useAdminGymsQuery({
     query,
+    status: "ACTIVE",
     page,
     pageSize: 10,
     sort: "name_asc",
@@ -137,7 +138,7 @@ function ChangePrimaryDialog({
               <div className={styles.results}>
                 {gyms.data?.items
                   .filter(
-                    (g) => g.status === "ACTIVE" && g.id !== current.gymId,
+                    (g) => g.id !== current.gymId,
                   )
                   .map((g) => (
                     <button
@@ -156,7 +157,7 @@ function ChangePrimaryDialog({
                     </button>
                   ))}
                 {!gyms.data?.items.some(
-                  (g) => g.status === "ACTIVE" && g.id !== current.gymId,
+                  (g) => g.id !== current.gymId,
                 ) && <p className={styles.empty}>{c.noGyms}</p>}
               </div>
               <div className={styles.actions}>
@@ -208,27 +209,19 @@ function ChangePrimaryDialog({
     </Dialog>
   );
 }
-function Usage({
-  title,
-  used,
-  limit,
-  help,
-}: {
-  title: string;
-  used: number;
-  limit: number;
-  help: string;
-}) {
+const CARD = "flex flex-col gap-5 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5";
+
+function Usage({ title, used, limit, help }: { title: string; used: number; limit: number; help: string }) {
+  const pct = limit ? Math.min(100, (used / limit) * 100) : 0;
   return (
-    <div className={styles.progressBox}>
-      <div className={styles.usageTitle}>
-        <span>{title}</span>
-        <strong>
-          {used} / {limit}
-        </strong>
-      </div>
+    <div className="flex flex-col gap-2 rounded-[6px] border border-[#e6ebf0] p-3.5">
+      <span className="text-[12.5px] text-[#64748b]">{title}</span>
+      <span className="text-[20px] font-semibold leading-7 text-[#14234b] tabular-nums">
+        {used}
+        <span className="text-[13px] font-normal text-[#64748b]"> / {limit}</span>
+      </span>
       <div
-        className={styles.progress}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[#eef3f6]"
         role="progressbar"
         aria-label={title}
         aria-valuenow={Math.min(used, limit)}
@@ -236,191 +229,111 @@ function Usage({
         aria-valuemin={0}
         aria-valuetext={`${used} / ${limit}`}
       >
-        <div
-          style={{
-            width: `${limit ? Math.min(100, (used / limit) * 100) : 0}%`,
-          }}
-        />
+        <div className="h-full rounded-full bg-[#00b4cc] transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} />
       </div>
-      <p className={styles.subtitle}>{help}</p>
+      <span className="text-[12px] leading-5 text-[#64748b]">{help}</span>
     </div>
   );
 }
-export function PrimaryGymCard({ userId }: { userId: string }) {
+
+function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <dl className="divide-y divide-[#f1f5f9]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_1fr] sm:gap-6">
+          <dt className="text-[13px] text-[#64748b]">{label}</dt>
+          <dd className="text-sm leading-6 text-[#0f172a]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const gymLink = (id: number, name: string | null) => (
+  <Link href={`/gyms/${id}?tab=plans`} className="font-medium text-[#00808f] hover:underline">{name || `#${id}`}</Link>
+);
+
+/** Primary gym of the customer's current subscription; the tab passes the subscription it already loaded. */
+export function PrimaryGymCard({ userId, subscriptionId, packageId }: { userId: string; subscriptionId?: number; packageId: number }) {
   const c = useMembershipCopy();
   const locale = useI18nStore((s) => s.locale);
-  const role = useAuthStore((s) => s.user?.role)
-    ?.toUpperCase()
-    .replace(/^ROLE_/, "");
+  const role = useAuthStore((s) => s.user?.role)?.toUpperCase().replace(/^ROLE_/, "");
   const admin = role === "ADMIN";
-  const primary = usePrimaryGym(userId, admin);
+  const primary = usePrimaryGym(userId, subscriptionId, packageId, admin);
   const [changing, setChanging] = useState(false);
-  if (!admin) return null;
-  if (primary.isPending)
-    return (
-      <div className={styles.root}>
-        <div className={styles.skeleton} />
-      </div>
-    );
+  if (!admin || !subscriptionId) return null;
+  if (primary.isPending) return <div className={CARD}><div className="h-40 animate-pulse rounded-[6px] bg-[#f6f8fa]" /></div>;
   if (primary.isError)
     return (
-      <div className={styles.root}>
-        <section className={styles.panel}>
-          <h2 className={styles.title}>{c.primary}</h2>
-          <div className="mt-3">
-            <Notice tone="error">
-              {membershipError(primary.error, c)}
-              <button
-                type="button"
-                className={`${styles.link} ml-2`}
-                onClick={() => primary.refetch()}
-              >
-                {c.retry}
-              </button>
-            </Notice>
-          </div>
-        </section>
-      </div>
+      <section className={CARD}>
+        <h2 className="text-[15px] font-semibold text-[#14234b]">{c.primary}</h2>
+        <Notice tone="error">
+          {membershipError(primary.error, c)}
+          <button type="button" className={`${styles.link} ml-2`} onClick={() => primary.refetch()}>{c.retry}</button>
+        </Notice>
+      </section>
     );
   const data = primary.data;
-  if (!data) return null;
   return (
-    <div className={styles.root}>
-      <section className={styles.panel} style={{ borderColor: "#a4e4ed" }}>
-        <div className={styles.heading}>
-          <h2 className={`${styles.title} ${styles.inline}`}>
-            <ShieldCheck size={19} className="text-cyan-600" />
-            {c.primary}
-          </h2>
-          <span className={styles.pill}>
-            {data.gymId
-              ? `${c.active} · ${data.primaryLimit} ${c.visitUnit}`
-              : c.noPrimary}
-          </span>
+    <section className={CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-[15px] font-semibold text-[#14234b]">{c.primary}</h2>
+          <StatusBadge tone={data.gymId ? "success" : "neutral"}>{data.gymId ? c.active : c.noPrimary}</StatusBadge>
         </div>
-        {data.gymId ? (
-          <>
-            <dl className={styles.details}>
-              <div className={styles.detail}>
-                <dt>{c.gym}</dt>
-                <dd>
-                  <Link
-                    className={styles.link}
-                    href={`/gyms/${data.gymId}?tab=plans`}
-                  >
-                    {data.gymName}
-                  </Link>
-                </dd>
-              </div>
-              <div className={styles.detail}>
-                <dt>{c.selected}</dt>
-                <dd>{formatMembershipDate(data.selectedAt)}</dd>
-              </div>
-              <div className={styles.detail}>
-                <dt>{c.source}</dt>
-                <dd>{sourceLabel(data.source ?? "", c)}</dd>
-              </div>
-              <div className={styles.detail}>
-                <dt>{c.currentCycle}</dt>
-                <dd>
-                  {formatMembershipDate(data.cycle.start)} –{" "}
-                  {formatMembershipEndDate(data.cycle.end)}
-                </dd>
-              </div>
-            </dl>
-            {data.accessibleHours.length > 0 && (
-              <div className="mb-4">
-                <p className={styles.muted}>{c.hours}</p>
-                <div className={`${styles.chips} mt-2`}>
-                  {data.accessibleHours.map((w, i) => (
-                    <span className={styles.chip} key={i}>
-                      {w.days
-                        .map((d) => membershipDays[locale][DAYS.indexOf(d)])
-                        .join(", ")}{" "}
-                      · {w.start.slice(0, 5)}–{w.end.slice(0, 5)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <Notice>{c.noPrimaryHelp}</Notice>
-        )}
-        <div className={`${styles.grid2} mt-4`}>
-          <Usage
-            title={c.primaryUsed}
-            used={data.primaryVisits}
-            limit={data.primaryLimit}
-            help={c.settlement}
-          />
-          <Usage
-            title={c.generalUsed}
-            used={data.generalVisits}
-            limit={data.generalLimit}
-            help={c.generalHelp}
-          />
-        </div>
-        <div className={`${styles.actions} mt-4`}>
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={!data.canChange}
-            onClick={() => setChanging(true)}
-          >
-            <MapPin size={15} />
-            {data.gymId ? c.changePrimary : c.selectPrimary}
+        <div className="flex items-center gap-2">
+          {!data.canChange ? <span className="text-[12px] text-[#b45309]">{c.changeLocked}</span> : null}
+          <button type="button" className="fn-control" disabled={!data.canChange} onClick={() => setChanging(true)}>
+            <MapPin size={14} />
+            <span>{data.gymId ? c.changePrimary : c.selectPrimary}</span>
           </button>
-          {!data.canChange && (
-            <span className="text-xs text-amber-700">{c.changeLocked}</span>
-          )}
         </div>
-      </section>
-      <section className={styles.panel}>
-        <h2 className={`${styles.title} mb-4`}>{c.history}</h2>
-        <div className={`fn-table ${styles.scroll}`}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>{c.gym}</th>
-                <th>{c.period}</th>
-                <th>{c.source}</th>
-                <th>{c.reason}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.history.map((h) => (
-                <tr key={h.id}>
-                  <td>
-                    <Link
-                      className={styles.link}
-                      href={`/gyms/${h.gymId}?tab=plans`}
-                    >
-                      {h.gymName}
-                    </Link>
-                  </td>
-                  <td>
-                    {formatMembershipDate(h.selectedAt)} –{" "}
-                    {h.endedAt ? formatMembershipDate(h.endedAt) : c.active}
-                  </td>
-                  <td>{sourceLabel(h.source, c)}</td>
-                  <td>{reasonLabel(h.endReason, c)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!data.history.length && (
-            <TableEmptyState title={c.noHistory} description="" className="py-8" />
-          )}
-        </div>
-      </section>
-      {changing && (
-        <ChangePrimaryDialog
-          userId={userId}
-          current={data}
-          onClose={() => setChanging(false)}
+      </div>
+
+      {data.gymId ? (
+        <Rows
+          rows={[
+            [c.gym, gymLink(data.gymId, data.gymName)],
+            [c.selected, formatMembershipDate(data.selectedAt)],
+            [c.source, sourceLabel(data.source ?? "", c)],
+            [c.currentCycle, `${formatMembershipDate(data.cycle.start)} – ${formatMembershipEndDate(data.cycle.end)}`],
+            ...(data.accessibleHours.length
+              ? [[c.hours, data.accessibleHours
+                  .map((w) => `${w.days.map((d) => membershipDays[locale][DAYS.indexOf(d)]).join(", ")} · ${w.start.slice(0, 5)}–${w.end.slice(0, 5)}`)
+                  .join("; ")] as [string, React.ReactNode]]
+              : []),
+          ]}
         />
+      ) : (
+        <p className="text-[13px] leading-5 text-[#64748b]">{c.noPrimaryHelp}</p>
       )}
-    </div>
+
+      <div className={data.gymId ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
+        {data.gymId ? <Usage title={c.primaryUsed} used={data.primaryVisits} limit={data.primaryLimit} help={c.settlement} /> : null}
+        <Usage title={c.generalUsed} used={data.generalVisits} limit={data.generalLimit} help={c.generalHelp} />
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-[#f1f5f9] pt-4">
+        <h3 className="text-[13.5px] font-semibold text-[#14234b]">{c.history}</h3>
+        {data.history.length ? (
+          <ol className="flex flex-col divide-y divide-[#f1f5f9]">
+            {data.history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 text-[13px]">
+                <span className="min-w-0">{gymLink(h.gymId, h.gymName)}</span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#64748b]">
+                  <span className="tabular-nums">{formatMembershipDate(h.selectedAt)} – {h.endedAt ? formatMembershipDate(h.endedAt) : ""}</span>
+                  <span>{sourceLabel(h.source, c)}</span>
+                  <span className={h.endReason ? "" : "font-medium text-[#047857]"}>{reasonLabel(h.endReason, c)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-[13px] text-[#94a3b8]">{c.noHistory}</p>
+        )}
+      </div>
+
+      {changing && <ChangePrimaryDialog userId={userId} current={data} onClose={() => setChanging(false)} />}
+    </section>
   );
 }
