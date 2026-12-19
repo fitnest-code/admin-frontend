@@ -90,7 +90,7 @@ function ChangePrimaryDialog({ userId, current, onClose }: { userId: string; cur
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !change.isPending) onClose(); }}>
-      <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[560px]" showCloseButton={!change.isPending}>
+      <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[760px]" showCloseButton={!change.isPending}>
         <DialogHeader className="gap-1 border-b border-[#eef1f4] px-5 pt-5 pb-4 text-left">
           <DialogTitle className="text-[16px] font-semibold text-[#14234b]">{current.gymId ? c.changePrimary : c.selectPrimary}</DialogTitle>
           <DialogDescription className="text-[12.5px] leading-5 text-[#64748b]">{c.pickerHelp}</DialogDescription>
