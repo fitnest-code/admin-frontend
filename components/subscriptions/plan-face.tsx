@@ -111,6 +111,15 @@ const MARK: Record<PlanTier, string> = {
   platinum: '[mask:url(/images/plans/platinum-mark.webp)_center/contain_no-repeat]',
 }
 
+/** The plan's emblem on its metal, as a square icon tile. */
+export function PlanMark({ tier, className }: { tier: PlanTier; className?: string }) {
+  return (
+    <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', PLAN_SURFACE[tier], FACE[tier].name, className)}>
+      <span className={cn('size-6 bg-current', MARK[tier])} />
+    </span>
+  )
+}
+
 /** The plan as a membership card: brushed metal, its emblem pressed in, its name. */
 export function PlanFace({ tier, name, children }: { tier: PlanTier | null; name: string; children?: React.ReactNode }) {
   return (

@@ -32,6 +32,7 @@ import { COLOR, formatCount, formatManat } from './format'
 import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
+import { PlanMark, planTier } from '@/components/subscriptions/plan-face'
 import { lastDays, type DatePreset } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
 import type {
@@ -56,10 +57,11 @@ const FAILED_LABEL: Record<string, string> = {
 const REGISTRATION_PRESETS: DatePreset[] = ['TODAY', 'YESTERDAY', 'LAST_7_DAYS', 'LAST_30_DAYS', 'THIS_MONTH']
 
 const TIER_COLOR: Record<string, string> = {
-  bronze: '#b87333',
-  silver: '#7c8797',
-  gold: '#c08a00',
-  platinum: '#52525b',
+  // The plan faces' emblem colours (components/subscriptions/plan-face.tsx).
+  bronze: '#b97f48',
+  silver: '#7885a2',
+  gold: '#c99a32',
+  platinum: '#7a7a81',
 }
 
 /** One hue, light to dark: 1, 3, 6 and 12 months. */
@@ -123,11 +125,14 @@ function CardShell({ color, children }: { color: string; children: ReactNode }) 
 
 function CardTitle({
   icon: Icon,
+  mark,
   href,
   info,
   children,
 }: {
   icon: LucideIcon
+  /** Shown in place of the icon tile */
+  mark?: ReactNode
   /** Makes the whole card open this page */
   href?: string
   info?: string
@@ -135,15 +140,17 @@ function CardTitle({
 }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-xl',
-          'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)] transition-colors duration-200',
-          'group-hover:bg-[var(--metric)] group-hover:text-white',
-        )}
-      >
-        <Icon size={18} aria-hidden="true" />
-      </span>
+      {mark ?? (
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-xl',
+            'bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)] transition-colors duration-200',
+            'group-hover:bg-[var(--metric)] group-hover:text-white',
+          )}
+        >
+          <Icon size={18} aria-hidden="true" />
+        </span>
+      )}
       {/* The explanation shows on hovering the title. */}
       {href ? (
         <Link
@@ -318,11 +325,13 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
 }
 
 function PackageCard({ card }: { card: DashboardV2PackageCard }) {
+  const tier = planTier(card.packageName || '')
   return (
     <CardShell color={TIER_COLOR[(card.packageName || '').toLowerCase()] ?? COLOR.cyan}>
       <div className="flex flex-1 flex-col gap-4 p-5">
         <CardTitle
           icon={Medal}
+          mark={tier ? <PlanMark tier={tier} /> : undefined}
           href={href(ACTIVE_LIST, { packageId: card.packageId })}
         >
           {card.packageName}
