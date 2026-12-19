@@ -93,13 +93,6 @@ export interface DashboardV2CustomersBlock {
   /** Null when nobody registered in the period */
   conversionPct: number | null
   conversionDeltaPp: number | null
-  /** The conversion's steps; missing from an older backend */
-  registeredCount?: number | null
-  registeredDeltaPct?: number | null
-  paidCount?: number | null
-  paidDeltaPct?: number | null
-  registeredSparkline?: number[]
-  paidSparkline?: number[]
 }
 
 export interface DashboardV2SubscriptionsBlock {

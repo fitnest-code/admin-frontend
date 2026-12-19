@@ -32,7 +32,6 @@ import { COLOR, formatCount, formatManat } from './format'
 import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
 import { Trend } from './trend'
-import { ConversionCard } from './conversion-card'
 import { PlanMark, planTier } from '@/components/subscriptions/plan-face'
 import { lastDays, presetRange, type DatePreset } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
@@ -633,7 +632,7 @@ export function DashboardPage() {
           </Section>
 
           <Section title="Müştərilər">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
                 title="Ümumi müştərilər"
                 icon={Users}
@@ -656,18 +655,17 @@ export function DashboardPage() {
                 values={customers?.activeSparkline}
                 dateTo={dateTo}
               />
+              <MetricCard
+                title="Ümumi QR giriş"
+                icon={QrCode}
+                color={COLOR.cyan}
+                info="Zallara uğurlu QR girişlər."
+                value={qr ? formatCount(qr.totalScans) : null}
+                change={<Change value={qr?.totalDeltaPct} suffix="%" />}
+                values={qr?.sparkline}
+                dateTo={dateTo}
+              />
             </div>
-            <ConversionCard
-              rate={customers?.conversionPct}
-              change={<Change value={customers?.conversionDeltaPp} suffix=" f.b." />}
-              steps={[
-                { label: 'Qeydiyyat', value: customers?.registeredCount, change: <Change value={customers?.registeredDeltaPct} suffix="%" /> },
-                { label: 'Ödəniş edən', value: customers?.paidCount, change: <Change value={customers?.paidDeltaPct} suffix="%" /> },
-              ]}
-              labels={dayLabels(dateTo, customers?.registeredSparkline?.length)}
-              registered={customers?.registeredSparkline ?? []}
-              paid={customers?.paidSparkline ?? []}
-            />
           </Section>
 
           <Section title="Abunəliklər">
@@ -729,21 +727,7 @@ export function DashboardPage() {
             )}
           </Section>
 
-          <Section title="QR girişlər">
-            <div className="grid grid-cols-1 gap-4">
-              <MetricCard
-                title="Ümumi QR giriş"
-                icon={QrCode}
-                color={COLOR.cyan}
-                info="Zallara uğurlu QR girişlər."
-                value={qr ? formatCount(qr.totalScans) : null}
-                change={<Change value={qr?.totalDeltaPct} suffix="%" />}
-                values={qr?.sparkline}
-                dateTo={dateTo}
-              />
-            </div>
-            <TopGymsTable gyms={data.topGyms ?? []} />
-          </Section>
+          <TopGymsTable gyms={data.topGyms ?? []} />
         </>
       ) : null}
     </div>
