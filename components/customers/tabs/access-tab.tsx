@@ -1,6 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Image from 'next/image'
+import { downloadBlob } from '@/lib/download'
+import { toCsv } from '@/lib/csv'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { CountBone } from '../customer-skeletons'
 import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
@@ -62,6 +65,16 @@ function distance(m?: number | null): string | null {
 
 const dash = <span className="text-[#94a3b8]">—</span>
 
+const rowId = (r: QrHistoryItem) => `${r.dateTime}|${r.gymName}|${r.status}|${r.failedReason ?? ''}|${r.distanceMeters ?? ''}`
+
+function exportCsv(rows: QrHistoryItem[]) {
+  const data = [
+    ['Tarix', 'Zal', 'Nəticə', 'Səbəb', 'Zala məsafə', 'Platforma'],
+    ...rows.map((r) => [r.dateTime, r.gymName, ok(r) ? 'Daxil olub' : 'Rədd edilib', reason(r) ?? '', distance(r.distanceMeters) ?? '', platform(r.platform) ?? '']),
+  ]
+  downloadBlob(`qr-skanlar_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + toCsv(data), 'text/csv;charset=utf-8;')
+}
+
 export function AccessTab({ userId }: { userId: string }) {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<Sort>('date_desc')
@@ -70,6 +83,18 @@ export function AccessTab({ userId }: { userId: string }) {
   const { data, isLoading, isError, refetch } = useCustomerQrHistoryQuery(userId, { page, size: PAGE_SIZE, query, sort })
   const rows = data?.items ?? []
   const total = data?.total ?? 0
+  // Kept across pages and searches: id -> row, exported as-is.
+  const [picked, setPicked] = useState<Map<string, QrHistoryItem>>(new Map())
+  const pickedOnPage = rows.filter((r) => picked.has(rowId(r))).length
+  const toggle = (list: QrHistoryItem[], on: boolean) =>
+    setPicked((prev) => {
+      const next = new Map(prev)
+      for (const r of list) {
+        if (on) next.set(rowId(r), r)
+        else next.delete(rowId(r))
+      }
+      return next
+    })
 
   const columns: AdminDataTableColumn<QrHistoryItem>[] = useMemo(
     () => [
@@ -113,11 +138,29 @@ export function AccessTab({ userId }: { userId: string }) {
         </div>
       ) : (
         <AdminDataTable
-          fixed
-          storageKey="customer-access-v2"
+          storageKey="customer-access-v3"
           columns={columns}
           rows={rows}
-          getRowId={(r) => `${r.dateTime}-${r.gymName}-${r.platform}-${r.status}`}
+          getRowId={rowId}
+          selection={{
+            headerChecked: rows.length > 0 && pickedOnPage === rows.length,
+            headerIndeterminate: pickedOnPage > 0 && pickedOnPage < rows.length,
+            onToggleAll: () => toggle(rows, pickedOnPage < rows.length),
+            isRowSelected: (id) => picked.has(String(id)),
+            onToggleRow: (id) => {
+              const row = rows.find((r) => rowId(r) === String(id))
+              if (row) toggle([row], !picked.has(rowId(row)))
+            },
+          }}
+          selectedCount={picked.size}
+          selectedLabel={`${picked.size} skan seçilib`}
+          onClearSelection={() => setPicked(new Map())}
+          selectionActions={
+            <button type="button" className="fn-control" onClick={() => exportCsv([...picked.values()])}>
+              <Image src="/export-icon.svg" width={15} height={15} alt="" />
+              <span>Export</span>
+            </button>
+          }
           isLoading={isLoading}
           emptyTitle={query ? 'Axtarışa uyğun giriş tapılmadı.' : 'Bu müştərinin QR skanı yoxdur.'}
         />

@@ -141,8 +141,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
         </div>
       ) : (
         <AdminDataTable
-          fixed
-          storageKey="customer-payments-v3"
+          storageKey="customer-payments-v4"
           onRowClick={setSelected}
           columns={columns}
           rows={rows}
