@@ -151,7 +151,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
       workHours: { ...data.workHours },
     });
     setIsUpdatingFromCoords(false);
-    setDiscounts(Object.fromEntries(data.discounts.map((d) => [String(d.packageId), String(d.discountPercent)])));
+    setDiscounts(Object.fromEntries(data.discounts.filter((d) => d.discountPercent > 0).map((d) => [String(d.packageId), String(d.discountPercent)])));
   }, [data]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,7 +178,7 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
       workHours: { ...contact.workHours },
       workHoursProvided: true,
       discounts: Object.entries(discounts)
-        .filter(([, v]) => v.trim() !== "")
+        .filter(([, v]) => Number(v) > 0) // 0 or blank = no discount
         .map(([packageId, v]) => ({ packageId: Number(packageId), discountPercent: Number(v) })),
       address: address.trim(),
       city: city.trim() || undefined,
@@ -391,6 +391,9 @@ export function AdminStoreEditView({ storeId }: { storeId: number }) {
                     className={`${field} pr-7 text-right tabular-nums`}
                     value={discounts[String(p.id)] ?? ""}
                     onChange={(e) => setDiscounts((prev) => ({ ...prev, [String(p.id)]: e.target.value }))}
+                    onBlur={(e) => {
+                      if (e.target.value.trim() !== "" && Number(e.target.value) === 0) setDiscounts((prev) => ({ ...prev, [String(p.id)]: "" }));
+                    }}
                   />
                   <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-[#476c8c]">%</span>
                 </div>

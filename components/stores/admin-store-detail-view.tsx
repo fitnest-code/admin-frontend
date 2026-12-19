@@ -52,7 +52,7 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
       { onSuccess: () => toast.success("Status yeniləndi"), onError: () => toast.error("Status yenilənmədi") },
     );
   };
-  const discounts = [...data.discounts].sort((a, b) => a.packageId - b.packageId);
+  const discounts = data.discounts.filter((d) => d.discountPercent > 0).sort((a, b) => a.packageId - b.packageId);
   const hours = data.workHours.from && data.workHours.to ? `${data.workHours.from} – ${data.workHours.to}` : "";
   const hasLocation = Number.isFinite(data.latitude) && Number.isFinite(data.longitude) && (data.latitude !== 0 || data.longitude !== 0);
 
