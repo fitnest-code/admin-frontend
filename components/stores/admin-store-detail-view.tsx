@@ -12,9 +12,9 @@ import LocationPickerMap from "@/components/ui/location-picker-map";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] gap-4 py-2.5 text-sm">
+    <div className="grid h-12 grid-cols-[140px_1fr] items-center gap-4 text-sm">
       <dt className="text-[#476c8c]">{label}</dt>
-      <dd className="min-w-0 break-words text-[#14234b]">{children || "—"}</dd>
+      <dd className="min-w-0 truncate text-[#14234b]">{children || "—"}</dd>
     </div>
   );
 }
@@ -90,9 +90,13 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
       <div className="grid gap-8 rounded-xl border border-[#ececed] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="flex flex-col gap-6">
           {data.coverImageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- backend media stream URL
-            <img src={data.coverImageUrl} alt={data.name} className="h-[260px] w-full rounded-lg border border-[#ececed] object-cover" />
+            <div className="overflow-hidden rounded-lg border border-[#ececed]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- backend media stream URL */}
+              <img src={data.coverImageUrl} alt={data.name} className="h-[260px] w-full object-cover" />
+            </div>
           )}
+          <div>
+            <h2 className="mb-2 text-sm font-semibold text-[#14234b]">Əlaqə</h2>
           <dl className="divide-y divide-[#eef1f4]">
             <Row label="Ünvan">{[data.address, data.rayon, data.city].filter(Boolean).join(", ")}</Row>
             <Row label="Telefon">{data.phone && <a href={`tel:${data.phone}`} className={link}>{data.phone}</a>}</Row>
@@ -104,6 +108,7 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
             </Row>
             <Row label="İş saatları"><span className="tabular-nums">{hours}</span></Row>
           </dl>
+          </div>
         </section>
 
         <section className="flex flex-col gap-6">
@@ -117,14 +122,14 @@ export function AdminStoreDetailView({ storeId }: { storeId: number }) {
             {discounts.length > 0 ? (
               <ul className="divide-y divide-[#eef1f4]">
                 {discounts.map((d) => (
-                  <li key={d.packageId} className="flex items-center justify-between py-2.5 text-sm">
+                  <li key={d.packageId} className="flex h-12 items-center justify-between text-sm">
                     <PlanBadge className="min-w-[96px]" id={d.packageId} name={packages?.find((p) => p.id === d.packageId)?.name ?? `Paket #${d.packageId}`} />
                     <span className="font-medium tabular-nums text-[#14234b]">{d.discountPercent}%</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="py-2.5 text-sm text-[#476c8c]">Endirim təyin edilməyib</p>
+              <p className="flex h-12 items-center text-sm text-[#476c8c]">Endirim təyin edilməyib</p>
             )}
           </div>
         </section>
