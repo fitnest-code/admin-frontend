@@ -47,7 +47,7 @@ export function ZalWorkHoursTab({ gymId }: { gymId: string | number }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="w-full rounded-xl border border-[#ececed] bg-white p-5 sm:p-6">
+      <div className="w-full">
         {/* Remounts after each save or Ləğv et, so the editor starts from the saved hours. */}
         <StepWorkingHours
           key={`${dataUpdatedAt}-${resetKey}`}
