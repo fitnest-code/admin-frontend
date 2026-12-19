@@ -8,15 +8,12 @@ import {
   ArrowDown,
   BadgeCheck,
   Hourglass,
-  Info,
   Medal,
-  Moon,
   Percent,
   QrCode,
   RefreshCw,
   Repeat,
   Snowflake,
-  Sun,
   Ticket,
   TrendingDown,
   TrendingUp,
@@ -28,7 +25,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SelectDropdown } from '@/components/ui/select-dropdown'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateFilter } from './date-filter'
@@ -39,7 +35,6 @@ import { Trend } from './trend'
 import { lastDays, type DatePreset } from '@/modules/dashboard/period'
 import { useDashboardV2SummaryQuery, useNewRegistrationsQuery } from '@/modules/dashboard/hooks'
 import type {
-  DashboardV2AppQr,
   DashboardV2PackageCard,
   DashboardV2PackagesTotal,
   DashboardV2TopGym,
@@ -139,29 +134,26 @@ function CardTitle({
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] text-[var(--metric)]">
         <Icon size={18} aria-hidden="true" />
       </span>
+      {/* The explanation shows on hovering the title; a dotted underline says there is one. */}
       {href ? (
         <Link
           href={href}
-          className="text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]"
+          title={info}
+          className={cn(
+            'text-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--metric)]',
+            info && 'underline decoration-dotted decoration-muted-foreground/40 underline-offset-4',
+          )}
         >
           {children}
         </Link>
       ) : (
-        <span className="text-sm text-muted-foreground">{children}</span>
+        <span
+          title={info}
+          className={cn('text-sm text-muted-foreground', info && 'cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-4')}
+        >
+          {children}
+        </span>
       )}
-      {info ? (
-        <Popover>
-          <PopoverTrigger
-            aria-label={`${children}: izah`}
-            className="relative z-10 ml-auto p-1 text-muted-foreground/60 hover:text-foreground"
-          >
-            <Info size={15} aria-hidden="true" />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 rounded-xl p-3 text-xs leading-relaxed">
-            {info}
-          </PopoverContent>
-        </Popover>
-      ) : null}
     </div>
   )
 }
@@ -329,12 +321,6 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
 }
 
 function PackageCard({ card }: { card: DashboardV2PackageCard }) {
-  const facts = [
-    ['Son 7 gündə alınan', formatCount(card.last7DaysCount)],
-    ['Dondurulmuş', formatCount(card.frozenCount)],
-    ['30 gündə bitir', formatCount(card.endingIn30DaysCount)],
-    ['Dövr üzrə gəlir', card.revenue == null ? '—' : formatManat(card.revenue)],
-  ]
   return (
     <CardShell color={TIER_COLOR[(card.packageName || '').toLowerCase()] ?? COLOR.cyan}>
       <div className="flex flex-1 flex-col gap-4 p-5">
@@ -361,14 +347,6 @@ function PackageCard({ card }: { card: DashboardV2PackageCard }) {
             </li>
           ))}
         </ul>
-        <dl className="mt-auto space-y-1.5 border-t border-border pt-4 text-sm">
-          {facts.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium text-foreground">{value}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </CardShell>
   )
@@ -547,10 +525,7 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Dashboard</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">FitNest idarəetmə paneli</p>
-        </div>
+        <h1 className="text-xl font-bold text-foreground">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2">
           <DateFilter range={range} onChange={setRange} />
           <button
@@ -613,9 +588,6 @@ export function DashboardPage() {
                 value={refunds ? formatManat(refunds.amount) : null}
                 change={<Change value={refunds?.deltaCount} invert />}
                 note={[
-                  refunds
-                    ? `${formatCount(refunds.count)} geri qaytarma${refunds.refundRatePct == null ? '' : `, ${refunds.refundRatePct.toFixed(1)}%`}`
-                    : null,
                   refunds && refunds.pending.count > 0
                     ? `gözləyir: ${formatCount(refunds.pending.count)}, ${formatManat(refunds.pending.amount)}`
                     : null,
@@ -699,7 +671,6 @@ export function DashboardPage() {
                 icon={Ticket}
                 color={COLOR.violet}
                 value={subscriptions ? formatCount(subscriptions.last7DaysCount) : null}
-                note={[`seçilmiş dövrdə ${formatCount(subscriptions?.startedInPeriod)}`]}
                 values={subscriptions?.startedSparkline}
                 kind="bars"
                 dateTo={dateTo}
@@ -756,7 +727,7 @@ export function DashboardPage() {
           </Section>
 
           <Section title="QR girişlər">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4">
               <MetricCard
                 title="Ümumi QR giriş"
                 icon={QrCode}
@@ -768,36 +739,11 @@ export function DashboardPage() {
                 kind="bars"
                 dateTo={dateTo}
               />
-              <AppQrCard title="Light Mode skan" icon={Sun} color={COLOR.orange} scans={qr?.light} dateTo={dateTo} />
-              <AppQrCard title="Dark Mode skan" icon={Moon} color={COLOR.slate} scans={qr?.dark} dateTo={dateTo} />
             </div>
             <TopGymsTable gyms={data.topGyms ?? []} />
           </Section>
         </>
       ) : null}
     </div>
-  )
-}
-
-function AppQrCard({
-  scans,
-  ...card
-}: {
-  title: string
-  icon: LucideIcon
-  color: string
-  scans?: DashboardV2AppQr
-  dateTo?: string
-}) {
-  return (
-    <MetricCard
-      {...card}
-      info="Tətbiqi yükləmə QR kodunun skanları. Zala girişlər bura daxil deyil."
-      value={scans ? formatCount(scans.inPeriod) : null}
-      change={<Change value={scans?.deltaPct} suffix="%" />}
-      note={[`indiyədək cəmi ${formatCount(scans?.total)}`]}
-      values={scans?.sparkline}
-      kind="bars"
-    />
   )
 }
