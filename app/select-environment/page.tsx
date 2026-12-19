@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { FlaskConical, Loader2, Rocket, Shield } from 'lucide-react'
+import { ChevronRight, FlaskConical, Loader2, Rocket } from 'lucide-react'
 import { useAuthStore } from '@/lib/store/auth-store'
 import { isProductionAdmin } from '@/lib/admin-env'
-import { cn } from '@/lib/utils'
+import { AuthShell } from '@/components/auth/auth-shell'
 
 const STAFF_ROLES = new Set(['ROLE_ADMIN', 'ROLE_FITNEST_STAFF', 'ADMIN', 'FITNEST_STAFF'])
 
@@ -97,97 +97,66 @@ function SelectEnvironmentInner() {
     )
   }
 
+  const firstName = (user.name || '').trim().split(/\s+/)[0]
+
   return (
-    <main className="min-h-screen flex bg-background">
-      <div className="hidden lg:flex w-[40%] flex-col justify-between bg-[#0A1628] p-12 relative overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#00B4CC]/10 blur-3xl" />
-        </div>
-        <div className="relative flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00B4CC]">
-            <Shield className="h-5 w-5 text-white" />
-          </div>
-          <span className="text-xl font-bold text-white tracking-tight">FitNest</span>
-        </div>
-        <div className="relative flex flex-col gap-3">
-          <span className="inline-flex self-start rounded-full border border-[#00B4CC]/30 bg-[#00B4CC]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#00B4CC]">
-            Environment
-          </span>
-          <h1 className="text-4xl font-bold leading-tight text-white">
-            Hansı mühitə<br />daxil olmaq istəyirsiniz?
-          </h1>
-          <p className="max-w-sm text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
-            Salam {user.name}. Production canlı məlumatlardır; Development test mühitidir.
+    <AuthShell>
+      <div className="flex w-full max-w-[420px] flex-col animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out motion-reduce:animate-none">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h1 className="text-[40px] leading-[48px] font-medium text-[#14234b] dark:text-white">Mühit seçin</h1>
+          <p className="text-base leading-6 text-[#476c8c] dark:text-[#8fb1c6]">
+            {firstName ? `Salam, ${firstName}. ` : ''}Hansı paneldə işləmək istəyirsiniz?
           </p>
         </div>
-        <p className="relative text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>
-          &copy; {new Date().getFullYear()} FitNest
-        </p>
-      </div>
 
-      <div className="flex flex-1 items-center justify-center p-8">
-        <div className="w-full max-w-xl flex flex-col gap-6">
-          <div className="lg:hidden flex flex-col gap-1.5">
-            <h2 className="text-2xl font-bold text-foreground">Mühit seçin</h2>
-            <p className="text-sm text-muted-foreground">Salam {user.name}</p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={loadingEnv !== null}
-              onClick={chooseProduction}
-              className={cn(
-                'group flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 text-left transition-all hover:border-[#00B4CC] hover:shadow-lg hover:shadow-[#00B4CC]/10 disabled:opacity-60',
-              )}
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
-                {loadingEnv === 'production' ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                ) : (
-                  <Rocket className="h-6 w-6" />
-                )}
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-lg font-bold text-foreground">Production</span>
-                <span className="text-sm text-muted-foreground">
-                  Canlı admin panel — admin.fitnest.az
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              disabled={loadingEnv !== null}
-              onClick={chooseDevelopment}
-              className={cn(
-                'group flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 text-left transition-all hover:border-[#00B4CC] hover:shadow-lg hover:shadow-[#00B4CC]/10 disabled:opacity-60',
-              )}
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600">
-                {loadingEnv === 'development' ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                ) : (
-                  <FlaskConical className="h-6 w-6" />
-                )}
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-lg font-bold text-foreground">Development</span>
-                <span className="text-sm text-muted-foreground">
-                  Test mühiti — admin-dev.fitnest.az
-                </span>
-              </div>
-            </button>
-          </div>
-
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
-              {error}
-            </p>
-          )}
+        <div className="mt-10 flex flex-col gap-3">
+          <EnvOption
+            icon={Rocket}
+            title="Production"
+            subtitle="Canlı məlumatlar · admin.fitnest.az"
+            loading={loadingEnv === 'production'}
+            disabled={loadingEnv !== null}
+            onClick={chooseProduction}
+          />
+          <EnvOption
+            icon={FlaskConical}
+            title="Development"
+            subtitle="Test mühiti · admin-dev.fitnest.az"
+            loading={loadingEnv === 'development'}
+            disabled={loadingEnv !== null}
+            onClick={chooseDevelopment}
+          />
         </div>
+
+        {error && (
+          <p role="alert" className="mt-5 rounded-[14px] bg-[#ff6a42]/10 px-4 py-3 text-sm text-[#d94a24] dark:text-[#ff7957]">
+            {error}
+          </p>
+        )}
       </div>
-    </main>
+    </AuthShell>
+  )
+}
+
+function EnvOption({ icon: Icon, title, subtitle, loading, disabled, onClick }: {
+  icon: typeof Rocket; title: string; subtitle: string; loading: boolean; disabled: boolean; onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="group flex w-full cursor-pointer items-center gap-4 rounded-[14px] border border-[#011729]/10 bg-[#f1f6f9] p-4 text-left transition-[border-color,background-color,transform] duration-150 hover:border-[#00dbdb] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00dbdb] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:active:scale-100 dark:border-white/10 dark:bg-[#0e2a40] dark:hover:border-[#00dbdb] dark:hover:bg-[#0e2a40]"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-[#14234b] text-white transition-colors group-hover:bg-[#00dbdb] group-hover:text-[#14234b] dark:bg-[#00dbdb] dark:text-[#14234b]">
+        {loading ? <Loader2 size={20} className="animate-spin" /> : <Icon size={20} />}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-base leading-6 font-semibold text-[#14234b] dark:text-white">{title}</span>
+        <span className="text-sm text-[#476c8c] dark:text-[#8fb1c6]">{subtitle}</span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-[#476c8c] transition-transform group-hover:translate-x-0.5 dark:text-[#8fb1c6]" />
+    </button>
   )
 }
 
