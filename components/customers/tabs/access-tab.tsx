@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { TablePagination } from '@/components/ui/table-pagination'
+import { CountBone } from '../customer-skeletons'
 import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -97,7 +98,7 @@ export function AccessTab({ userId }: { userId: string }) {
     <div className={CARD}>
       <div className="flex flex-col gap-0.5">
         <h2 className="text-[15px] font-semibold text-[#14234b]">Giriş tarixçəsi</h2>
-        <p className="text-[12.5px] text-[#64748b]">{isLoading ? ' ' : `${total} QR skan`}</p>
+        {isLoading ? <CountBone /> : <p className="text-[12.5px] text-[#64748b]">{`${total} QR skan`}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

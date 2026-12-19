@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/ui/status-badge'
 import { AdminDataTable } from '@/components/ui/admin-data-table'
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { PrimaryGymSkeleton } from "../customer-skeletons";
 import { Check, Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -63,12 +64,12 @@ function reasonLabel(reason: string | null, c: MembershipCopy) {
 function SourceCell({ row, c }: { row: { source: string; selectedBy?: number | null; selectedByName?: string | null }; c: MembershipCopy }) {
   if (!row.selectedBy) return <>{sourceLabel(row.source, c)}</>;
   return (
-    <span className="flex min-w-0 flex-col leading-5">
-      <span>{sourceLabel(row.source, c)}</span>
-      <Link href={`/admins/${row.selectedBy}`} className="truncate text-[12px] text-[#0e7c8c] hover:underline">
-        {row.selectedByName ? `${row.selectedByName} · ` : ""}ID {row.selectedBy}
-      </Link>
-    </span>
+    <Link href={`/admins/${row.selectedBy}`} title={sourceLabel(row.source, c)} className="group flex min-w-0 flex-col leading-5">
+      <span className="truncate font-medium text-[#14234b] capitalize group-hover:text-[#0e7c8c] group-hover:underline">
+        {row.selectedByName || sourceLabel(row.source, c)}
+      </span>
+      <span className="text-[12px] text-[#64748b] tabular-nums">ID {row.selectedBy}</span>
+    </Link>
   );
 }
 
@@ -233,7 +234,7 @@ export function PrimaryGymCard({ userId, subscriptionId, packageId }: { userId: 
   const primary = usePrimaryGym(userId, subscriptionId, packageId, admin);
   const [changing, setChanging] = useState(false);
   if (!admin || !subscriptionId) return null;
-  if (primary.isPending) return <div className={CARD}><div className="h-40 animate-pulse rounded-[6px] bg-[#f6f8fa]" /></div>;
+  if (primary.isPending) return <PrimaryGymSkeleton />;
   if (primary.isError)
     return (
       <section className={CARD}>

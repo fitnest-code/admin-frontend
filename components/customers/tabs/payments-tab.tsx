@@ -5,6 +5,7 @@ import { Check, Copy, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
+import { CountBone } from '../customer-skeletons'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -130,7 +131,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
     <div className={CARD}>
       <div className="flex flex-col gap-0.5">
         <h2 className="text-[15px] font-semibold text-[#14234b]">Ödəniş məlumatları</h2>
-        <p className="text-[12.5px] text-[#64748b]">{isLoading ? '\u00a0' : `${total} ödəniş`}</p>
+        {isLoading ? <CountBone /> : <p className="text-[12.5px] text-[#64748b]">{`${total} ödəniş`}</p>}
       </div>
 
       {isError ? (

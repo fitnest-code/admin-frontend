@@ -17,6 +17,7 @@ import { PlanBadge } from '@/components/subscriptions/plan-face'
 import { CHOICE, CHOICE_ON, EmptyBox, PRIMARY_BUTTON, SECONDARY_BUTTON, StepFooter } from '@/components/gyms/wizard/wizard-ui'
 import { AssignSubscriptionModal } from '../modals/assign-subscription-modal'
 import { PrimaryGymCard } from '../membership/primary-gym-card'
+import { SubscriptionSkeleton } from '../customer-skeletons'
 import { PaymentMethod } from '@/components/payments/payment-method'
 
 const AZ_MONTHS = [
@@ -133,18 +134,7 @@ export function SubscriptionTab({ userId }: { userId: string }) {
     )
   }, [dayOptions])
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col gap-5">
-        <div className={CARD} aria-busy>
-          <div className="h-7 w-40 animate-pulse rounded-[4px] bg-[#eef3f6]" />
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[0, 1, 2].map((i) => <div key={i} className="h-[92px] animate-pulse rounded-[6px] bg-[#f6f8fa]" />)}
-          </div>
-        </div>
-      </div>
-    )
-  }
+  if (isLoading) return <SubscriptionSkeleton />
 
   // The backend answers 404 when the customer has no subscription.
   const none = !data || (isError && error instanceof ApiError && error.status === 404)
