@@ -1046,6 +1046,8 @@ const ru: TranslationKeys = {
     paymentReference: "Референс платежа",
     manage: "Управление",
     status: "Статус",
+    createdLabel: "Создана",
+    updatedLabel: "Обновлена",
     assignedAdmin: "Ответственный админ",
     declineReason: "Причина отказа",
     cancelReason: "Причина отмены",

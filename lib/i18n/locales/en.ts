@@ -1046,6 +1046,8 @@ const en: TranslationKeys = {
     paymentReference: "Payment reference",
     manage: "Manage",
     status: "Status",
+    createdLabel: "Created",
+    updatedLabel: "Updated",
     assignedAdmin: "Assigned admin",
     declineReason: "Decline reason",
     cancelReason: "Cancellation reason",

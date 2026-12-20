@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Clock, Copy, Lock, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Clock, Copy, Lock, Plus, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import {
   BOL_ODE_STATUSES,
@@ -17,7 +17,7 @@ import {
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
 import { BOL_ODE_STATUS_TONE } from './bol-ode-list'
-import { PlanBadge, PlanFace, planTier } from '@/components/subscriptions/plan-face'
+import { PlanFace, planTier } from '@/components/subscriptions/plan-face'
 import { formatMoney } from '@/components/dashboard/format'
 import { STATUS_DOT, StatusBadge } from '@/components/ui/status-badge'
 
@@ -129,6 +129,84 @@ function ConsentChip({ label, ok }: { label: string; ok: boolean }) {
       {ok ? <Check className="size-3.5" /> : <X className="size-3.5" />}
       {label}
     </span>
+  )
+}
+
+function StatusSelect({
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+  labelOf,
+}: {
+  label: string
+  value: BolOdeStatus
+  options: readonly BolOdeStatus[]
+  disabled: boolean
+  onChange: (s: BolOdeStatus) => void
+  labelOf: (s: BolOdeStatus) => string
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  return (
+    <div className="relative" ref={ref}>
+      <span className={FIELD_LABEL}>{label}</span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className="fn-select w-full justify-between"
+      >
+        <span className="inline-flex items-center gap-2">
+          <span className={`size-2 rounded-full ${STATUS_DOT[BOL_ODE_STATUS_TONE[value]]}`} />
+          {labelOf(value)}
+        </span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div role="listbox" className="fn-menu w-full">
+          {BOL_ODE_STATUSES.map((s) => {
+            const allowed = options.includes(s)
+            return (
+              <button
+                key={s}
+                type="button"
+                role="option"
+                aria-selected={s === value}
+                disabled={!allowed}
+                onClick={() => {
+                  onChange(s)
+                  setOpen(false)
+                }}
+                className="fn-menu-item disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className={`size-2 rounded-full ${STATUS_DOT[BOL_ODE_STATUS_TONE[s]]}`} />
+                {labelOf(s)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -325,9 +403,17 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             </span>
           ) : null}
         </div>
-        <div className="text-right text-[12.5px] text-[#476C8C]">
-          <div>{formatDateTime(detail.createdAt)}</div>
-          {detail.updatedAt ? <div className="text-[#8A9BAA]">{formatDateTime(detail.updatedAt)}</div> : null}
+        <div className="space-y-0.5 text-right text-[12.5px] text-[#14234B] tabular-nums">
+          <div>
+            <span className="mr-2 text-[#8A9BAA]">{t.createdLabel}</span>
+            {formatDateTime(detail.createdAt)}
+          </div>
+          {detail.updatedAt && formatDateTime(detail.updatedAt) !== formatDateTime(detail.createdAt) ? (
+            <div>
+              <span className="mr-2 text-[#8A9BAA]">{t.updatedLabel}</span>
+              {formatDateTime(detail.updatedAt)}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -354,7 +440,13 @@ export function BolOdeDetailPage({ id }: { id: string }) {
             {/* The plan as its membership card, beside what it costs. */}
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
               <div className="w-full max-w-[220px] shrink-0">
-                <PlanFace tier={planTier(detail.packageName ?? '')} name={detail.packageName ?? '—'} />
+                <PlanFace tier={planTier(detail.packageName ?? '')} name={detail.packageName ?? '—'}>
+                  {detail.durationMonths ? (
+                    <span className="absolute top-3 left-3 rounded-md bg-white/85 px-2 py-0.5 text-xs font-semibold text-[#14234b] tabular-nums">
+                      {detail.durationMonths} {t.months}
+                    </span>
+                  ) : null}
+                </PlanFace>
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <div>
@@ -370,14 +462,6 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                     ) : null}
                   </div>
                 </div>
-                {detail.packageName ? (
-                  <PlanBadge
-                    id={detail.id}
-                    name={detail.packageName}
-                    months={detail.durationMonths ?? undefined}
-                    monthsLabel={`${detail.durationMonths} ${t.months}`}
-                  />
-                ) : null}
                 <ReadField
                   label={t.paymentReference}
                   value={
@@ -397,29 +481,14 @@ export function BolOdeDetailPage({ id }: { id: string }) {
         <aside className={`space-y-5 lg:sticky lg:top-4 ${CARD}`}>
           <h2 className="text-[15px] font-semibold text-[#14234B]">{t.manage}</h2>
 
-          <div role="radiogroup" aria-label={t.status} className="flex flex-wrap gap-1.5">
-            {statusOptions.map((s) => {
-              const active = s === status
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={locked}
-                  onClick={() => setStatus(s)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-[background-color,border-color,transform] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B4CC] disabled:cursor-not-allowed ${
-                    active
-                      ? 'border-[#14234B] bg-[#14234B]/[0.05] text-[#14234B]'
-                      : 'border-[rgb(1_23_41/0.12)] bg-white text-[#476C8C] enabled:hover:border-[rgb(1_23_41/0.25)] enabled:hover:bg-[#F4F8FA]'
-                  } ${locked && !active ? 'opacity-45' : ''}`}
-                >
-                  <span className={`size-2 rounded-full ${STATUS_DOT[BOL_ODE_STATUS_TONE[s]]}`} />
-                  {statusLabel(t, s)}
-                </button>
-              )
-            })}
-          </div>
+          <StatusSelect
+            label={t.status}
+            value={status}
+            options={statusOptions}
+            disabled={locked}
+            onChange={setStatus}
+            labelOf={(s) => statusLabel(t, s)}
+          />
 
           <ReadField
             label={t.assignedAdmin}

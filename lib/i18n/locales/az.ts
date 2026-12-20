@@ -1063,6 +1063,8 @@ const az = {
     paymentReference: "Ödəniş referansı",
     manage: "İdarəetmə",
     status: "Status",
+    createdLabel: "Yaradılıb",
+    updatedLabel: "Yenilənib",
     assignedAdmin: "Məsul admin",
     declineReason: "Rədd səbəbi",
     cancelReason: "Ləğvetmə səbəbi",
