@@ -121,7 +121,6 @@ export function GymsList() {
         defaultWidth: 220,
         minWidth: 140,
         maxWidth: 420,
-        flex: true,
         sortable: true,
         render: (gym) => (
           <span className="block truncate" title={gym.name}>
@@ -135,7 +134,6 @@ export function GymsList() {
         defaultWidth: 260,
         minWidth: 160,
         maxWidth: 480,
-        flex: true,
         render: (gym) => (
           <span className="block truncate" title={gym.fullAddress ?? undefined}>
             {gym.fullAddress || '—'}

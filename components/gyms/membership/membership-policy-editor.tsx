@@ -312,7 +312,6 @@ export function MembershipPolicyEditor({
               defaultWidth: 220,
               minWidth: 150,
               maxWidth: 320,
-              flex: true,
               render: (p) =>
                 p.included ? (
                   <div className={styles.price}>
@@ -337,7 +336,6 @@ export function MembershipPolicyEditor({
               defaultWidth: 220,
               minWidth: 150,
               maxWidth: 320,
-              flex: true,
               render: (p) =>
                 p.included && p.primaryEnabled ? (
                   <div className={styles.price}>

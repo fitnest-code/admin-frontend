@@ -33,9 +33,9 @@ export function useAdminTableView(
 
   const [hydrated, setHydrated] = useState(false)
   const [columnOrder, setColumnOrder] = useState<string[]>(() => columns.map((c) => c.id))
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() =>
-    Object.fromEntries(columns.map((c) => [c.id, c.defaultWidth || 160])),
-  )
+  // Only the widths the user dragged; every other column takes its measured content width.
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({})
+  const [measuredWidths, setMeasuredWidths] = useState<Record<string, number>>({})
   const [visibility, setVisibility] = useState<Record<string, boolean>>(() =>
     defaultVisibilityFromColumns(columns),
   )
@@ -47,12 +47,11 @@ export function useAdminTableView(
   const columnIdsKey = columns.map((c) => c.id).join('|')
 
   useEffect(() => {
-    const defaults = Object.fromEntries(columns.map((c) => [c.id, c.defaultWidth || 160]))
     try {
       const savedOrder = JSON.parse(window.localStorage.getItem(orderStorageKey(storageKey)) || 'null')
       setColumnOrder(normalizeColumnOrder(Array.isArray(savedOrder) ? savedOrder : [], columns))
       const savedWidths = JSON.parse(window.localStorage.getItem(widthsStorageKey(storageKey)) || '{}')
-      setColumnWidths({ ...defaults, ...(savedWidths && typeof savedWidths === 'object' ? savedWidths : {}) })
+      setColumnWidths(savedWidths && typeof savedWidths === 'object' ? savedWidths : {})
       const savedView = JSON.parse(window.localStorage.getItem(viewStorageKey(storageKey)) || '{}')
       const fallback = defaultVisibilityFromColumns(columns)
       setVisibility(
@@ -62,7 +61,7 @@ export function useAdminTableView(
       )
     } catch {
       setColumnOrder(columns.map((c) => c.id))
-      setColumnWidths(defaults)
+      setColumnWidths({})
       setVisibility(defaultVisibilityFromColumns(columns))
     }
     setHydrated(true)
@@ -105,11 +104,9 @@ export function useAdminTableView(
 
   const layoutWidth = Math.max(0, containerWidth - checkboxWidth)
   const displayWidths = useMemo(
-    // Sorted by id so spare width lands on the same columns whatever their order;
-    // otherwise moving a column changes the others' widths and they jump.
-    () => layoutColumnWidths([...orderedColumns].sort((a, b) => a.id.localeCompare(b.id)), columnWidths, layoutWidth),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- order is irrelevant to the result
-    [orderedColumns.map((c) => c.id).sort().join(), columnWidths, layoutWidth],
+    () => layoutColumnWidths(orderedColumns, { ...measuredWidths, ...columnWidths }, layoutWidth),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ids stand for the columns
+    [orderedColumns.map((c) => c.id).join(), measuredWidths, columnWidths, layoutWidth],
   )
 
   function moveColumn(fromId: string, toId: string) {
@@ -120,7 +117,7 @@ export function useAdminTableView(
   function resetTableView() {
     setVisibility(defaultVisibilityFromColumns(columns))
     setColumnOrder(columns.map((column) => column.id))
-    setColumnWidths(Object.fromEntries(columns.map((column) => [column.id, column.defaultWidth || 160])))
+    setColumnWidths({})
   }
 
   return {
@@ -130,6 +127,7 @@ export function useAdminTableView(
     displayWidths,
     columnWidths,
     setColumnWidths,
+    setMeasuredWidths,
     visibility,
     setVisibility,
     moveColumn,

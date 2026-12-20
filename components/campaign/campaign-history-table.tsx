@@ -102,7 +102,6 @@ export function CampaignHistoryTable({ transactions }: CampaignHistoryTableProps
         defaultWidth: 220,
         minWidth: 160,
         maxWidth: 360,
-        flex: true,
         render: (tx) => (
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-[15px] font-medium text-black">{tx.userName || '—'}</span>
@@ -119,7 +118,6 @@ export function CampaignHistoryTable({ transactions }: CampaignHistoryTableProps
         defaultWidth: 200,
         minWidth: 140,
         maxWidth: 320,
-        flex: true,
         render: (tx) => (
           <div className="flex min-w-0 flex-col gap-1">
             <span className="truncate text-[14px] text-[#172322]">{tx.sourceTitle || typeLabel(c, tx)}</span>

@@ -695,7 +695,6 @@ export function PartnerApplicationsList() {
         defaultWidth: 170,
         minWidth: 140,
         maxWidth: 260,
-        flex: true,
         render: (lead) => (
           <span className="block truncate" title={lead.gymName}>
             {lead.gymName}

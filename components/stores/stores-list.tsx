@@ -90,7 +90,6 @@ export function StoresList() {
         defaultWidth: 200,
         minWidth: 140,
         maxWidth: 360,
-        flex: true,
         render: (store) => (
           <span className="block truncate" title={store.name}>
             {store.name}
@@ -103,7 +102,6 @@ export function StoresList() {
         defaultWidth: 260,
         minWidth: 160,
         maxWidth: 480,
-        flex: true,
         render: (store) => (
           <span className="block truncate" title={store.fullAddress}>
             {store.fullAddress}

@@ -203,7 +203,6 @@ export function AdminsList() {
         defaultWidth: 220,
         minWidth: 120,
         maxWidth: 420,
-        flex: true,
         render: (row) => (
           <span className="block truncate" title={row.fullName || ''}>
             {row.fullName}

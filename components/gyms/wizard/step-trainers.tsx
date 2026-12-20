@@ -77,7 +77,6 @@ export function StepTrainers({ onNext }: { onNext: () => void }) {
       defaultWidth: 260,
       minWidth: 180,
       maxWidth: 420,
-      flex: true,
       render: (t) => (
         <div className="flex min-w-0 items-center gap-3">
           <span className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#f4f8fa] text-[12px] font-semibold text-[#64748b]">
@@ -105,7 +104,6 @@ export function StepTrainers({ onNext }: { onNext: () => void }) {
       defaultWidth: 220,
       minWidth: 140,
       maxWidth: 360,
-      flex: true,
       render: (t) => (t.email ? <span className="block truncate" title={t.email}>{t.email}</span> : <span className="text-[#94a3b8]">—</span>),
     },
   ];

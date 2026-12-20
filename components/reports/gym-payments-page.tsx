@@ -92,7 +92,6 @@ export function GymPaymentsPage() {
         defaultWidth: 240,
         minWidth: 160,
         maxWidth: 420,
-        flex: true,
         render: (row) => <span className="block truncate font-medium">{row.gymName}</span>,
       },
       {

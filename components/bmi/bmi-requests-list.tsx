@@ -359,7 +359,6 @@ export function BmiRequestsList() {
         defaultWidth: 160,
         minWidth: 120,
         maxWidth: 280,
-        flex: true,
         render: (lead) => (
           <span className="block truncate" title={lead.email || ''}>
             {lead.email || '—'}
@@ -372,7 +371,6 @@ export function BmiRequestsList() {
         defaultWidth: 180,
         minWidth: 120,
         maxWidth: 320,
-        flex: true,
         render: (lead) => <span className="block truncate">{lead.goalTitle}</span>,
       },
       {

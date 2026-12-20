@@ -127,7 +127,6 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
         defaultWidth: 200,
         minWidth: 140,
         maxWidth: 320,
-        flex: true,
         render: (review) => (
           <div className="flex min-w-0 items-center gap-3">
             {review.author?.avatar_url ? (

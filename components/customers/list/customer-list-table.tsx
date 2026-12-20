@@ -103,7 +103,6 @@ export function CustomerTable({
       defaultWidth: 200,
       minWidth: 120,
       maxWidth: 420,
-      flex: true,
       sortable: true,
       sortState: sortStateFor('name', sortBy),
       onSort: () => cycleSort('name'),
@@ -123,7 +122,6 @@ export function CustomerTable({
       defaultWidth: 220,
       minWidth: 140,
       maxWidth: 420,
-      flex: true,
       render: (row) => <span className="block truncate">{row.email}</span>,
     },
     {

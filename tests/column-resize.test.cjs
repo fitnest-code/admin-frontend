@@ -35,3 +35,7 @@ test('below the minimums it stops at them and the table scrolls', () => {
 test('a wider row still fills', () => {
   assert.strictEqual(sum(layoutColumnWidths(columns, {}, 1300)), 1300)
 })
+
+test('spare room goes to the last resizable column only; the others keep their width', () => {
+  assert.deepStrictEqual(layoutColumnWidths(columns, {}, 1300), { id: 100, name: 300, email: 800, status: 100 })
+})

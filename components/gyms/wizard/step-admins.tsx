@@ -175,7 +175,6 @@ export function StepAdmins({ onComplete }: { onComplete?: () => void }) {
       defaultWidth: 240,
       minWidth: 170,
       maxWidth: 400,
-      flex: true,
       render: (a) => (
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-[6px] bg-[#f4f8fa] text-[12px] font-semibold text-[#64748b]">
@@ -215,7 +214,6 @@ export function StepAdmins({ onComplete }: { onComplete?: () => void }) {
       defaultWidth: 220,
       minWidth: 140,
       maxWidth: 360,
-      flex: true,
       render: (a) => (a.email ? <span className="block truncate" title={a.email}>{a.email}</span> : <span className="text-[#94a3b8]">—</span>),
     },
   ];

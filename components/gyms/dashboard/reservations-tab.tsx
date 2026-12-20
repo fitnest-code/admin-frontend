@@ -104,7 +104,6 @@ const ReservationsTab = () => {
                 defaultWidth: 200,
                 minWidth: 120,
                 maxWidth: 320,
-                flex: true,
                 render: (res) => <span className="block truncate font-bold text-[#101828]">{res.userFullName}</span>,
             },
             {

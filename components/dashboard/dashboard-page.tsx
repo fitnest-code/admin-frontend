@@ -507,7 +507,7 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
 
   const columns: AdminDataTableColumn<DashboardV2TopGym>[] = [
     {
-      id: 'gymName', label: GYM_COLUMNS.gymName, defaultWidth: 200, minWidth: 140, flex: true, ...sortable('gymName'),
+      id: 'gymName', label: GYM_COLUMNS.gymName, defaultWidth: 200, minWidth: 140, ...sortable('gymName'),
       render: (gym) => <span className="block truncate font-medium" title={gym.gymName}>{gym.gymName}</span>,
     },
     { id: 'category', label: GYM_COLUMNS.category, defaultWidth: 120, minWidth: 100, ...sortable('category'), render: (gym) => <span className="block truncate">{gym.category || '—'}</span> },

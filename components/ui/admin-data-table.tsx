@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Inbox, Loader2, type LucideIcon } from 'lucide-react'
 import { dragHeaderCell, passedMiddle, useColumnMotion, useRowMotion } from '@/lib/column-motion'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,8 @@ import {
 } from '@/hooks/use-admin-table-view'
 
 const CHECKBOX_COL = 48
+/** A column fitted to its content grows to this at most; longer text ends in "…". */
+const AUTO_MAX = 320
 export type AdminDataTableColumn<T> = Omit<AdminTableColumnDef, 'label'> & {
   label: string
   /** Header content when plain text is not enough (e.g. a plan badge); label stays for menus and a11y. */
@@ -93,6 +95,7 @@ export function AdminDataTable<T>({
     orderedColumns,
     displayWidths,
     setColumnWidths,
+    setMeasuredWidths,
     visibility,
     setVisibility,
     moveColumn,
@@ -111,6 +114,32 @@ export function AdminDataTable<T>({
     moveColumn(fromId, toId)
   }
   const selectionOpen = Boolean(selectionActions) && selectedCount > 0
+
+  // Fit each column to its widest header or cell: lay the table out at its natural width,
+  // read the header cells, then restore, all before the browser paints.
+  const tableRef = useRef<HTMLTableElement>(null)
+  useLayoutEffect(() => {
+    const table = tableRef.current
+    if (!table || fixed || !rows.length) return
+    const cols = [...table.querySelectorAll('col')]
+    const saved = cols.map((col) => col.style.width)
+    cols.forEach((col) => (col.style.width = ''))
+    table.style.tableLayout = 'auto'
+    table.style.width = 'max-content'
+    const next: Record<string, number> = {}
+    table.querySelectorAll<HTMLElement>('thead th[data-column]').forEach((th) => {
+      const id = th.dataset.column!
+      const max = columns.find((c) => c.id === id)?.maxWidth ?? AUTO_MAX
+      next[id] = Math.min(max, Math.ceil(th.getBoundingClientRect().width) + 1)
+    })
+    table.style.tableLayout = 'fixed'
+    table.style.width = ''
+    cols.forEach((col, i) => (col.style.width = saved[i]))
+    setMeasuredWidths((prev) =>
+      Object.keys(next).every((id) => prev[id] === next[id]) && Object.keys(prev).length === Object.keys(next).length ? prev : next,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-measure when the rows or the shown columns change
+  }, [rows, orderedIds.join(), fixed])
 
   const visibleDefs = orderedColumns
     .map((col) => columns.find((c) => c.id === col.id))
@@ -165,7 +194,7 @@ export function AdminDataTable<T>({
         moveRightLabel={(column) => t.lists.tableMoveRight.replace('{column}', column)}
       />}
       <div ref={scrollRef} className="fn-table-scroll">
-        <table className="w-full border-separate border-spacing-0" style={{ tableLayout: 'fixed' }}>
+        <table ref={tableRef} className="w-full border-separate border-spacing-0" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             {selection ? <col style={{ width: `${CHECKBOX_COL}px` }} /> : null}
             {visibleDefs.map((column) => (

@@ -6,8 +6,6 @@ export type ResizableColumnDef = {
   minWidth?: number
   maxWidth?: number
   resizable?: boolean
-  /** Prefer this column when absorbing leftover fill space. */
-  flex?: boolean
 }
 
 const DEFAULT_MIN = 80
@@ -76,22 +74,7 @@ export function applyBoundaryDelta(
   }
 }
 
-export function resetColumnWidth(
-  columns: ResizableColumnDef[],
-  widths: Record<string, number>,
-  columnId: string,
-): Record<string, number> {
-  const column = (columns || []).find((item) => item.id === columnId)
-  if (!column) return widths
-  const next = Math.min(
-    columnMaxWidth(column),
-    Math.max(columnMinWidth(column), column.defaultWidth || DEFAULT_MIN),
-  )
-  if (widths[columnId] === next) return widths
-  return { ...widths, [columnId]: next }
-}
-
-/** Fill leftover container space across resizable columns (ASPM fair-fill). */
+/** Clamp each width, then shrink to fit the container or give its spare room to one column. */
 export function layoutColumnWidths(
   columns: ResizableColumnDef[],
   widths: Record<string, number>,
@@ -143,36 +126,9 @@ export function layoutColumnWidths(
     return next
   }
 
-  let remaining = Math.floor(containerWidth - total)
-  const growers = list.filter((column) => column.resizable !== false)
-
-  for (let pass = 0; pass < growers.length + 2 && remaining > 0; pass += 1) {
-    const room = growers.filter((column) => next[column.id] < columnMaxWidth(column))
-    if (!room.length) break
-
-    const equalShare = Math.max(1, Math.floor(remaining / room.length))
-    let assigned = 0
-
-    room.forEach((column, index) => {
-      const isLast = index === room.length - 1
-      const capacity = columnMaxWidth(column) - next[column.id]
-      const ideal = isLast ? remaining - assigned : equalShare
-      const share = Math.max(0, Math.min(capacity, ideal))
-      next[column.id] += share
-      assigned += share
-    })
-
-    if (assigned <= 0) break
-    remaining -= assigned
-  }
-
-  if (remaining > 0) {
-    const preferred = list.filter((column) => column.resizable !== false && column.flex)
-    const stretch = (preferred.length ? preferred : growers).slice(-1)
-    if (stretch.length) {
-      next[stretch[0].id] += remaining
-    }
-  }
+  // Spare room goes to the last resizable column, so the others stay as wide as their content.
+  const stretch = list.filter((column) => column.resizable !== false).at(-1)
+  if (stretch) next[stretch.id] += Math.floor(containerWidth - total)
 
   return next
 }

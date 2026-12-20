@@ -190,7 +190,6 @@ export function AdminsTab() {
         defaultWidth: 240,
         minWidth: 180,
         maxWidth: 360,
-        flex: true,
         render: (admin) => {
           const full = `${admin.name ?? ""} ${admin.surname ?? ""}`.trim();
           return (
@@ -236,7 +235,6 @@ export function AdminsTab() {
         defaultWidth: 220,
         minWidth: 140,
         maxWidth: 320,
-        flex: true,
         render: (admin) => <span className="block truncate">{admin.email || "—"}</span>,
       },
     ],

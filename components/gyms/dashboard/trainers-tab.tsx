@@ -182,7 +182,6 @@ export function TrainersTab() {
         defaultWidth: 280,
         minWidth: 160,
         maxWidth: 420,
-        flex: true,
         render: (t) => {
           const name = fullName(t) || lt.unknown;
           const pic = t.picture ? (t.picture.startsWith("http") ? t.picture : `/api/v1/media/stream/${t.picture}`) : null;
@@ -231,7 +230,6 @@ export function TrainersTab() {
         defaultWidth: 240,
         minWidth: 120,
         maxWidth: 360,
-        flex: true,
         render: (t) => <span className="block truncate">{t.email || <span className="text-[#94a3b8]">—</span>}</span>,
       },
     ],

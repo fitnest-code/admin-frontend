@@ -204,7 +204,6 @@ export function PartnersList() {
         defaultWidth: 220,
         minWidth: 120,
         maxWidth: 420,
-        flex: true,
         render: (row) => (
           <span className="block truncate" title={row.fullName || ''}>
             {row.fullName}
@@ -242,7 +241,6 @@ export function PartnersList() {
         defaultWidth: 180,
         minWidth: 120,
         maxWidth: 320,
-        flex: true,
         render: (row) => {
           const gymName = row.gymName || '-'
           return (

@@ -39,7 +39,7 @@ export function defaultVisibilityFromColumns(columns: TableColumnLike[] = []): R
   return visibility
 }
 
-export function widthsStorageKey(storageKey: string, version = 'v9') {
+export function widthsStorageKey(storageKey: string, version = 'v10') {
   return storageKey ? `data-table-widths:${version}:${storageKey}` : ''
 }
 

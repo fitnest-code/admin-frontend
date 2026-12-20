@@ -264,7 +264,6 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         defaultWidth: 240,
         minWidth: 160,
         maxWidth: 420,
-        flex: true,
         render: (e) => (
           <span className="flex min-w-0 items-center gap-3">
             {e.photoUrl ? (
@@ -336,7 +335,6 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         defaultWidth: 200,
         minWidth: 120,
         maxWidth: 400,
-        flex: true,
         render: (e) =>
           e.reason ? (
             <span className="block truncate" title={reasonLabel(e.reason)}>{reasonLabel(e.reason)}</span>

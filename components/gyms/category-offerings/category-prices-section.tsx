@@ -88,7 +88,6 @@ export function CategoryPricesSection({
       defaultWidth: 220,
       minWidth: 160,
       maxWidth: 360,
-      flex: true,
       render: (chip) => (
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{chip.name}</span>

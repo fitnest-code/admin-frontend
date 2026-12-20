@@ -107,7 +107,6 @@ export function AccessTab({ userId }: { userId: string }) {
         defaultWidth: 240,
         minWidth: 150,
         maxWidth: 380,
-        flex: true,
         render: (r) => {
           const label = reason(r)
           return label ? <span className="block truncate" title={label}>{label}</span> : dash

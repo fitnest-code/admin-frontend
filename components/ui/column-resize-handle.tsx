@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils'
 import {
   applyBoundaryDelta,
   commitDisplayWidths,
-  resetColumnWidth,
   type ResizableColumnDef,
 } from '@/lib/table/column-resize'
 
@@ -15,7 +14,7 @@ type WidthsUpdater =
 
 /**
  * ASPM-style boundary resize: drag trades width with the neighbor;
- * double-click resets; arrow keys nudge ±16px.
+ * double-click fits the content again; arrow keys nudge ±16px.
  */
 export function ColumnResizeHandle({
   edge = 'end',
@@ -62,7 +61,7 @@ export function ColumnResizeHandle({
     <button
       type="button"
       aria-label={label}
-      title={`${label}. Drag to resize; double-click resets.`}
+      title={`${label}. Drag to resize; double-click fits the content.`}
       className={cn(
         'absolute bottom-0 top-0 z-20 w-2 -translate-x-1/2 cursor-col-resize touch-none border-0 bg-transparent p-0',
         // The last column's handle stays inside the table, so it never adds horizontal scroll.
@@ -75,10 +74,9 @@ export function ColumnResizeHandle({
         event.preventDefault()
         event.stopPropagation()
         onWidthsChange((current) => {
-          let next = resetColumnWidth(columns, current, column.id)
-          if (trailingEnd && prevColumn) {
-            next = resetColumnWidth(columns, next, prevColumn.id)
-          }
+          const next = { ...current }
+          delete next[column.id]
+          if (trailingEnd && prevColumn) delete next[prevColumn.id]
           return next
         })
       }}
@@ -87,14 +85,19 @@ export function ColumnResizeHandle({
         event.preventDefault()
         const step = event.key === 'ArrowRight' ? 16 : -16
         const base = commitDisplayWidths(columns, widths)
-        onWidthsChange(applyBoundaryDelta(columns, base, leftId, rightId, step))
+        const moved = applyBoundaryDelta(columns, base, leftId, rightId, step)
+        onWidthsChange((current) => ({
+          ...current,
+          [leftId]: moved[leftId],
+          ...(rightId ? { [rightId]: moved[rightId] } : {}),
+        }))
       }}
       onPointerCancel={finishResize}
       onPointerDown={(event) => {
         event.preventDefault()
         event.stopPropagation()
         const committed = commitDisplayWidths(columns, widths)
-        onWidthsChange(committed)
+        // Only the two columns at this edge become the user's; the rest keep fitting their content.
         drag.current = {
           startX: event.clientX,
           startWidths: committed,
@@ -105,9 +108,12 @@ export function ColumnResizeHandle({
       onPointerMove={(event) => {
         if (!drag.current) return
         const delta = event.clientX - drag.current.startX
-        onWidthsChange(() =>
-          applyBoundaryDelta(columns, drag.current!.startWidths, leftId, rightId, delta),
-        )
+        const moved = applyBoundaryDelta(columns, drag.current.startWidths, leftId, rightId, delta)
+        onWidthsChange((current) => ({
+          ...current,
+          [leftId]: moved[leftId],
+          ...(rightId ? { [rightId]: moved[rightId] } : {}),
+        }))
       }}
       onPointerUp={finishResize}
     />
