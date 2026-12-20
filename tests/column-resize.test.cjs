@@ -36,6 +36,10 @@ test('a wider row still fills', () => {
   assert.strictEqual(sum(layoutColumnWidths(columns, {}, 1300)), 1300)
 })
 
-test('spare room goes to the last resizable column only; the others keep their width', () => {
-  assert.deepStrictEqual(layoutColumnWidths(columns, {}, 1300), { id: 100, name: 300, email: 800, status: 100 })
+test('a little spare room goes to the last resizable column only', () => {
+  assert.deepStrictEqual(layoutColumnWidths(columns, {}, 1100), { id: 100, name: 300, email: 600, status: 100 })
+})
+
+test('a lot of spare room is shared evenly', () => {
+  assert.deepStrictEqual(layoutColumnWidths(columns, {}, 1301), { id: 200, name: 400, email: 601, status: 100 })
 })

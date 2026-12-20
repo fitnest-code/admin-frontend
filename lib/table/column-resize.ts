@@ -10,6 +10,8 @@ export type ResizableColumnDef = {
 
 const DEFAULT_MIN = 80
 const DEFAULT_MAX = 960
+/** Spare px per column from which the spare is shared evenly instead of given to the last column. */
+const SPREAD_FROM = 64
 
 export function columnMinWidth(column?: ResizableColumnDef | null) {
   return column?.minWidth ?? DEFAULT_MIN
@@ -126,9 +128,14 @@ export function layoutColumnWidths(
     return next
   }
 
-  // Spare room goes to the last resizable column, so the others stay as wide as their content.
-  const stretch = list.filter((column) => column.resizable !== false).at(-1)
-  if (stretch) next[stretch.id] += Math.floor(containerWidth - total)
+  // A little spare room goes to the last column, so the others stay as wide as their content;
+  // a lot of it (a table with few columns) is shared evenly, so the columns spread across the row.
+  const growers = list.filter((column) => column.resizable !== false)
+  if (!growers.length) return next
+  const spare = Math.floor(containerWidth - total)
+  const share = spare / growers.length >= SPREAD_FROM ? Math.floor(spare / growers.length) : 0
+  for (const column of growers) next[column.id] += share
+  next[growers[growers.length - 1].id] += spare - share * growers.length
 
   return next
 }
