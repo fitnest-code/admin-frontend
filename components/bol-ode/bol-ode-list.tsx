@@ -198,7 +198,8 @@ export function BolOdeList() {
             <PlanBadge
               id={row.id}
               name={row.packageName}
-              duration={row.durationMonths ? `${row.durationMonths} ${t.months}` : undefined}
+              months={row.durationMonths ?? undefined}
+              monthsLabel={`${row.durationMonths} ${t.months}`}
             />
           ) : (
             '—'

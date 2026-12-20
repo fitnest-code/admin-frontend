@@ -374,7 +374,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   <PlanBadge
                     id={detail.id}
                     name={detail.packageName}
-                    duration={detail.durationMonths != null ? `${detail.durationMonths} ${t.months}` : undefined}
+                    months={detail.durationMonths ?? undefined}
+                    monthsLabel={`${detail.durationMonths} ${t.months}`}
                   />
                 ) : null}
                 <ReadField

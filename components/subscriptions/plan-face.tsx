@@ -92,19 +92,27 @@ export function PlanBadge({
   id,
   name,
   muted,
-  duration,
+  months,
+  monthsLabel,
   className,
 }: {
   id: string | number
   name: string
   muted?: boolean
-  /** The plan's length ("3 ay"), set into the same chip. */
-  duration?: string
+  /** The plan's length in months, in a white box at the chip's end; monthsLabel ("3 ay") is its tooltip. */
+  months?: number
+  monthsLabel?: string
   className?: string
 }) {
   const tier = planTier(name)
-  const length = duration ? (
-    <span className="ml-1 flex h-5 items-center rounded-[3px] bg-white/45 px-1.5 text-xs font-semibold tabular-nums">{duration}</span>
+  const length = months ? (
+    <span
+      title={monthsLabel}
+      aria-label={monthsLabel}
+      className="-mr-2 ml-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-[3px] bg-white px-1 text-xs font-semibold text-[#14234b] tabular-nums shadow-[0_1px_1px_rgb(0_0_0/0.08)]"
+    >
+      {months}
+    </span>
   ) : null
   if (!tier) {
     return <span className={cn('inline-flex h-7 items-center rounded-[4px] bg-[#eef3f6] px-2 text-[13px] font-medium whitespace-nowrap text-[#14234b]', muted && 'opacity-50', className)}>{name}{length}</span>
