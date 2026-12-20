@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { buildBackendUrl, parseAuthPayload } from '@/lib/auth/server-tokens'
-import { ACCESS_TOKEN_COOKIE } from '@/lib/auth/cookies'
+import { applyAuthCookies, buildBackendUrl, parseAuthPayload, type ParsedAuthPayload } from '@/lib/auth/server-tokens'
+import { ACCESS_TOKEN_COOKIE, SESSION_ONLY_COOKIE } from '@/lib/auth/cookies'
 
 const STAFF_ROLES = new Set(['ROLE_ADMIN', 'ROLE_FITNEST_STAFF'])
 
@@ -48,6 +48,15 @@ function toBase64Url(value: string): string {
  * and returns a handoff URL that lands on the development admin already authenticated.
  */
 export async function POST(request: NextRequest) {
+  const session: { prod?: ParsedAuthPayload } = {}
+  const response = await openDevelopment(request, session)
+  // The credential check below is a real login and replaces this browser's production session,
+  // so hand the new one back whatever the outcome; otherwise the production tab gets logged out.
+  if (session.prod) applyAuthCookies(response, session.prod, request.cookies.get(SESSION_ONLY_COOKIE)?.value === '1')
+  return response
+}
+
+async function openDevelopment(request: NextRequest, session: { prod?: ParsedAuthPayload }) {
   try {
     // Only a signed-in production admin may open development, and only for their own account.
     if (!request.cookies.get(ACCESS_TOKEN_COOKIE)?.value) {
@@ -73,7 +82,8 @@ export async function POST(request: NextRequest) {
     const prodPayload = prodLogin?.ok ? await prodLogin.json().catch(() => null) : null
     let role = ''
     try {
-      role = normalizeRole((parseAuthPayload(prodPayload ?? {}).user as { role?: string } | null)?.role)
+      session.prod = parseAuthPayload(prodPayload ?? {})
+      role = normalizeRole((session.prod.user as { role?: string } | null)?.role)
     } catch {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
     }
