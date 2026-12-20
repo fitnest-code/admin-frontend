@@ -78,9 +78,16 @@ export interface BolOdeHistoryEntry {
   createdAt: string
 }
 
+/** Applications per status; every status is present. */
+export interface BolOdeCounts {
+  total: number
+  byStatus: Record<BolOdeStatus, number>
+}
+
 export interface BolOdeListParams {
   status?: BolOdeStatus
   q?: string
+  assignedAdminUserId?: number
   page?: number
   size?: number
 }

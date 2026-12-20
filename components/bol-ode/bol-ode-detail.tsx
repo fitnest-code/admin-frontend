@@ -2,9 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { ArrowLeft, Check, Clock, Copy, Lock, Plus, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import {
   BOL_ODE_STATUSES,
+  BOL_ODE_WAITING_STATUSES,
   useAssignBolOdeSubscriptionMutation,
   useBolOdeAdminsQuery,
   useBolOdeHistoryQuery,
@@ -15,17 +17,23 @@ import {
 } from '@/modules/bol-ode'
 import { BolOdeAssignModal } from './bol-ode-assign-modal'
 import { BOL_ODE_STATUS_TONE } from './bol-ode-list'
-import { StatusBadge } from '@/components/ui/status-badge'
+import { PlanBadge, PlanFace, planTier } from '@/components/subscriptions/plan-face'
+import { formatMoney } from '@/components/dashboard/format'
+import { STATUS_DOT, StatusBadge } from '@/components/ui/status-badge'
 
-// Same hue per status as the list, in a lighter shade.
 /** USER_CANCEL: rows written before the customer had to give a reason. */
 const CUSTOMER_CANCEL = ['CUSTOMER_CANCEL', 'USER_CANCEL']
 
-const CARD = 'rounded-2xl border border-[#E6E8EC] bg-white p-7'
-const CARD_TITLE = 'mb-4 text-lg font-bold text-[#19244A]'
-const FIELD_LABEL = 'mb-2 block font-semibold text-[#8A8F98]'
+const CARD = 'rounded-xl border border-[rgb(1_23_41/0.09)] bg-white p-5'
+const CARD_TITLE = 'mb-4 text-[15px] font-semibold text-[#14234B]'
+const FIELD_LABEL = 'mb-1.5 block text-[12.5px] font-medium text-[#476C8C]'
 const CONTROL =
-  'w-full rounded-xl border border-[#DFE2E6] bg-white px-4 text-base text-[#111827] outline-none focus:border-[#3F939B] disabled:bg-[#F2F4F7] disabled:text-[#98A2B3]'
+  'w-full rounded-lg border border-[rgb(1_23_41/0.12)] bg-white px-3 text-[13px] text-[#14234B] outline-none transition-[border-color,box-shadow] hover:border-[rgb(1_23_41/0.22)] focus-visible:border-[#00B4CC] focus-visible:shadow-[0_0_0_3px_rgb(0_180_204/0.12)] disabled:bg-[#F4F8FA] disabled:text-[#8A9BAA] disabled:hover:border-[rgb(1_23_41/0.12)]'
+const BTN =
+  'inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-[13px] font-semibold transition-[background-color,border-color,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B4CC] disabled:cursor-not-allowed disabled:opacity-45'
+const BTN_PRIMARY = `${BTN} bg-[#14234B] text-white hover:bg-[#1d3166]`
+const BTN_OUTLINE = `${BTN} border border-[rgb(1_23_41/0.14)] bg-white text-[#14234B] hover:bg-[#F4F8FA]`
+const BTN_SOFT = `${BTN} border border-[#BFE9EF] bg-[#F0FBFD] text-[#007A85] hover:bg-[#E2F6F9]`
 
 function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
   switch (status) {
@@ -60,11 +68,98 @@ function formatDateTime(value: string | null | undefined) {
   }).format(date)
 }
 
+function waitLabel(seconds: number | null | undefined, template: string) {
+  if (seconds == null || seconds <= 0) return null
+  return template.replace('{n}', String(Math.max(1, Math.ceil(seconds / 60))))
+}
+
 function ReadField({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div>
-      <div className="text-sm font-semibold text-[#8A8F98]">{label}</div>
-      <div className="mt-0.5 text-base font-medium text-[#111827]">{value || '—'}</div>
+    <div className="min-w-0">
+      <div className="text-[12.5px] font-medium text-[#476C8C]">{label}</div>
+      <div className="mt-0.5 break-words text-[14px] font-medium text-[#14234B]">{value || '—'}</div>
+    </div>
+  )
+}
+
+function CopyButton({ value }: { value: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      aria-label={value}
+      title={value}
+      onClick={() => {
+        void navigator.clipboard?.writeText(value)
+        setDone(true)
+        setTimeout(() => setDone(false), 1200)
+      }}
+      className="inline-flex size-6 items-center justify-center rounded-md text-[#476C8C] transition-colors hover:bg-[#F4F8FA] hover:text-[#14234B] focus-visible:outline-2 focus-visible:outline-[#00B4CC]"
+    >
+      {done ? <Check className="size-3.5 text-[#1E7A4E]" /> : <Copy className="size-3.5" />}
+    </button>
+  )
+}
+
+function PhoneField({ label, value }: { label: string; value: string | null }) {
+  return (
+    <ReadField
+      label={label}
+      value={
+        value ? (
+          <span className="inline-flex items-center gap-1">
+            <a className="hover:text-[#007A85] hover:underline" href={`tel:${value}`}>
+              {value}
+            </a>
+            <CopyButton value={value} />
+          </span>
+        ) : null
+      }
+    />
+  )
+}
+
+function ConsentChip({ label, ok }: { label: string; ok: boolean }) {
+  return (
+    <span
+      className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+        ok ? 'bg-[#30A46C]/[0.13] text-[#1E7A4E]' : 'bg-[#E5484D]/[0.11] text-[#C62A2F]'
+      }`}
+    >
+      {ok ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+      {label}
+    </span>
+  )
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true">
+      <span className="fn-skeleton h-4 w-32" />
+      <div className={`${CARD} space-y-3`}>
+        <span className="fn-skeleton h-7 w-48" />
+        <span className="fn-skeleton w-64" />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="space-y-5">
+          {[0, 1].map((i) => (
+            <div key={i} className={`${CARD} space-y-4`}>
+              <span className="fn-skeleton h-4 w-40" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[0, 1, 2, 3].map((j) => (
+                  <span key={j} className="fn-skeleton h-8" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className={`${CARD} space-y-4`}>
+          <span className="fn-skeleton h-4 w-32" />
+          <span className="fn-skeleton h-10" />
+          <span className="fn-skeleton h-24" />
+          <span className="fn-skeleton h-10" />
+        </div>
+      </div>
     </div>
   )
 }
@@ -98,16 +193,14 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     setInternalNote(detail.internalNote ?? '')
   }, [detail])
 
-  if (detailQuery.isLoading) {
-    return <p className="text-sm text-[#667085]">{t.detailLoading}</p>
-  }
+  if (detailQuery.isLoading) return <DetailSkeleton />
   if (detailQuery.isError || !detail) {
     return (
       <div className="space-y-3">
-        <Link href="/odenisler/birbank-bol-ode" className="text-sm font-semibold text-[#3F939B]">
-          ← {t.backToList}
+        <Link href="/odenisler/birbank-bol-ode" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#007A85] hover:underline">
+          <ArrowLeft className="size-4" /> {t.backToList}
         </Link>
-        <p className="text-sm text-[#B42318]">{t.detailError}</p>
+        <p className="text-sm text-[#C62A2F]">{t.detailError}</p>
       </div>
     )
   }
@@ -208,130 +301,124 @@ export function BolOdeDetailPage({ id }: { id: string }) {
     adminsQuery.data?.admins.find((a) => a.id === id)?.fullName ?? `#${id}`
   const canAssign = status === 'APPROVED' && !isAssigned
 
-  return (
-    <div className="-m-4 min-h-full space-y-6 bg-[#F7F8F9] p-4 md:-m-6 md:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/odenisler/birbank-bol-ode" className="text-sm font-semibold text-[#3F939B]">
-            ← {t.backToList}
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="text-[28px] font-bold leading-tight text-[#19244A]">{detail.displayId}</h1>
-            <StatusBadge tone={BOL_ODE_STATUS_TONE[detail.status]}>{statusLabel(t, detail.status)}</StatusBadge>
-          </div>
-          <p className="mt-1 text-base text-[#8A8F98]">{formatDateTime(detail.createdAt)}</p>
-        </div>
-      </div>
+  const wait = BOL_ODE_WAITING_STATUSES.includes(detail.status)
+    ? waitLabel(detail.waitRemainingSeconds, t.minutesLeft)
+    : null
+  const history = historyQuery.data ?? []
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,520px)]">
-        <div className="space-y-6">
+  return (
+    <div className="space-y-5">
+      <Link
+        href="/odenisler/birbank-bol-ode"
+        className="inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[#007A85] transition-colors hover:text-[#14234B] focus-visible:outline-2 focus-visible:outline-[#00B4CC]"
+      >
+        <ArrowLeft className="size-4" /> {t.backToList}
+      </Link>
+
+      <section className={`${CARD} flex flex-wrap items-center justify-between gap-4`}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-[#14234B]">{detail.displayId}</h1>
+          <StatusBadge tone={BOL_ODE_STATUS_TONE[detail.status]}>{statusLabel(t, detail.status)}</StatusBadge>
+          {wait ? (
+            <span className="inline-flex items-center gap-1 text-[12.5px] text-[#A15C00]">
+              <Clock className="size-3.5" /> {wait}
+            </span>
+          ) : null}
+        </div>
+        <div className="text-right text-[12.5px] text-[#476C8C]">
+          <div>{formatDateTime(detail.createdAt)}</div>
+          {detail.updatedAt ? <div className="text-[#8A9BAA]">{formatDateTime(detail.updatedAt)}</div> : null}
+        </div>
+      </section>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="space-y-5">
           <section className={CARD}>
             <h2 className={CARD_TITLE}>{t.customerData}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <ReadField label={t.fin} value={detail.finCode} />
               <ReadField label={t.birthDate} value={detail.birthDate} />
-              <ReadField label={t.extraPhone1} value={detail.extraPhone1} />
-              <ReadField label={t.extraPhone2} value={detail.extraPhone2} />
+              <PhoneField label={t.contactPhone} value={detail.contactPhone} />
+              <PhoneField label={t.extraPhone1} value={detail.extraPhone1} />
+              <PhoneField label={t.extraPhone2} value={detail.extraPhone2} />
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[rgb(1_23_41/0.07)] pt-4">
+              <span className="mr-1 text-[12.5px] font-medium text-[#476C8C]">{t.consents}</span>
+              <ConsentChip label={t.consentBirbank} ok={detail.birbankConsentAccepted} />
+              <ConsentChip label={t.consentMygov} ok={detail.mygovConsentAccepted} />
             </div>
           </section>
 
           <section className={CARD}>
             <h2 className={CARD_TITLE}>{t.systemData}</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ReadField label={t.packageName} value={detail.packageName} />
-              <ReadField
-                label={t.duration}
-                value={
-                  detail.durationMonths != null
-                    ? `${detail.durationMonths} ${t.months}`
-                    : null
-                }
-              />
-              <ReadField
-                label={t.amount}
-                value={
-                  detail.finalAmount != null ? `${detail.finalAmount} ₼` : null
-                }
-              />
-              <ReadField
-                label={t.contactPhone}
-                value={
-                  detail.contactPhone ? (
-                    <a className="text-[#3F939B]" href={`tel:${detail.contactPhone}`}>
-                      {detail.contactPhone}
-                    </a>
-                  ) : null
-                }
-              />
-              <ReadField label={t.paymentReference} value={detail.paymentReference} />
+            {/* The plan as its membership card, beside what it costs. */}
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="w-full max-w-[220px] shrink-0">
+                <PlanFace tier={planTier(detail.packageName ?? '')} name={detail.packageName ?? '—'} />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div>
+                  <div className="text-[12.5px] font-medium text-[#476C8C]">{t.amount}</div>
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[28px] leading-none font-semibold text-[#14234B] tabular-nums">
+                      {detail.finalAmount != null ? formatMoney(detail.finalAmount) : '—'}
+                    </span>
+                    {detail.finalAmount != null && detail.durationMonths ? (
+                      <span className="text-[13px] text-[#476C8C] tabular-nums">
+                        ≈ {formatMoney(detail.finalAmount / detail.durationMonths)} / {t.months}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                {detail.packageName ? (
+                  <PlanBadge
+                    id={detail.id}
+                    name={detail.packageName}
+                    duration={detail.durationMonths != null ? `${detail.durationMonths} ${t.months}` : undefined}
+                  />
+                ) : null}
+                <ReadField
+                  label={t.paymentReference}
+                  value={
+                    detail.paymentReference ? (
+                      <span className="inline-flex items-center gap-1 break-all">
+                        {detail.paymentReference}
+                        <CopyButton value={detail.paymentReference} />
+                      </span>
+                    ) : null
+                  }
+                />
+              </div>
             </div>
-          </section>
-
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>{t.history}</h2>
-            {historyQuery.isLoading ? (
-              <p className="text-sm text-[#667085]">...</p>
-            ) : (historyQuery.data?.length ?? 0) === 0 ? (
-              <p className="text-sm text-[#667085]">{t.historyEmpty}</p>
-            ) : (
-              <ol className="space-y-3">
-                {(historyQuery.data ?? []).map((event) => {
-                  const actor =
-                    event.actorType === 'ADMIN'
-                      ? t.actorAdmin
-                      : event.actorType === 'USER'
-                        ? t.actorCustomer
-                        : t.actorSystem
-                  return (
-                    <li key={event.id}>
-                      <div className="text-base text-[#374151]">
-                        {actor}
-                        {event.actorType === 'ADMIN' && event.actorUserId != null
-                          ? ` (${adminName(event.actorUserId)})`
-                          : ''}
-                        {event.message ? ` — ${event.message}` : ''}
-                        <span className="text-[#A8ADB5]">
-                          {' · '}
-                          {formatDateTime(event.createdAt)}
-                          {event.fromStatus !== event.toStatus
-                            ? ` · ${event.fromStatus ? statusLabel(t, event.fromStatus) : '—'} → ${event.toStatus ? statusLabel(t, event.toStatus) : '—'}`
-                            : ''}
-                        </span>
-                      </div>
-                      {event.reason && !event.message?.includes(event.reason) ? (
-                        <div className="mt-1 text-xs text-[#475467]">
-                          {t.reason}: {event.reason}
-                        </div>
-                      ) : null}
-                      {event.declineReason ? (
-                        <div className="mt-1 text-xs text-[#B42318]">{event.declineReason}</div>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
           </section>
         </div>
 
-        <aside className={`h-fit space-y-5 ${CARD}`}>
-          <h2 className="text-lg font-bold text-[#19244A]">{t.manage}</h2>
+        <aside className={`space-y-5 lg:sticky lg:top-4 ${CARD}`}>
+          <h2 className="text-[15px] font-semibold text-[#14234B]">{t.manage}</h2>
 
-          <label className="block text-sm">
-            <span className={FIELD_LABEL}>{t.status}</span>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as BolOdeStatus)}
-              disabled={locked}
-              className={`h-12 ${CONTROL}`}
-            >
-              {statusOptions.map((s) => (
-                <option key={s} value={s}>
+          <div role="radiogroup" aria-label={t.status} className="flex flex-wrap gap-1.5">
+            {statusOptions.map((s) => {
+              const active = s === status
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={locked}
+                  onClick={() => setStatus(s)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-[background-color,border-color,transform] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B4CC] disabled:cursor-not-allowed ${
+                    active
+                      ? 'border-[#14234B] bg-[#14234B]/[0.05] text-[#14234B]'
+                      : 'border-[rgb(1_23_41/0.12)] bg-white text-[#476C8C] enabled:hover:border-[rgb(1_23_41/0.25)] enabled:hover:bg-[#F4F8FA]'
+                  } ${locked && !active ? 'opacity-45' : ''}`}
+                >
+                  <span className={`size-2 rounded-full ${STATUS_DOT[BOL_ODE_STATUS_TONE[s]]}`} />
                   {statusLabel(t, s)}
-                </option>
-              ))}
-            </select>
-          </label>
+                </button>
+              )
+            })}
+          </div>
 
           <ReadField
             label={t.assignedAdmin}
@@ -339,8 +426,8 @@ export function BolOdeDetailPage({ id }: { id: string }) {
           />
 
           {declineEnabled ? (
-            <>
-              <label className="block text-sm">
+            <div className="space-y-3 rounded-lg border border-[#E5484D]/25 bg-[#E5484D]/[0.04] p-3">
+              <label className="block">
                 <span className={FIELD_LABEL}>
                   {cancelledByCustomer ? t.customerCancelReason : cancelling ? t.cancelReason : t.declineReason}
                 </span>
@@ -348,27 +435,26 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
                   disabled={locked}
-                  rows={4}
-                  className={`min-h-24 resize-none py-3 ${CONTROL}`}
+                  rows={3}
+                  className={`min-h-20 resize-none py-2 ${CONTROL}`}
                 />
               </label>
-
               {cancelledByCustomer ? null : (
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#14234B]">
                   <input
                     type="checkbox"
                     checked={declineVisible}
                     disabled={locked}
                     onChange={(e) => setDeclineVisible(e.target.checked)}
-                    className="accent-[#3F939B]"
+                    className="size-4 accent-[#14234B]"
                   />
                   {t.declineVisible}
                 </label>
               )}
-            </>
+            </div>
           ) : null}
 
-          <label className="block text-sm">
+          <label className="block">
             <span className={FIELD_LABEL}>{t.internalNote}</span>
             <textarea
               value={internalNote}
@@ -376,55 +462,43 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               disabled={locked}
               rows={3}
               placeholder="—"
-              className={`min-h-24 resize-none py-3 ${CONTROL}`}
+              className={`min-h-20 resize-none py-2 ${CONTROL}`}
             />
           </label>
 
-          {formError ? <p className="text-sm text-[#B42318]">{formError}</p> : null}
-          {savedFlash ? <p className="text-sm text-[#166728]">{t.saved}</p> : null}
-
-          <div className="border-t border-dashed border-[#DFE2E6] pt-5">
-            <button
-              type="button"
-              onClick={() => setAssignOpen(true)}
-              disabled={!canAssign || assignMutation.isPending || updateMutation.isPending}
-              className="h-14 w-full rounded-xl border border-[#D5EEF0] bg-[#F2FBFC] text-base font-bold text-[#3F939B] disabled:border-[#DFE2E6] disabled:bg-white disabled:text-[#98A2B3]"
-            >
-              + {t.assign}
-            </button>
-            <p className="mt-3 text-[13px] text-[#8A8F98]">
-              {isAssigned
-                ? t.assignDone
-                : canAssign
-                  ? t.assignHint
-                      .replace('{pkg}', detail.packageName ?? '—')
-                      .replace('{n}', String(detail.durationMonths ?? '—'))
-                  : t.assignOnlyApproved}
+          {formError ? (
+            <p role="alert" className="text-[13px] text-[#C62A2F]">
+              {formError}
             </p>
-          </div>
+          ) : null}
+          {savedFlash ? <p className="text-[13px] text-[#1E7A4E]">{t.saved}</p> : null}
 
           {locked ? (
             detail.status === 'DECLINED' ? (
-              <p className="text-sm text-[#8A8F98]">{t.declinedFinal}</p>
+              <p className="flex items-start gap-2 text-[13px] text-[#476C8C]">
+                <Lock className="mt-0.5 size-3.5 shrink-0" />
+                {t.declinedFinal}
+              </p>
             ) : reopenOpen ? (
-              <div className="space-y-2 rounded-lg border border-[#FEC84B] bg-[#FFFAEB] p-3">
+              <div className="space-y-2 rounded-lg border border-[#F5A524]/50 bg-[#FFFAEB] p-3">
                 <p className="text-xs text-[#93370D]">{t.reopenWarning}</p>
                 {isAssigned ? (
-                  <p className="text-sm font-bold text-[#B42318]">{t.reopenActiveSubscription}</p>
+                  <p className="text-sm font-semibold text-[#C62A2F]">{t.reopenActiveSubscription}</p>
                 ) : null}
                 <textarea
                   value={reopenReason}
                   onChange={(e) => setReopenReason(e.target.value)}
                   placeholder={t.reopenReason}
+                  aria-label={t.reopenReason}
                   rows={3}
-                  className="w-full resize-none rounded-xl border border-[#DFE2E6] bg-white px-3 py-2 text-sm"
+                  className={`resize-none py-2 ${CONTROL}`}
                 />
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => void onReopen()}
                     disabled={!reopenReason.trim() || reopenMutation.isPending}
-                    className="h-9 flex-1 rounded-lg bg-[#19244A] text-sm font-bold text-white disabled:opacity-50"
+                    className={BTN_PRIMARY}
                   >
                     {t.reopenConfirm}
                   </button>
@@ -434,7 +508,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                       setReopenOpen(false)
                       setReopenReason('')
                     }}
-                    className="h-9 flex-1 rounded-lg border border-[#D0D5DD] text-sm"
+                    className={BTN_OUTLINE}
                   >
                     {t.reopenCancel}
                   </button>
@@ -445,7 +519,7 @@ export function BolOdeDetailPage({ id }: { id: string }) {
                 type="button"
                 onClick={() => (reopenNeedsReason ? setReopenOpen(true) : void onReopen())}
                 disabled={reopenMutation.isPending}
-                className="h-14 w-full rounded-xl border border-[#19244A] text-base font-bold text-[#19244A]"
+                className={BTN_OUTLINE}
               >
                 {t.edit}
               </button>
@@ -455,22 +529,98 @@ export function BolOdeDetailPage({ id }: { id: string }) {
               type="button"
               onClick={() => void onSave()}
               disabled={!dirty || (declineEnabled && !declineReason.trim()) || updateMutation.isPending}
-              className="h-14 w-full rounded-xl bg-[#19244A] text-base font-bold text-white disabled:opacity-60"
+              className={BTN_PRIMARY}
             >
               {updateMutation.isPending ? t.saving : t.save}
             </button>
           )}
+
+          <div className="border-t border-dashed border-[rgb(1_23_41/0.14)] pt-4">
+            <button
+              type="button"
+              onClick={() => setAssignOpen(true)}
+              disabled={!canAssign || assignMutation.isPending || updateMutation.isPending}
+              className={BTN_SOFT}
+            >
+              <Plus className="size-4" /> {t.assign}
+            </button>
+            <p className="mt-2.5 text-[12.5px] text-[#476C8C]">
+              {isAssigned
+                ? t.assignDone
+                : canAssign
+                  ? t.assignHint
+                      .replace('{pkg}', detail.packageName ?? '—')
+                      .replace('{n}', String(detail.durationMonths ?? '—'))
+                  : t.assignOnlyApproved}
+            </p>
+          </div>
         </aside>
-        {assignOpen ? (
-          <BolOdeAssignModal
-            packageId={detail.packageId}
-            optionId={detail.optionId}
-            pending={assignMutation.isPending || updateMutation.isPending}
-            onClose={() => setAssignOpen(false)}
-            onConfirm={(override) => void onAssign(override)}
-          />
-        ) : null}
       </div>
+
+      <section className={CARD}>
+        <h2 className={CARD_TITLE}>{t.history}</h2>
+        {historyQuery.isLoading ? (
+          <div className="space-y-3">
+            <span className="fn-skeleton h-4 w-2/3" />
+            <span className="fn-skeleton h-4 w-1/2" />
+          </div>
+        ) : history.length === 0 ? (
+          <p className="text-sm text-[#476C8C]">{t.historyEmpty}</p>
+        ) : (
+          <ol className="relative ml-1.5 border-l border-[rgb(1_23_41/0.12)]">
+            {history.map((event) => {
+              const actor =
+                event.actorType === 'ADMIN'
+                  ? t.actorAdmin
+                  : event.actorType === 'USER'
+                    ? t.actorCustomer
+                    : t.actorSystem
+              const dot = event.toStatus ? STATUS_DOT[BOL_ODE_STATUS_TONE[event.toStatus]] : STATUS_DOT.neutral
+              return (
+                <li key={event.id} className="relative -mt-px pb-5 pl-5 last:pb-0">
+                  <span className={`absolute -left-[5px] top-1.5 size-2.5 rounded-full ring-4 ring-white ${dot}`} />
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#14234B]">
+                    <span className="font-semibold">
+                      {actor}
+                      {event.actorType === 'ADMIN' && event.actorUserId != null
+                        ? ` (${adminName(event.actorUserId)})`
+                        : ''}
+                    </span>
+                    {event.fromStatus !== event.toStatus && event.toStatus ? (
+                      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[#476C8C]">
+                        {event.fromStatus ? statusLabel(t, event.fromStatus) : '—'} →
+                        <StatusBadge tone={BOL_ODE_STATUS_TONE[event.toStatus]}>
+                          {statusLabel(t, event.toStatus)}
+                        </StatusBadge>
+                      </span>
+                    ) : null}
+                    <span className="text-[12px] text-[#8A9BAA]">{formatDateTime(event.createdAt)}</span>
+                  </div>
+                  {event.message ? <p className="mt-0.5 text-[13px] text-[#476C8C]">{event.message}</p> : null}
+                  {event.reason && !event.message?.includes(event.reason) ? (
+                    <p className="mt-0.5 text-[12.5px] text-[#476C8C]">
+                      {t.reason}: {event.reason}
+                    </p>
+                  ) : null}
+                  {event.declineReason ? (
+                    <p className="mt-0.5 text-[12.5px] text-[#C62A2F]">{event.declineReason}</p>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </section>
+
+      {assignOpen ? (
+        <BolOdeAssignModal
+          packageId={detail.packageId}
+          optionId={detail.optionId}
+          pending={assignMutation.isPending || updateMutation.isPending}
+          onClose={() => setAssignOpen(false)}
+          onConfirm={(override) => void onAssign(override)}
+        />
+      ) : null}
     </div>
   )
 }

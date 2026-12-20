@@ -88,10 +88,26 @@ const FACE: Record<PlanTier, { name: string; figure: string; emblem: string }> =
 }
 
 /** The landing site's membership badge (features/home/components/MembershipBadge.tsx), squared off for the admin. */
-export function PlanBadge({ id, name, muted, className }: { id: string | number; name: string; muted?: boolean; className?: string }) {
+export function PlanBadge({
+  id,
+  name,
+  muted,
+  duration,
+  className,
+}: {
+  id: string | number
+  name: string
+  muted?: boolean
+  /** The plan's length ("3 ay"), set into the same chip. */
+  duration?: string
+  className?: string
+}) {
   const tier = planTier(name)
+  const length = duration ? (
+    <span className="ml-1 flex h-5 items-center rounded-[3px] bg-white/45 px-1.5 text-xs font-semibold tabular-nums">{duration}</span>
+  ) : null
   if (!tier) {
-    return <span className={cn('inline-flex h-7 items-center rounded-[4px] bg-[#eef3f6] px-2 text-[13px] font-medium whitespace-nowrap text-[#14234b]', muted && 'opacity-50', className)}>{name}</span>
+    return <span className={cn('inline-flex h-7 items-center rounded-[4px] bg-[#eef3f6] px-2 text-[13px] font-medium whitespace-nowrap text-[#14234b]', muted && 'opacity-50', className)}>{name}{length}</span>
   }
   return (
     <span
@@ -100,6 +116,7 @@ export function PlanBadge({ id, name, muted, className }: { id: string | number;
     >
       <span aria-hidden className={cn('inline-block size-[22px] shrink-0 bg-current', MARK[tier])} />
       {tier[0].toUpperCase() + tier.slice(1)}
+      {length}
     </span>
   )
 }

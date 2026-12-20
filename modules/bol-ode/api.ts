@@ -1,5 +1,6 @@
 import { apiGet, apiPatch, apiPost } from '@/lib/api/client'
 import type {
+  BolOdeCounts,
   BolOdeDetail,
   BolOdeHistoryEntry,
   BolOdeListItem,
@@ -13,6 +14,10 @@ const BASE = '/api/v1/admin/bol-ode'
 
 export function getBolOdeList(params?: BolOdeListParams) {
   return apiGet<SpringPage<BolOdeListItem>>(BASE, { params })
+}
+
+export function getBolOdeCounts() {
+  return apiGet<BolOdeCounts>(`${BASE}/counts`)
 }
 
 export function getBolOde(id: string | number) {

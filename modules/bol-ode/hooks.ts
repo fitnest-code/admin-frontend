@@ -7,6 +7,7 @@ import { queryKeys } from '@/lib/query/query-keys'
 import {
   assignBolOdeSubscription,
   getBolOde,
+  getBolOdeCounts,
   getBolOdeHistory,
   getBolOdeList,
   reopenBolOde,
@@ -19,6 +20,16 @@ export function useBolOdeListQuery(params?: BolOdeListParams) {
     queryKey: queryKeys.bolOde.list(params as Record<string, unknown> | undefined),
     placeholderData: keepPreviousData,
     queryFn: () => getBolOdeList(params),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
+}
+
+/** The list's status cards; refreshed with the list, as a status change moves a count. */
+export function useBolOdeCountsQuery() {
+  return useQuery({
+    queryKey: queryKeys.bolOde.counts(),
+    queryFn: getBolOdeCounts,
     staleTime: 0,
     refetchOnMount: 'always',
   })
@@ -49,6 +60,7 @@ function useBolOdeMutation<V>(id: string | number, fn: (v: V) => Promise<BolOdeD
       // List rows and the history timeline both change after any admin action.
       queryClient.invalidateQueries({ queryKey: queryKeys.bolOde.history(id) })
       queryClient.invalidateQueries({ queryKey: ['bol-ode', 'list'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.bolOde.counts() })
     },
   })
 }

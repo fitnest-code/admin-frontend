@@ -1,10 +1,6 @@
-import { AdminLayout } from '@/components/layout/admin-layout'
-import { PaymentsAnalyticsPage } from '@/components/payments/payments-analytics-page'
+import { redirect } from 'next/navigation'
 
+/** Payments has one page now: the Birbank böl ödə applications. */
 export default function OdenislerPage() {
-  return (
-    <AdminLayout>
-      <PaymentsAnalyticsPage />
-    </AdminLayout>
-  )
+  redirect('/odenisler/birbank-bol-ode')
 }

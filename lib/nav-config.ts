@@ -6,7 +6,6 @@ import {
   BodyPartMuscleIcon,
   BubbleChatIcon,
   Building06Icon,
-  ChartLineData01Icon,
   Coins01Icon,
   CreditCardIcon,
   DashboardSquare02Icon,
@@ -59,7 +58,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: "payments",
     icon: Wallet01Icon,
     items: [
-      { key: "payments-analytics", labelKey: "paymentsAnalytics", icon: ChartLineData01Icon, href: "/odenisler" },
       { key: "birbank-bol-ode", labelKey: "birbankBolOde", icon: CreditCardIcon, href: "/odenisler/birbank-bol-ode" },
     ],
   },

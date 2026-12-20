@@ -2,20 +2,47 @@
 
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useMemo, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
+import {
+  CancelCircleIcon,
+  CheckmarkCircle02Icon,
+  HourglassIcon,
+  SparklesIcon,
+  UnavailableIcon,
+  ViewIcon,
+} from '@hugeicons/core-free-icons'
+import type { IconSvgElement } from '@hugeicons/react'
 import { useT } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { toCsv } from '@/lib/csv'
+import { downloadBlob } from '@/lib/download'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
+import { StatCard } from '@/components/ui/stat-card'
+import { formatMoney } from '@/components/dashboard/format'
+import { PlanBadge } from '@/components/subscriptions/plan-face'
 import {
   BOL_ODE_STATUSES,
   BOL_ODE_WAITING_STATUSES,
   useBolOdeAdminsQuery,
+  useBolOdeCountsQuery,
   useBolOdeListQuery,
   type BolOdeListItem,
   type BolOdeStatus,
 } from '@/modules/bol-ode'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
-const PAGE_SIZE = 20
+/** Each status's card: icon and colour (the badge tones' hues). */
+const STATUS_CARD: Record<BolOdeStatus, { icon: IconSvgElement; color: string }> = {
+  NEW: { icon: SparklesIcon, color: '#3e63dd' },
+  PENDING: { icon: HourglassIcon, color: '#f5a524' },
+  IN_REVIEW: { icon: ViewIcon, color: '#8e4ec6' },
+  APPROVED: { icon: CheckmarkCircle02Icon, color: '#30a46c' },
+  DECLINED: { icon: CancelCircleIcon, color: '#e5484d' },
+  CANCELLED: { icon: UnavailableIcon, color: '#8b8d98' },
+}
 
 export const BOL_ODE_STATUS_TONE: Record<BolOdeStatus, StatusTone> = {
   NEW: 'info',
@@ -26,7 +53,7 @@ export const BOL_ODE_STATUS_TONE: Record<BolOdeStatus, StatusTone> = {
   CANCELLED: 'neutral',
 }
 
-function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
+export function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
   switch (status) {
     case 'NEW':
       return t.statusNew
@@ -68,28 +95,74 @@ function waitLabel(seconds: number | null | undefined, template: string) {
 export function BolOdeList() {
   const t = useT().bolOde
   const router = useRouter()
-  // Spring page is 0-based; UI page indicator is 1-based.
-  const [pageIndex, setPageIndex] = useState(0)
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(20)
   const [q, setQ] = useState('')
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<BolOdeStatus | ''>('')
+  const search = useDebouncedValue(q.trim())
+  const [status, setStatus] = useState<BolOdeStatus | null>(null)
+  const [assignee, setAssignee] = useState<number | null>(null)
+  // Kept across pages, so an export can gather rows from several pages.
+  const [selected, setSelected] = useState<Map<number, BolOdeListItem>>(new Map())
 
-  const admins = useBolOdeAdminsQuery().data?.admins
+  const adminsQuery = useBolOdeAdminsQuery()
+  const admins = adminsQuery.data?.admins
+  const counts = useBolOdeCountsQuery()
   const params = useMemo(
     () => ({
-      page: pageIndex,
-      size: PAGE_SIZE,
+      // Spring pages are 0-based.
+      page: page - 1,
+      size: perPage,
       q: search || undefined,
-      status: (status || undefined) as BolOdeStatus | undefined,
+      status: status ?? undefined,
+      assignedAdminUserId: assignee ?? undefined,
     }),
-    [pageIndex, search, status],
+    [page, perPage, search, status, assignee],
   )
-
-  const { data, isLoading, isError, refetch } = useBolOdeListQuery(params)
+  const { data, isLoading, isError } = useBolOdeListQuery(params)
   const rows = data?.content ?? []
-  const newCount = rows.filter((r) => r.status === 'NEW').length
-  const uiPage = pageIndex + 1
 
+  // A new filter starts from the first page.
+  const filter = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value)
+    setPage(1)
+  }
+  const adminName = (id: number | null) =>
+    id == null ? t.unassigned : (admins?.find((a) => a.id === id)?.fullName ?? `#${id}`)
+
+  const allOnPage = rows.length > 0 && rows.every((row) => selected.has(row.id))
+  const someOnPage = rows.some((row) => selected.has(row.id))
+  function toggleAll() {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      rows.forEach((row) => (allOnPage ? next.delete(row.id) : next.set(row.id, row)))
+      return next
+    })
+  }
+  function toggleOne(id: number) {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      const row = rows.find((r) => r.id === id)
+      if (next.has(id)) next.delete(id)
+      else if (row) next.set(id, row)
+      return next
+    })
+  }
+  function exportSelected() {
+    const csv = toCsv([
+      [t.colId, t.colCreated, t.colPhone, t.packageName, t.duration, t.amount, t.colStatus, t.colAssignee],
+      ...[...selected.values()].map((row) => [
+        row.displayId,
+        formatDateTime(row.createdAt),
+        row.contactPhone ?? '',
+        row.packageName ?? '',
+        row.durationMonths ?? '',
+        row.finalAmount == null ? '' : row.finalAmount.toFixed(2),
+        statusLabel(t, row.status),
+        row.assignedAdminUserId == null ? '' : adminName(row.assignedAdminUserId),
+      ]),
+    ])
+    downloadBlob(`bol-ode-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8')
+  }
 
   const columns: AdminDataTableColumn<BolOdeListItem>[] = useMemo(
     () => [
@@ -98,35 +171,57 @@ export function BolOdeList() {
         label: t.colId,
         defaultWidth: 110,
         minWidth: 90,
-        render: (row) => <span className="font-medium text-[#101828]">{row.displayId}</span>,
+        render: (row) => <span className="font-semibold text-foreground">{row.displayId}</span>,
       },
       {
         id: 'createdAt',
         label: t.colCreated,
         defaultWidth: 150,
         minWidth: 120,
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <span className="tabular-nums">{formatDateTime(row.createdAt)}</span>,
       },
       {
         id: 'contactPhone',
         label: t.colPhone,
         defaultWidth: 150,
         minWidth: 120,
-        render: (row) => row.contactPhone || '—',
+        render: (row) => <span className="tabular-nums">{row.contactPhone || '—'}</span>,
+      },
+      {
+        id: 'packageName',
+        label: t.packageName,
+        defaultWidth: 170,
+        minWidth: 140,
+        render: (row) =>
+          row.packageName ? (
+            // The plan's metal chip with its length inside.
+            <PlanBadge
+              id={row.id}
+              name={row.packageName}
+              duration={row.durationMonths ? `${row.durationMonths} ${t.months}` : undefined}
+            />
+          ) : (
+            '—'
+          ),
+      },
+      {
+        id: 'finalAmount',
+        label: t.amount,
+        defaultWidth: 110,
+        minWidth: 90,
+        render: (row) => (row.finalAmount == null ? '—' : <span className="font-medium tabular-nums">{formatMoney(row.finalAmount)}</span>),
       },
       {
         id: 'status',
         label: t.colStatus,
-        defaultWidth: 180,
+        defaultWidth: 170,
         minWidth: 140,
         render: (row) => {
-          const wait =
-            BOL_ODE_WAITING_STATUSES.includes(row.status) &&
-            waitLabel(row.waitRemainingSeconds, t.minutesLeft)
+          const wait = BOL_ODE_WAITING_STATUSES.includes(row.status) && waitLabel(row.waitRemainingSeconds, t.minutesLeft)
           return (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col items-start gap-1">
               <StatusBadge tone={BOL_ODE_STATUS_TONE[row.status]}>{statusLabel(t, row.status)}</StatusBadge>
-              {wait ? <span className="text-xs text-[#667085]">{wait}</span> : null}
+              {wait ? <span className="text-xs text-muted-foreground">{wait}</span> : null}
             </div>
           )
         },
@@ -134,14 +229,12 @@ export function BolOdeList() {
       {
         id: 'assignee',
         label: t.colAssignee,
-        defaultWidth: 120,
-        minWidth: 90,
-        render: (row) =>
-          row.assignedAdminUserId != null
-            ? (admins?.find((a) => a.id === row.assignedAdminUserId)?.fullName ?? `#${row.assignedAdminUserId}`)
-            : t.unassigned,
+        defaultWidth: 150,
+        minWidth: 100,
+        render: (row) => adminName(row.assignedAdminUserId),
       },
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, admins],
   )
 
@@ -149,65 +242,70 @@ export function BolOdeList() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#19244A]">{t.title}</h1>
-          <p className="mt-1 text-sm text-[#667085]">{t.subtitle}</p>
+          <h1 className="text-xl font-bold text-foreground">{t.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
         </div>
-        {newCount > 0 ? (
-          <span className="rounded-full bg-[#E9EDFB] px-3 py-1 text-sm font-bold text-[#19244A]">
-            {t.newCount.replace('{n}', String(newCount))}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              setPageIndex(0)
-              setSearch(q.trim())
-            }
-          }}
-          placeholder={t.searchPlaceholder}
-          className="h-10 min-w-[260px] flex-1 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm outline-none focus:border-[#3F939B]"
-        />
-        <select
-          value={status}
-          onChange={(e) => {
-            setPageIndex(0)
-            setStatus(e.target.value as BolOdeStatus | '')
-          }}
-          className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm"
-        >
-          <option value="">{t.filterAll}</option>
-          {BOL_ODE_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(t, s)}
-            </option>
-          ))}
-        </select>
+        {/* The total; a click clears the status filter. */}
         <button
           type="button"
-          onClick={() => {
-            setPageIndex(0)
-            setSearch(q.trim())
-            void refetch()
-          }}
-          className="h-10 rounded-lg bg-[#19244A] px-4 text-sm font-medium text-white"
+          aria-pressed={status === null}
+          onClick={() => filter(setStatus)(null)}
+          className={cn(
+            'rounded-full px-3 py-1 text-sm font-medium transition-colors',
+            status === null ? 'bg-[#00b4cc]/12 text-[#007f91]' : 'bg-muted text-muted-foreground hover:text-foreground',
+          )}
         >
-          Axtar
+          {t.statTotal}: <span className="font-bold tabular-nums">{counts.data?.total ?? '—'}</span>
         </button>
       </div>
 
+      {/* A card per status (six: one row on wide screens, two full rows below): its count; a click filters by it. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+        {BOL_ODE_STATUSES.map((s) =>
+          counts.isLoading ? (
+            <span key={s} aria-hidden className="fn-stat is-skeleton">
+              <span className="fn-stat-label">
+                <span className="fn-skeleton !h-7 !w-7 !rounded-[8px]" />
+                <span className="fn-skeleton !w-24" />
+              </span>
+              <span className="fn-skeleton !h-7 !w-16" />
+            </span>
+          ) : (
+            <StatCard
+              key={s}
+              icon={STATUS_CARD[s].icon}
+              color={STATUS_CARD[s].color}
+              label={statusLabel(t, s)}
+              value={counts.data?.byStatus[s] ?? 0}
+              active={status === s}
+              onClick={() => filter(setStatus)(status === s ? null : s)}
+            />
+          ),
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ListSearch value={q} onChange={filter(setQ)} placeholder={t.searchPlaceholder} />
+        <FilterMenu
+          label={t.colStatus}
+          options={BOL_ODE_STATUSES.map((s) => ({ value: s, label: statusLabel(t, s) }))}
+          selected={status}
+          onChange={filter(setStatus)}
+        />
+        <FilterMenu
+          label={t.colAssignee}
+          options={(admins ?? []).map((a) => ({ value: a.id, label: a.fullName || `#${a.id}` }))}
+          selected={assignee}
+          onChange={filter(setAssignee)}
+        />
+      </div>
+
       {isError ? (
-        <div className="rounded-lg border border-[#FECDCA] bg-[#FFFBFA] p-4 text-sm text-[#B42318]">
-          {t.error}
-        </div>
+        <div className="rounded-lg border border-[#FECDCA] bg-[#FFFBFA] p-4 text-sm text-[#B42318]">{t.error}</div>
       ) : null}
 
       <AdminDataTable
-        storageKey="bol-ode-list"
+        storageKey="bol-ode-list-v2"
         columns={columns}
         rows={rows}
         getRowId={(row) => row.id}
@@ -215,9 +313,33 @@ export function BolOdeList() {
         emptyTitle={t.empty}
         emptyDescription={t.emptyDesc}
         onRowClick={(row) => router.push(`/odenisler/birbank-bol-ode/${row.id}`)}
+        selectedCount={selected.size}
+        onClearSelection={() => setSelected(new Map())}
+        selectionActions={
+          <button type="button" onClick={exportSelected} className="fn-control">
+            <Image src="/export-icon.svg" width={15} height={15} alt="" />
+            <span>Export</span>
+          </button>
+        }
+        selection={{
+          headerChecked: allOnPage,
+          headerIndeterminate: someOnPage && !allOnPage,
+          onToggleAll: toggleAll,
+          isRowSelected: (id) => selected.has(Number(id)),
+          onToggleRow: (id) => toggleOne(Number(id)),
+        }}
       />
 
-      <TablePagination total={data?.totalElements ?? 0} page={uiPage} perPage={PAGE_SIZE} onChange={(p) => setPageIndex(p - 1)} />
+      <TablePagination
+        total={data?.totalElements ?? 0}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
+      />
     </div>
   )
 }
