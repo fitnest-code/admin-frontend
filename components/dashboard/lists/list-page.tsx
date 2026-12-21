@@ -12,6 +12,7 @@ import { CONTROL } from '@/components/layout/header'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { PlanBadge } from '@/components/subscriptions/plan-face'
+import { TrendLine } from '@/components/ui/trend-line'
 import { fetchDashboardCsv, type DashboardListName } from '@/modules/dashboard/api'
 import { useDashboardListQuery } from '@/modules/dashboard/hooks'
 import { lastDays, type LocalDateRangeParams } from '@/modules/dashboard/period'
@@ -130,13 +131,13 @@ export function Tabs({
   )
 }
 
-export type Fact = { label: string; value: string; note?: string; icon?: LucideIcon; color?: string }
+export type Fact = { label: string; value: string; note?: string; icon?: LucideIcon; color?: string; trend?: number[]; trendEnd?: string }
 
-/** The list's totals as the house stat cards (.fn-stat), without their click and count-up. */
+/** The list's totals as the house stat cards (.fn-stat) with their trend line, without their click and count-up. */
 export function Facts({ facts }: { facts: Fact[] }) {
   return (
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      {facts.map(({ label, value, note, icon: Icon, color = '#00b4cc' }) => (
+      {facts.map(({ label, value, note, icon: Icon, color = '#00b4cc', trend, trendEnd }) => (
         <div key={label} className="fn-stat cursor-default" style={{ '--stat': color } as CSSProperties}>
           <dt className="fn-stat-label">
             {Icon ? (
@@ -148,6 +149,11 @@ export function Facts({ facts }: { facts: Fact[] }) {
           </dt>
           <dd className="fn-stat-value">{value}</dd>
           {note ? <dd className="-mt-1 text-xs text-muted-foreground">{note}</dd> : null}
+          {trend?.length ? (
+            <dd>
+              <TrendLine values={trend} end={trendEnd} />
+            </dd>
+          ) : null}
         </div>
       ))}
     </dl>

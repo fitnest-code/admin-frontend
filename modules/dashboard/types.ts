@@ -224,6 +224,13 @@ export interface DashboardPaymentSummary {
   refundAmount: number
   netRevenue: number
   pendingBnplAmount: number
+  /** One value per day of the period, ending on dateTo; missing from an older user-backend. */
+  countSparkline?: number[]
+  paidSparkline?: number[]
+  refundSparkline?: number[]
+  netSparkline?: number[]
+  pendingSparkline?: number[]
+  dateTo?: string
 }
 
 export type RefundType = 'FULL' | 'PARTIAL' | 'REVERSAL'
