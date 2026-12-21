@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, Download, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { mediaSrc } from '@/lib/media'
 import { CustomerPagination } from '@/components/customers/list/customer-list-table'
 import { CONTROL } from '@/components/layout/header'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
@@ -193,8 +194,13 @@ function initials(name: string): string {
   return letters.join('') || 'ID'
 }
 
-/** A person as a link to their page (the customer's by default): initials, name and user id; the tile tints and an arrow slides in on hover. */
-export function Customer({ id, name, href = `/customers/${id}`, title = 'Müştəri səhifəsini aç' }: { id: number; name: string; href?: string; title?: string }) {
+/**
+ * A person (or a gym) as a link to their page: a tile with initials or `imageUrl`, the name and the id;
+ * on hover the tile turns solid and an arrow slides in.
+ */
+export function Customer({ id, name, href = `/customers/${id}`, title = 'Müştəri səhifəsini aç', imageUrl }: { id: number; name: string; href?: string; title?: string; imageUrl?: string | null }) {
+  const [broken, setBroken] = useState(false)
+  const src = broken ? undefined : mediaSrc(imageUrl)
   return (
     <Link
       href={href}
@@ -205,11 +211,22 @@ export function Customer({ id, name, href = `/customers/${id}`, title = 'Müşt�
       {/* On hover the tile turns solid and its initials give way to an arrow, so the cell needs no extra width. */}
       <span
         aria-hidden="true"
-        className="relative flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#00b4cc]/12 text-xs font-semibold text-[#008799] transition-colors duration-150 group-hover/customer:bg-[#00b4cc] group-hover/customer:text-white group-focus-visible/customer:bg-[#00b4cc] group-focus-visible/customer:text-white"
+        className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#00b4cc]/12 text-xs font-semibold text-[#008799] transition-colors duration-150 group-hover/customer:bg-[#00b4cc] group-hover/customer:text-white group-focus-visible/customer:bg-[#00b4cc] group-focus-visible/customer:text-white"
       >
         <span className="transition-all duration-150 group-hover/customer:scale-75 group-hover/customer:opacity-0 group-focus-visible/customer:opacity-0">
           {initials(name)}
         </span>
+        {src ? (
+          // Small and lazy: only the rows on screen load their picture; a broken one falls back to initials.
+          <img
+            src={src}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setBroken(true)}
+            className="absolute inset-0 size-full object-cover transition-opacity duration-150 group-hover/customer:opacity-0 group-focus-visible/customer:opacity-0"
+          />
+        ) : null}
         <ArrowUpRight
           size={16}
           strokeWidth={2.2}

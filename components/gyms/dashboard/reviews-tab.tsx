@@ -168,7 +168,7 @@ export function ReviewsTab({ allGyms = false }: { allGyms?: boolean }) {
             maxWidth: 320,
             render: (review: any) =>
               review.gym_id ? (
-                <Customer id={review.gym_id} name={review.gym_name ?? ""} href={`/gyms/${review.gym_id}`} title="Zala keç" />
+                <Customer id={review.gym_id} name={review.gym_name ?? ""} href={`/gyms/${review.gym_id}`} title="Zala keç" imageUrl={review.gym_image_url} />
               ) : (
                 <span className="text-[#94a3b8]">—</span>
               ),
