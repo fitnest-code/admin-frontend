@@ -29,6 +29,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CONTROL } from '@/components/layout/header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateFilter } from './date-filter'
 import { COLOR, formatCount, formatManat } from './format'
@@ -72,8 +73,6 @@ const TIER_COLOR: Record<string, string> = {
   platinum: '#7a7a81',
 }
 
-/** One hue, light to dark: 1, 3, 6 and 12 months. */
-const DURATION_COLOR = ['#67c8d8', '#22a3ba', '#0e7490', '#134e5e']
 
 /** "dd.MM" for each of the `count` days that end on `dateTo`. */
 function dayLabels(dateTo?: string, count = 0): string[] {
@@ -271,7 +270,7 @@ function NewRegistrationsCard() {
   )
 }
 
-/** All plans together, split by how long people bought for. */
+/** All plans together: the total and its three headline facts. */
 function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
   const facts = [
     ['Son 7 gündə alınan', formatCount(total.newLast7Days)],
@@ -281,7 +280,7 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
   return (
     <article
       style={{ '--metric': COLOR.cyan } as CSSProperties}
-      className="group relative grid gap-6 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))] lg:grid-cols-[200px_1fr_220px] lg:items-center lg:gap-8"
+      className="group relative flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--metric)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--metric)_5%,var(--card))] lg:flex-row lg:items-center lg:justify-between"
     >
       <div>
         <CardTitle icon={Layers} href={ACTIVE_LIST}>
@@ -292,36 +291,11 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
           <Change value={total.delta} />
         </div>
       </div>
-      <div className="flex flex-col gap-3">
-        <div className="flex h-2.5 gap-0.5" aria-hidden="true">
-          {total.byDuration.map(({ months, share }, i) => (
-            <div key={months} className="min-w-1 rounded-[3px]" style={{ width: `${share}%`, background: DURATION_COLOR[i] }} />
-          ))}
-        </div>
-        <ul className="grid grid-cols-2 gap-1.5 text-sm sm:grid-cols-4">
-          {total.byDuration.map(({ months, count, share }, i) => (
-            <li
-              key={months}
-              className="rounded-[6px] px-3 py-2"
-              style={{ background: `color-mix(in srgb, ${DURATION_COLOR[i]} 10%, transparent)` }}
-            >
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="size-2 rounded-[2px]" style={{ background: DURATION_COLOR[i] }} aria-hidden="true" />
-                {months} ay
-              </span>
-              <span className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <dl className="divide-y divide-border text-sm lg:border-l lg:border-border lg:pl-6">
+      <dl className="grid grid-cols-3 divide-x divide-border">
         {facts.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 py-2 first:pt-0 last:pb-0">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-semibold text-foreground tabular-nums">{value}</dd>
+          <div key={label} className="px-4 first:pl-0 last:pr-0 lg:px-8">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-xl font-semibold text-foreground tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -329,62 +303,159 @@ function AllPackagesCard({ total }: { total: DashboardV2PackagesTotal }) {
   )
 }
 
-/** 1, 3, 6 and 12 months: the plan's own colour, light to dark. */
-const DURATION_SHADE = [35, 55, 78, 100]
-
+/** One plan: how many are active, and its share of all active subscriptions. */
 function PackageCard({ card }: { card: DashboardV2PackageCard }) {
   const tier = planTier(card.packageName || '')
-  const shade = (i: number) => `color-mix(in srgb, var(--metric) ${DURATION_SHADE[i] ?? 100}%, transparent)`
   return (
     <CardShell color={TIER_COLOR[(card.packageName || '').toLowerCase()] ?? COLOR.cyan}>
       <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle
-            icon={Medal}
-            mark={tier ? <PlanMark tier={tier} /> : undefined}
-            href={href(ACTIVE_LIST, { packageId: card.packageId })}
-          >
-            {card.packageName}
-          </CardTitle>
-          <span
-            title="Bütün aktiv abunəliklərdə payı"
-            className="rounded-[6px] bg-[color-mix(in_srgb,var(--metric)_12%,transparent)] px-2 py-1 text-xs font-medium text-foreground tabular-nums"
-          >
-            {card.sharePct.toFixed(0)}%
-          </span>
-        </div>
+        <CardTitle
+          icon={Medal}
+          mark={tier ? <PlanMark tier={tier} /> : undefined}
+          href={href(ACTIVE_LIST, { packageId: card.packageId })}
+        >
+          {card.packageName}
+        </CardTitle>
         <div className="mt-3 flex items-center gap-3">
           <p className="text-3xl font-semibold tracking-tight text-[#14234b] dark:text-white">
             {formatCount(card.activeCount)}
           </p>
           <Change value={card.activeDelta} />
         </div>
-        {/* How long people bought this plan for: one bar, one shade per length. */}
         <div className="mt-auto pt-5">
-          <div className="flex h-2.5 gap-0.5" aria-hidden="true">
-            {card.byDuration.map(({ months, share }, i) =>
-              share > 0 ? (
-                <div key={months} className="min-w-1 rounded-[3px]" style={{ width: `${share}%`, background: shade(i) }} />
-              ) : null,
-            )}
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="text-muted-foreground">Ümumi payı</span>
+            <span className="font-medium text-foreground tabular-nums">{card.sharePct.toFixed(0)}%</span>
           </div>
-          <ul className="mt-3 grid grid-cols-4 gap-2 text-sm">
-            {card.byDuration.map(({ months, count, share }, i) => (
-              <li key={months} title={`${months} ay: ${formatCount(count)}, ${share.toFixed(0)}%`}>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="size-2 rounded-[2px]" style={{ background: shade(i) }} aria-hidden="true" />
-                  {months} ay
-                </span>
-                <span className="mt-0.5 flex items-baseline gap-1">
-                  <span className="font-semibold text-foreground tabular-nums">{formatCount(count)}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2 h-1.5 rounded-full bg-[color-mix(in_srgb,var(--metric)_15%,transparent)]" aria-hidden="true">
+            <div className="h-full rounded-full bg-[var(--metric)]" style={{ width: `${Math.min(card.sharePct, 100)}%` }} />
+          </div>
         </div>
       </div>
     </CardShell>
+  )
+}
+
+/** Cell shade: the plan's own colour, darker for a bigger share of its row. */
+function shareTint(color: string, share: number): string {
+  return `color-mix(in srgb, ${color} ${Math.round(6 + share * 0.55)}%, transparent)`
+}
+
+type MatrixMode = 'count' | 'share'
+
+const MATRIX_TABLE = 'w-full min-w-[560px] table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1.5 text-sm'
+
+const MATRIX_MODES: Array<[MatrixMode, string]> = [
+  ['count', 'Say'],
+  ['share', 'Faiz'],
+]
+
+/** Say / Faiz switch: the white pill slides to the picked side. */
+function MatrixModeSwitch({ mode, onChange }: { mode: MatrixMode; onChange?: (mode: MatrixMode) => void }) {
+  return (
+    <div role="group" aria-label="Göstərilən dəyər" className="relative grid grid-cols-2 rounded-lg bg-secondary p-0.5">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-card shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none',
+          mode === 'share' && 'translate-x-full',
+        )}
+      />
+      {MATRIX_MODES.map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={mode === key}
+          disabled={!onChange}
+          onClick={() => onChange?.(key)}
+          className={cn(
+            'relative h-7 min-w-12 rounded-md px-3 text-xs font-medium transition-colors duration-300',
+            mode === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Plans down, lengths across: how long people bought each plan for. One number per cell. */
+function DurationMatrix({ cards, total }: { cards: DashboardV2PackageCard[]; total: DashboardV2PackagesTotal | null }) {
+  const [mode, setMode] = useState<MatrixMode>('count')
+  const months = [...new Set([...(total?.byDuration ?? []), ...cards.flatMap((c) => c.byDuration)].map((d) => d.months))].sort((a, b) => a - b)
+  const show = (d?: { count: number; share: number }) =>
+    mode === 'count' ? formatCount(d?.count ?? 0) : `${(d?.share ?? 0).toFixed(0)}%`
+
+  return (
+    <div className="rounded-2xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+        <h3 className="text-sm text-muted-foreground" title="Rəng paketin daxilindəki payı göstərir">
+          Müddət üzrə bölgü
+        </h3>
+        <MatrixModeSwitch mode={mode} onChange={setMode} />
+      </div>
+      <div className="overflow-x-auto px-5 pb-4">
+        <table className={MATRIX_TABLE}>
+          <thead>
+            <tr className="text-xs text-muted-foreground">
+              <th className="w-40 py-1 text-left font-normal">Paket</th>
+              {months.map((m) => (
+                <th key={m} className="py-1 text-center font-normal">{m} ay</th>
+              ))}
+              <th className="w-20 py-1 text-right font-normal">Cəmi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cards.map((card) => {
+              const tier = planTier(card.packageName || '')
+              const color = TIER_COLOR[(card.packageName || '').toLowerCase()] ?? COLOR.cyan
+              return (
+                <tr key={card.packageId}>
+                  <th scope="row" className="py-0.5 text-left font-medium text-foreground">
+                    <span className="flex items-center gap-2.5">
+                      {tier ? <PlanMark tier={tier} className="size-7 rounded-lg" /> : null}
+                      {card.packageName}
+                    </span>
+                  </th>
+                  {months.map((m) => {
+                    const d = card.byDuration.find((x) => x.months === m)
+                    return (
+                      <td
+                        key={m}
+                        className="h-11 rounded-lg text-center font-semibold text-foreground tabular-nums"
+                        style={{ background: shareTint(color, d?.share ?? 0) }}
+                        title={`${card.packageName}, ${m} ay: ${formatCount(d?.count ?? 0)} (${(d?.share ?? 0).toFixed(0)}%)`}
+                      >
+                        {show(d)}
+                      </td>
+                    )
+                  })}
+                  <td className="text-right font-semibold text-foreground tabular-nums">
+                    {mode === 'count' ? formatCount(card.activeCount) : `${card.sharePct.toFixed(0)}%`}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+          {total ? (
+            <tfoot>
+              <tr className="text-muted-foreground">
+                <th scope="row" className="pt-2 text-left text-xs font-normal">Cəmi</th>
+                {months.map((m) => (
+                  <td key={m} className="pt-2 text-center font-medium tabular-nums">
+                    {show(total.byDuration.find((x) => x.months === m))}
+                  </td>
+                ))}
+                <td className="pt-2 text-right font-semibold text-foreground tabular-nums">
+                  {mode === 'count' ? formatCount(total.activeCount) : '100%'}
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </div>
   )
 }
 
@@ -397,19 +468,205 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+const CARD_SKELETON = 'rounded-2xl border border-border bg-card'
+
+/** Icon tile and title, as in CardTitle. */
+function TitleSkeleton() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <Skeleton className="size-9 rounded-xl" />
+      <Skeleton className="h-4 w-28" />
+    </div>
+  )
+}
+
+/** Value and change chip, as in MetricCard. */
+function ValueSkeleton() {
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <Skeleton className="h-9 w-32" />
+      <Skeleton className="h-[22px] w-14 rounded-[6px]" />
+    </div>
+  )
+}
+
+function MetricCardSkeleton() {
+  return (
+    <div className={cn(CARD_SKELETON, 'flex min-h-48 flex-col overflow-hidden')}>
+      <div className="px-5 pt-5 pb-3">
+        <TitleSkeleton />
+        <ValueSkeleton />
+      </div>
+      <Skeleton className="mt-auto h-16 rounded-none opacity-60" />
+    </div>
+  )
+}
+
+/** Same card, with the period chips of NewRegistrationsCard. */
+function RegistrationsCardSkeleton() {
+  return (
+    <div className={cn(CARD_SKELETON, 'flex min-h-48 flex-col p-5')}>
+      <TitleSkeleton />
+      <Skeleton className="mt-3 h-9 w-24" />
+      <div className="mt-auto flex gap-1 pt-4">
+        {REGISTRATION_PRESETS.map(([key]) => (
+          <Skeleton key={key} className="h-7 flex-1 rounded-[6px]" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PackageCardSkeleton() {
+  return (
+    <div className={cn(CARD_SKELETON, 'flex min-h-48 flex-col p-5')}>
+      <TitleSkeleton />
+      <ValueSkeleton />
+      <div className="mt-auto flex flex-col gap-2 pt-5">
+        <div className="flex justify-between">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-8" />
+        </div>
+        <Skeleton className="h-1.5 rounded-full" />
+      </div>
+    </div>
+  )
+}
+
+/** Same header, table and spacing as DurationMatrix, so nothing moves when data arrives. */
+function DurationMatrixSkeleton() {
+  return (
+    <div className="rounded-2xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+        <Skeleton className="my-0.5 h-4 w-32" />
+        <Skeleton className="h-8 w-[104px] rounded-lg" />
+      </div>
+      <div className="overflow-x-auto px-5 pb-4">
+        <table className={MATRIX_TABLE}>
+          <thead>
+            <tr>
+              <th className="w-40 py-1"><Skeleton className="my-0.5 h-3 w-10" /></th>
+              {[0, 1, 2, 3].map((i) => (
+                <th key={i} className="py-1"><Skeleton className="mx-auto my-0.5 h-3 w-8" /></th>
+              ))}
+              <th className="w-20 py-1"><Skeleton className="my-0.5 ml-auto h-3 w-8" /></th>
+            </tr>
+          </thead>
+          <tbody>
+            {[0, 1, 2, 3].map((row) => (
+              <tr key={row}>
+                <th className="py-0.5">
+                  <span className="flex items-center gap-2.5">
+                    <Skeleton className="size-7 rounded-lg" />
+                    <Skeleton className="h-4 w-16" />
+                  </span>
+                </th>
+                {[0, 1, 2, 3].map((i) => (
+                  <td key={i} className="h-11 p-0"><Skeleton className="h-11 rounded-lg" /></td>
+                ))}
+                <td><Skeleton className="ml-auto h-4 w-8" /></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th className="pt-2"><Skeleton className="my-1 h-3 w-10" /></th>
+              {[0, 1, 2, 3].map((i) => (
+                <td key={i} className="pt-2"><Skeleton className="mx-auto my-0.5 h-4 w-8" /></td>
+              ))}
+              <td className="pt-2"><Skeleton className="my-0.5 ml-auto h-4 w-8" /></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function SectionSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-5 w-28" />
+      {children}
+    </div>
+  )
+}
+
+const NO_GYMS: DashboardV2TopGym[] = []
+
 function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-8" role="status" aria-label="Yüklənir">
-      {[3, 4, 5].map((count) => (
-        <div key={count} className="flex flex-col gap-4">
-          <Skeleton className="h-5 w-28" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:flex">
-            {Array.from({ length: count }, (_, i) => (
-              <Skeleton key={i} className="h-48 rounded-2xl xl:flex-1" />
+      <SectionSkeleton>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <MetricCardSkeleton key={i} />
+          ))}
+        </div>
+        {/* NetRemainder: title, value, legend and a 16rem chart */}
+        <div className={cn(CARD_SKELETON, 'overflow-hidden p-5 lg:p-6')}>
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="mt-2 h-10 w-44" />
+          <div className="mt-6 flex gap-5">
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+          <Skeleton className="-mx-5 -mb-5 mt-4 h-64 rounded-none opacity-60 lg:-mx-6 lg:-mb-6" />
+        </div>
+        {/* ObligationSplit: one bar and a two-column legend */}
+        <div className={cn(CARD_SKELETON, 'p-5 lg:px-6')}>
+          <Skeleton className="ml-auto mb-3 h-4 w-20" />
+          <Skeleton className="h-7 w-full" />
+          <div className="mt-4 grid gap-x-8 gap-y-3 lg:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-5 w-full" />
             ))}
           </div>
         </div>
-      ))}
+      </SectionSkeleton>
+
+      <SectionSkeleton>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCardSkeleton />
+          <RegistrationsCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+        </div>
+      </SectionSkeleton>
+
+      <SectionSkeleton>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <MetricCardSkeleton key={i} />
+          ))}
+        </div>
+      </SectionSkeleton>
+
+      <SectionSkeleton>
+        {/* AllPackagesCard */}
+        <div className={cn(CARD_SKELETON, 'flex flex-col gap-5 p-5 lg:flex-row lg:items-center lg:justify-between')}>
+          <div>
+            <TitleSkeleton />
+            <ValueSkeleton />
+          </div>
+          <div className="grid grid-cols-3 gap-8">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-6 w-12" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <PackageCardSkeleton key={i} />
+          ))}
+        </div>
+        <DurationMatrixSkeleton />
+      </SectionSkeleton>
+
+      <TopGymsTable gyms={NO_GYMS} loading />
     </div>
   )
 }
@@ -442,7 +699,7 @@ function compareGyms(
 const GYMS_PER_PAGE = 10
 
 /** Up to 50 gyms with the most entries in the period, paged, sorted and exported here in the browser. */
-function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
+function TopGymsTable({ gyms, loading = false }: { gyms: DashboardV2TopGym[]; loading?: boolean }) {
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(GYMS_PER_PAGE)
@@ -531,6 +788,7 @@ function TopGymsTable({ gyms }: { gyms: DashboardV2TopGym[] }) {
         storageKey="dashboard-top-gyms"
         columns={columns}
         rows={rows}
+        isLoading={loading}
         getRowId={(gym) => gym.gymId}
         emptyTitle="Seçilmiş dövr üçün zal girişi yoxdur."
         onRowClick={(gym) => router.push(`/gyms/${gym.gymId}`)}
@@ -581,17 +839,18 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-xl font-bold text-foreground">Dashboard</h1>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* The sidebar already names the page; the heading stays for screen readers. */}
+        <h1 className="sr-only">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2">
           <DateFilter range={range} onChange={setRange} />
           <button
             type="button"
             onClick={() => query.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className={cn(CONTROL, 'gap-2 px-3.5 text-sm font-medium')}
           >
             <RefreshCw
-              size={14}
+              size={15}
               className={cn(query.isFetching && 'animate-spin motion-reduce:animate-none')}
               aria-hidden="true"
             />
@@ -756,6 +1015,7 @@ export function DashboardPage() {
                     <PackageCard key={card.packageId} card={card} />
                   ))}
                 </div>
+                <DurationMatrix cards={packageCards} total={data.packagesTotal} />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">Paket məlumatı yoxdur</p>

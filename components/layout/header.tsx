@@ -27,7 +27,7 @@ const LANGUAGE_META: Record<string, { label: string; flag: string }> = {
 const GYM_ROLES = new Set(['ROLE_GYM_SUPER_ADMIN', 'ROLE_GYM_ADMIN', 'GYM_SUPER_ADMIN', 'GYM_ADMIN'])
 
 /** Header controls share one shape: 40px square-ish box, quiet border, teal on hover and while open. */
-const CONTROL =
+export const CONTROL =
   'flex h-10 cursor-pointer items-center justify-center rounded-[6px] border border-[rgb(1_23_41/0.1)] bg-white text-[#14234b] transition-colors outline-none hover:border-[#00b4cc] hover:bg-[#00b4cc]/10 focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40 data-[state=open]:border-[#00b4cc] data-[state=open]:bg-[#00b4cc]/10'
 
 /** The panel under a header control. */

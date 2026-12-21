@@ -6,6 +6,7 @@ import { az } from 'date-fns/locale'
 import type { DateRange } from 'react-day-picker'
 import { CalendarDays, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CONTROL } from '@/components/layout/header'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { lastDays, presetRange, type DatePreset, type LocalDateRangeParams } from '@/modules/dashboard/period'
@@ -91,8 +92,9 @@ export function DateFilter({
         aria-label={`${label}: ${selected ? PRESET_LABEL[selected] : rangeText}`}
         title={rangeText}
         className={cn(
-          'relative z-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card font-medium text-foreground transition-colors hover:border-[#00B4CC] data-[state=open]:border-[#00B4CC]',
-          compact ? 'px-2.5 py-1 text-xs' : 'px-3 py-2 text-sm',
+          compact
+            ? 'relative z-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-[#00B4CC] data-[state=open]:border-[#00B4CC]'
+            : cn(CONTROL, 'relative z-10 gap-2 px-3.5 text-sm font-medium'),
         )}
       >
         {compact ? null : <CalendarDays size={15} className="text-muted-foreground" aria-hidden="true" />}
