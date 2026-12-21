@@ -151,10 +151,11 @@ export function BolOdeList() {
   }
   function exportSelected() {
     const csv = toCsv([
-      [t.colId, t.colCreated, t.colPhone, t.packageName, t.duration, t.amount, t.colStatus, t.colAssignee],
+      [t.colId, t.colCreated, t.colCustomer, t.colPhone, t.packageName, t.duration, t.amount, t.colStatus, t.colAssignee],
       ...[...selected.values()].map((row) => [
         row.displayId,
         formatDateTime(row.createdAt),
+        row.customerName ?? '',
         row.contactPhone ?? '',
         row.packageName ?? '',
         row.durationMonths ?? '',
@@ -187,8 +188,8 @@ export function BolOdeList() {
         label: t.colCustomer,
         defaultWidth: 200,
         minWidth: 170,
-        // The list has no customer name, so the tile carries the id only.
-        render: (row) => (row.userId == null ? '—' : <Customer id={row.userId} name={t.colCustomer} title={t.openProfile} />),
+        render: (row) =>
+          row.userId == null ? '—' : <Customer id={row.userId} name={row.customerName || t.colCustomer} title={t.openProfile} />,
       },
       {
         id: 'packageName',

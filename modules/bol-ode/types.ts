@@ -35,6 +35,8 @@ export interface BolOdeListItem {
   waitRemainingSeconds: number | null
   createdAt: string
   updatedAt: string | null
+  /** First and last name; null when user-backend did not answer. */
+  customerName?: string | null
 }
 
 export interface BolOdeDetail {
