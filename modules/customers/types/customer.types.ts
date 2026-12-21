@@ -12,6 +12,7 @@ export interface CustomerListItem {
   subscriptionStatus?: string | null
   role?: string | null
   gymName?: string | null
+  gymId?: number | null
   paymentMethod?: string | null
   /** The current or last subscription's plan; null when the customer never had one. */
   packageId?: number | null

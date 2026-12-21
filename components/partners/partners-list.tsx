@@ -2,6 +2,7 @@
 
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { ListSearch } from '@/components/ui/list-toolbar'
+import { Customer } from '@/components/dashboard/lists/list-page'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Eye, ChevronDown, Bell, MessageSquare, Mail, Upload, Ban } from 'lucide-react'
@@ -242,17 +243,17 @@ export function PartnersList() {
       {
         id: 'gym',
         label: 'Zal adı',
-        defaultWidth: 180,
+        defaultWidth: 220,
         minWidth: 120,
         maxWidth: 320,
-        render: (row) => {
-          const gymName = row.gymName || '-'
-          return (
-            <span className="block truncate" title={gymName}>
-              {gymName}
+        render: (row) =>
+          row.gymId && row.gymName ? (
+            <Customer id={row.gymId} name={row.gymName} href={`/gyms/${row.gymId}`} title="Zala keç" />
+          ) : (
+            <span className="block truncate" title={row.gymName ?? ''}>
+              {row.gymName || '-'}
             </span>
-          )
-        },
+          ),
       },
     ],
     [t],

@@ -5,12 +5,15 @@ import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, UserCheck } from 'lucide-react'
+import { toast } from 'sonner'
+import { Customer } from '@/components/dashboard/lists/list-page'
 import { cn } from '@/lib/utils'
 import { statusBadgeClass, STATUS_DOT, type StatusTone } from '@/components/ui/status-badge'
 import { useT } from '@/lib/i18n'
 import { useCustomersQuery } from '@/modules/customers'
 import {
+  getPartnerLeads,
   usePartnerLeadFiltersQuery,
   usePartnerLeadsQuery,
   useUpdatePartnerLeadMutation,
@@ -19,7 +22,9 @@ import {
 } from '@/modules/partner-applications'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 
-const PAGE_SIZE = 10
+/** The API serves at most this many leads per request. */
+const FETCH_SIZE = 50
+const PER_PAGE_OPTIONS = [10, 20, 50]
 
 const STATUS_TONE: Record<PartnerLeadStatus, StatusTone> = {
   NEW: 'info',
@@ -464,6 +469,69 @@ function StatusBadge({
   )
 }
 
+type Person = { id: number; name: string }
+
+/** The platform admins to pick from, opened under `triggerRef`; "Təyin edilməyib" first. */
+function PeopleMenu({
+  open,
+  triggerRef,
+  people,
+  selectedId,
+  onPick,
+  onClose,
+}: {
+  open: boolean
+  triggerRef: React.RefObject<HTMLButtonElement | null>
+  people: Person[]
+  selectedId: number | null | undefined
+  onPick: (person: Person | null) => void
+  onClose: () => void
+}) {
+  const t = useT()
+  const menuRef = useRef<HTMLDivElement>(null)
+  const position = useAnchoredMenu(open, triggerRef as React.RefObject<HTMLButtonElement>, menuRef, { minWidth: 224 })
+  useOutsideClose(open, [triggerRef as React.RefObject<HTMLButtonElement>, menuRef], onClose)
+  if (!open || !position || typeof document === 'undefined') return null
+
+  const item = (key: string | number, label: string, selected: boolean, pick: () => void) => (
+    <button
+      key={key}
+      type="button"
+      role="option"
+      aria-selected={selected}
+      onClick={() => {
+        pick()
+        onClose()
+      }}
+      className={cn('flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]', selected && 'bg-[#F8FAFA]')}
+    >
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {selected ? <Check size={14} className="shrink-0 text-[#00B4CC]" /> : null}
+    </button>
+  )
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="listbox"
+      style={{
+        position: 'fixed',
+        top: position.placement === 'bottom' ? position.top : undefined,
+        bottom: position.placement === 'top' ? window.innerHeight - position.top : undefined,
+        left: position.left,
+        width: position.width,
+        maxHeight: position.maxHeight,
+      }}
+      className="z-[1000] overflow-auto rounded-xl border border-[#ECECED] bg-white py-1 shadow-xl"
+    >
+      {item('none', t.partnerApplications.unassigned, !selectedId, () => onPick(null))}
+      {people.map((person) => item(person.id, person.name, selectedId === person.id, () => onPick(person)))}
+    </div>,
+    document.body,
+  )
+}
+
+/** The responsible admin as a link to their profile, with a button to change who it is. */
 function AssigneeCell({
   lead,
   people,
@@ -471,99 +539,68 @@ function AssigneeCell({
   onUnassign,
 }: {
   lead: PartnerLead
-  people: { id: number; name: string }[]
+  people: Person[]
   onAssign: (id: number, name: string) => void
   onUnassign: () => void
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
-  const position = useAnchoredMenu(open, triggerRef, menuRef, { minWidth: 224 })
-
-  useOutsideClose(open, [triggerRef, menuRef], close)
-
-  const selectedName = lead.assigneeName?.trim() || t.partnerApplications.unassigned
-
-  const menu =
-    open && position && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            ref={menuRef}
-            role="listbox"
-            style={{
-              position: 'fixed',
-              top: position.placement === 'bottom' ? position.top : undefined,
-              bottom:
-                position.placement === 'top' ? window.innerHeight - position.top : undefined,
-              left: position.left,
-              width: position.width,
-              maxHeight: position.maxHeight,
-            }}
-            className="z-[1000] overflow-auto rounded-xl border border-[#ECECED] bg-white py-1 shadow-xl"
-          >
-            <button
-              type="button"
-              role="option"
-              aria-selected={!lead.assigneeUserId}
-              onClick={() => {
-                onUnassign()
-                close()
-              }}
-              className={cn(
-                'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]',
-                !lead.assigneeUserId && 'bg-[#F8FAFA]',
-              )}
-            >
-              <span className="min-w-0 flex-1">{t.partnerApplications.unassigned}</span>
-              {!lead.assigneeUserId ? <Check size={14} className="shrink-0 text-[#00B4CC]" /> : null}
-            </button>
-            {people.map((person) => {
-              const selected = lead.assigneeUserId === person.id
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => {
-                    onAssign(person.id, person.name)
-                    close()
-                  }}
-                  className={cn(
-                    'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]',
-                    selected && 'bg-[#F8FAFA]',
-                  )}
-                >
-                  <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                  {selected ? <Check size={14} className="shrink-0 text-[#00B4CC]" /> : null}
-                </button>
-              )
-            })}
-          </div>,
-          document.body,
-        )
-      : null
+  const name = lead.assigneeName?.trim()
 
   return (
-    <div className="flex w-full justify-center">
+    <div className="flex w-full items-center justify-between gap-1">
+      {lead.assigneeUserId && name ? (
+        <div className="min-w-0 flex-1 overflow-hidden py-1 pl-1.5">
+          <Customer id={lead.assigneeUserId} name={name} href={`/admins/${lead.assigneeUserId}`} title="Profilə keç" />
+        </div>
+      ) : (
+        <span className="truncate px-1 text-[#667085]">{t.partnerApplications.unassigned}</span>
+      )}
       <button
         ref={triggerRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label="Məsul şəxsi dəyiş"
+        title="Məsul şəxsi dəyiş"
         onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          'w-full truncate px-2 text-center text-base hover:text-[#00B4CC]',
-          lead.assigneeName?.trim() ? 'text-black' : 'text-[#667085]',
-        )}
-        title={selectedName}
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#00b4cc]/[0.07] hover:text-[#00B4CC]"
       >
-        {selectedName}
+        <ChevronDown size={16} />
       </button>
-      {menu}
+      <PeopleMenu
+        open={open}
+        triggerRef={triggerRef}
+        people={people}
+        selectedId={lead.assigneeUserId}
+        onPick={(person) => (person ? onAssign(person.id, person.name) : onUnassign())}
+        onClose={close}
+      />
     </div>
+  )
+}
+
+/** Selection bar action: give every selected lead to one admin. */
+function BulkAssign({ people, disabled, onPick }: { people: Person[]; disabled: boolean; onPick: (person: Person | null) => void }) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#00B4CC] bg-white px-3 text-sm font-medium text-[#00A3B8] hover:bg-[#00b4cc]/[0.07] disabled:opacity-50"
+      >
+        <UserCheck size={16} />
+        Məsul şəxs təyin et
+      </button>
+      <PeopleMenu open={open} triggerRef={triggerRef} people={people} selectedId={undefined} onPick={onPick} onClose={close} />
+    </>
   )
 }
 
@@ -579,11 +616,16 @@ export function PartnerApplicationsList() {
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [isSelectingAll, setIsSelectingAll] = useState(false)
+  const [isAssigning, setIsAssigning] = useState(false)
 
   const debouncedSearch = useDebouncedValue(search.trim())
 
   useEffect(() => {
     setPage(1)
+    setSelected(new Set())
   }, [debouncedSearch, status, activity, assignee, dateFilter, customFrom, customTo])
 
   const range = useMemo(
@@ -594,7 +636,7 @@ export function PartnerApplicationsList() {
 
   const leadsQuery = usePartnerLeadsQuery({
     page: page - 1,
-    size: PAGE_SIZE,
+    size: pageSize,
     search: normalizedSearch,
     status: status ?? undefined,
     activity: activity ?? undefined,
@@ -603,28 +645,83 @@ export function PartnerApplicationsList() {
     to: range.to,
   })
   const filtersQuery = usePartnerLeadFiltersQuery()
-  const staffQuery = useCustomersQuery({ page: 0, size: 100, roles: ['ROLE_ADMIN', 'ROLE_FITNEST_STAFF'] })
+  // Only platform admins can be responsible for an application.
+  const staffQuery = useCustomersQuery({ page: 0, size: 100, roles: ['ROLE_ADMIN'] })
   const updateMutation = useUpdatePartnerLeadMutation()
 
   const leads = leadsQuery.data?.items ?? []
   const total = leadsQuery.data?.total ?? 0
 
-  const people = useMemo(() => {
-    const fromStaff = (staffQuery.data?.items ?? [])
-      .map((person) => ({
-        id: person.id,
-        name: person.fullName?.trim() || person.email || String(person.id),
-      }))
-      .filter((person) => person.name)
-    const seen = new Set(fromStaff.map((person) => person.id))
-    for (const option of filtersQuery.data?.assignees ?? []) {
-      if (!seen.has(option.id)) {
-        fromStaff.push({ id: option.id, name: option.name })
-        seen.add(option.id)
-      }
+  const people = useMemo<Person[]>(
+    () =>
+      (staffQuery.data?.items ?? [])
+        .map((person) => ({ id: person.id, name: person.fullName?.trim() || person.email || String(person.id) }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'az')),
+    [staffQuery.data?.items],
+  )
+
+  const allOnPage = leads.length > 0 && leads.every((lead) => selected.has(lead.id))
+  const someOnPage = leads.some((lead) => selected.has(lead.id))
+
+  /** Every lead matching the filters, page by page (the API caps a page at FETCH_SIZE). */
+  async function fetchAllIds(): Promise<number[]> {
+    const params = {
+      search: normalizedSearch,
+      status: status ?? undefined,
+      activity: activity ?? undefined,
+      assignee: assignee ?? undefined,
+      from: range.from,
+      to: range.to,
     }
-    return fromStaff
-  }, [staffQuery.data?.items, filtersQuery.data?.assignees])
+    const first = await getPartnerLeads({ ...params, page: 0, size: FETCH_SIZE })
+    const pages = Math.ceil(first.total / FETCH_SIZE)
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(pages - 1, 0) }, (_, k) => getPartnerLeads({ ...params, page: k + 1, size: FETCH_SIZE })),
+    )
+    return [first, ...rest].flatMap((res) => res.items.map((lead) => lead.id))
+  }
+
+  async function toggleAll() {
+    if (allOnPage) {
+      setSelected(new Set())
+      return
+    }
+    setIsSelectingAll(true)
+    try {
+      setSelected(new Set(await fetchAllIds()))
+    } catch {
+      toast.error('Müraciətlər seçilə bilmədi')
+    } finally {
+      setIsSelectingAll(false)
+    }
+  }
+
+  function toggleOne(id: number) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function assignSelected(person: Person | null) {
+    const ids = [...selected]
+    const body = person ? { assigneeUserId: person.id, assigneeName: person.name } : { unassign: true }
+    setIsAssigning(true)
+    let failed = 0
+    // Five at a time, so a big selection does not flood the API.
+    for (let k = 0; k < ids.length; k += 5) {
+      const results = await Promise.allSettled(ids.slice(k, k + 5).map((id) => updateMutation.mutateAsync({ id, body })))
+      failed += results.filter((res) => res.status === 'rejected').length
+    }
+    setIsAssigning(false)
+    if (failed) toast.error(`${failed} müraciət yenilənmədi`)
+    else {
+      toast.success(`${ids.length} müraciət yeniləndi`)
+      setSelected(new Set())
+    }
+  }
 
   function updateLead(id: number, body: Parameters<typeof updateMutation.mutate>[0]['body']) {
     updateMutation.mutate({ id, body })
@@ -676,8 +773,8 @@ export function PartnerApplicationsList() {
       {
         id: 'id',
         label: copy.colId,
-        defaultWidth: 88,
-        minWidth: 72,
+        defaultWidth: 104,
+        minWidth: 96,
         maxWidth: 120,
         render: (lead) => <span className="block truncate text-center tabular-nums">{padId(lead.id)}</span>,
       },
@@ -773,9 +870,9 @@ export function PartnerApplicationsList() {
       {
         id: 'assignee',
         label: copy.colAssignee,
-        defaultWidth: 170,
-        minWidth: 150,
-        maxWidth: 240,
+        defaultWidth: 250,
+        minWidth: 200,
+        maxWidth: 320,
         render: (lead) => (
           <div onClick={(e) => e.stopPropagation()}>
             <AssigneeCell
@@ -800,15 +897,12 @@ export function PartnerApplicationsList() {
   )
 
   return (
-    <div className="flex w-full flex-col gap-10">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold leading-7 text-[#101828]">{copy.title}</h1>
-        <p className="text-base font-light leading-6 text-[#101828]">{copy.subtitle}</p>
-      </div>
+    <div className="flex w-full flex-col gap-5">
+      <h1 className="text-xl font-bold text-foreground">{copy.title}</h1>
 
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col flex-wrap gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <ListSearch value={search} onChange={setSearch} placeholder={copy.searchPlaceholder} className="max-w-[420px]" />
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <ListSearch value={search} onChange={setSearch} placeholder={copy.searchPlaceholder} />
 
           <div className="flex flex-wrap gap-3">
             <FilterDropdown
@@ -853,6 +947,16 @@ export function PartnerApplicationsList() {
           isLoading={leadsQuery.isLoading}
           emptyTitle={hasActiveFilters ? copy.emptyFiltered : copy.empty}
           emptyDescription={hasActiveFilters ? copy.emptyFilteredDesc : copy.emptyDesc}
+          selectedLabel={`${selected.size} müraciət seçildi`}
+          selectionActions={<BulkAssign people={people} disabled={isAssigning} onPick={assignSelected} />}
+          selection={{
+            headerChecked: allOnPage,
+            headerIndeterminate: someOnPage && !allOnPage,
+            onToggleAll: toggleAll,
+            isSelectingAll,
+            isRowSelected: (id) => selected.has(Number(id)),
+            onToggleRow: (id) => toggleOne(Number(id)),
+          }}
         />
 
         {!leadsQuery.isLoading && !leadsQuery.isError && leads.length === 0 && hasActiveFilters ? (
@@ -867,7 +971,7 @@ export function PartnerApplicationsList() {
           </div>
         ) : null}
 
-        {!leadsQuery.isLoading && !leadsQuery.isError ? <TablePagination total={total} page={page} perPage={PAGE_SIZE} onChange={setPage} /> : null}
+        {!leadsQuery.isLoading && !leadsQuery.isError ? <TablePagination total={total} page={page} perPage={pageSize} perPageOptions={PER_PAGE_OPTIONS} onChange={setPage} onPerPageChange={(n) => { setPageSize(n); setPage(1) }} /> : null}
       </div>
 
       {updateMutation.isError ? <p className="text-sm text-[#C53434]">{copy.updateError}</p> : null}
