@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Customer } from "@/components/dashboard/lists/list-page";
 import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound, Plus } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
@@ -155,6 +156,7 @@ export function AdminsTab() {
     });
   };
 
+  const router = useRouter();
   const adminRows: any[] = admins ?? [];
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const picked = adminRows.filter((a) => selected.has(a.id));
@@ -265,7 +267,7 @@ export function AdminsTab() {
           getRowId={(admin) => admin.id}
           isLoading={isLoading}
           emptyTitle={t.admin.noAdmins}
-          onRowClick={openEdit}
+          onRowClick={(admin) => (admin.userId ? router.push(`/partners/${admin.userId}`) : openEdit(admin))}
           selection={{
             headerChecked: allPicked,
             headerIndeterminate: picked.length > 0 && !allPicked,
