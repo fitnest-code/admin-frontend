@@ -884,30 +884,37 @@ export function useUpdateGymRoomName() {
   });
 }
 
-// 36.2 Update Gym Step 5 images/covers
-export function useUpdateGymStep5() {
+/** Every change of a gym's Şəkillər tab in one request, for a gym in any status; all or nothing. */
+export function useUpdateGymImages() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, coverPhoto, categoryCovers, categoryCoverCategoryIds, roomNames, roomCategoryIds, roomPhotos }: {
+    mutationFn: ({ id, covers, coverCategoryId, added, removedRoomIds, renamed }: {
       id: number;
-      coverPhoto?: File;
-      categoryCovers?: File[];
-      categoryCoverCategoryIds?: number[];
-      roomNames?: string[];
-      roomCategoryIds?: number[];
-      roomPhotos?: File[];
+      /** New category covers */
+      covers: { categoryId: number; file: File }[];
+      /** The category whose new cover is also the gym's own cover */
+      coverCategoryId?: number;
+      added: { name: string; categoryId: number; file: File }[];
+      removedRoomIds: number[];
+      renamed: { roomId: number; name: string }[];
     }) => {
       const formData = new FormData();
-      if (coverPhoto) formData.append("coverPhoto", coverPhoto);
-      if (categoryCovers && categoryCoverCategoryIds) {
-        categoryCovers.forEach(file => formData.append("categoryCovers", file));
-        categoryCoverCategoryIds.forEach(catId => formData.append("categoryCoverCategoryIds", String(catId)));
-      }
-      if (roomNames) roomNames.forEach(name => formData.append("roomNames", name));
-      if (roomCategoryIds) roomCategoryIds.forEach(catId => formData.append("roomCategoryIds", String(catId)));
-      if (roomPhotos) roomPhotos.forEach(file => formData.append("roomPhotos", file));
-
-      return apiPost(`/api/v2/admin/gyms/${id}/step5`, formData);
+      covers.forEach((c) => {
+        formData.append("categoryCovers", c.file);
+        formData.append("categoryCoverCategoryIds", String(c.categoryId));
+      });
+      if (coverCategoryId != null) formData.append("coverCategoryId", String(coverCategoryId));
+      added.forEach((p) => {
+        formData.append("roomNames", p.name);
+        formData.append("roomCategoryIds", String(p.categoryId));
+        formData.append("roomPhotos", p.file);
+      });
+      removedRoomIds.forEach((roomId) => formData.append("removedRoomIds", String(roomId)));
+      renamed.forEach((r) => {
+        formData.append("renamedRoomIds", String(r.roomId));
+        formData.append("renamedRoomNames", r.name);
+      });
+      return apiPost(`/api/v2/admin/gyms/${id}/images`, formData);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['gym-details', variables.id] });

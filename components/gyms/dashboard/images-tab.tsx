@@ -5,10 +5,8 @@ import { Edit3, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  useDeleteGymRoom,
   useGymDetailsAdmin,
-  useUpdateGymRoomName,
-  useUpdateGymStep5,
+  useUpdateGymImages,
 } from "@/lib/query/gym-query";
 import {
   ImagePrepareError,
@@ -66,9 +64,7 @@ export function ImagesTab() {
   const primaryLang = languages.includes("AZ") ? "AZ" : languages[0] ?? "AZ";
   const lt = T[useI18nStore((s) => s.locale)] || T.AZ;
 
-  const saveStep5 = useUpdateGymStep5();
-  const deleteRoom = useDeleteGymRoom();
-  const renameRoom = useUpdateGymRoomName();
+  const saveImages = useUpdateGymImages();
 
   const categories = useMemo(() => {
     if (!gym) return [];
@@ -212,30 +208,23 @@ export function ImagesTab() {
     if (added.some((p) => !p.name.trim()) || keptNames.some((n) => !n.trim())) return toast.error(lt.needName);
 
     const coverList = Object.entries(covers).map(([cid, c]) => ({ categoryId: Number(cid), file: c.file }));
-    const mainCover = firstId != null ? covers[firstId]?.file : undefined;
-    const bytes = totalFileBytes([mainCover ?? null, ...coverList.map((c) => c.file), ...added.map((p) => p.file)]);
+    const bytes = totalFileBytes([...coverList.map((c) => c.file), ...added.map((p) => p.file)]);
     if (bytes > MAX_TOTAL_UPLOAD_BYTES) return toast.error(`${lt.error}: ~${Math.round(bytes / 1048576)}MB`);
 
     setBusy(true);
     try {
-      // Upload first, delete after: a failed upload never costs a saved photo.
-      if (coverList.length || added.length) {
-        await saveStep5.mutateAsync({
-          id,
-          coverPhoto: mainCover,
-          categoryCovers: coverList.map((c) => c.file),
-          categoryCoverCategoryIds: coverList.map((c) => c.categoryId),
-          roomNames: added.map((p) => p.name.trim()),
-          roomCategoryIds: added.map((p) => p.categoryId),
-          roomPhotos: added.map((p) => p.file),
-        });
-      }
-      await Promise.all([...removed].map((roomId) => deleteRoom.mutateAsync({ id, roomId })));
-      await Promise.all(
-        gym.rooms
+      // One request: the server applies all of it or none of it.
+      await saveImages.mutateAsync({
+        id,
+        covers: coverList,
+        // The first category's cover is also the gym's own cover.
+        coverCategoryId: firstId ?? undefined,
+        added: added.map((p) => ({ name: p.name.trim(), categoryId: p.categoryId, file: p.file })),
+        removedRoomIds: [...removed],
+        renamed: gym.rooms
           .filter((r) => !removed.has(r.id) && names[r.id] !== undefined && names[r.id].trim() !== r.name)
-          .map((r) => renameRoom.mutateAsync({ id, roomId: r.id, name: names[r.id].trim() })),
-      );
+          .map((r) => ({ roomId: r.id, name: names[r.id].trim() })),
+      });
       const translations = languages
         .filter((l) => l !== primaryLang)
         .flatMap((l) => gym.rooms
