@@ -155,3 +155,64 @@ export function FilterMenu<T extends string | number>({
     </div>
   )
 }
+
+/** FilterMenu that keeps several values: each option toggles, and the menu stays open while picking. */
+export function MultiFilterMenu<T extends string | number>({
+  label,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string
+  options: readonly { value: T; label: string }[]
+  selected: readonly T[]
+  onChange: (v: T[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const t = useT()
+
+  useEffect(() => {
+    function handleMouseDown(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false)
+    }
+
+    document.addEventListener('mousedown', handleMouseDown)
+    return () => document.removeEventListener('mousedown', handleMouseDown)
+  }, [])
+
+  const picked = options.filter((option) => selected.includes(option.value))
+  const caption = picked.length === 0 ? label : picked.length === 1 ? picked[0].label : `${label} (${picked.length})`
+
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen((prev) => !prev)} type="button" aria-expanded={open} className="fn-select">
+        {caption}
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div role="listbox" aria-multiselectable className="fn-menu is-right right-0 w-64">
+          <button onClick={() => onChange([])} role="option" aria-selected={selected.length === 0} className="fn-menu-item">
+            <Check size={14} className={cn('fn-menu-check', selected.length !== 0 && 'opacity-0')} />
+            {t.lists.allOf.replace('{label}', label)}
+          </button>
+          {options.map((option) => {
+            const on = selected.includes(option.value)
+            return (
+              <button
+                key={option.value}
+                onClick={() => onChange(on ? selected.filter((v) => v !== option.value) : [...selected, option.value])}
+                role="option"
+                aria-selected={on}
+                className="fn-menu-item"
+              >
+                <Check size={14} className={cn('fn-menu-check', !on && 'opacity-0')} />
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

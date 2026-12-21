@@ -24,16 +24,16 @@ import { STATUS_DOT, StatusBadge } from '@/components/ui/status-badge'
 /** USER_CANCEL: rows written before the customer had to give a reason. */
 const CUSTOMER_CANCEL = ['CUSTOMER_CANCEL', 'USER_CANCEL']
 
-const CARD = 'rounded-xl border border-[rgb(1_23_41/0.09)] bg-white p-5'
-const CARD_TITLE = 'mb-4 text-[15px] font-semibold text-[#14234B]'
-const FIELD_LABEL = 'mb-1.5 block text-[12.5px] font-medium text-[#476C8C]'
+export const CARD = 'rounded-xl border border-[rgb(1_23_41/0.09)] bg-white p-5'
+export const CARD_TITLE = 'mb-4 text-[15px] font-semibold text-[#14234B]'
+export const FIELD_LABEL = 'mb-1.5 block text-[12.5px] font-medium text-[#476C8C]'
 const CONTROL =
   'w-full rounded-lg border border-[rgb(1_23_41/0.12)] bg-white px-3 text-[13px] text-[#14234B] outline-none transition-[border-color,box-shadow] hover:border-[rgb(1_23_41/0.22)] focus-visible:border-[#00B4CC] focus-visible:shadow-[0_0_0_3px_rgb(0_180_204/0.12)] disabled:bg-[#F4F8FA] disabled:text-[#8A9BAA] disabled:hover:border-[rgb(1_23_41/0.12)]'
 const BTN =
   'inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-[13px] font-semibold transition-[background-color,border-color,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B4CC] disabled:cursor-not-allowed disabled:opacity-45'
-const BTN_PRIMARY = `${BTN} bg-[#14234B] text-white hover:bg-[#1d3166]`
-const BTN_OUTLINE = `${BTN} border border-[rgb(1_23_41/0.14)] bg-white text-[#14234B] hover:bg-[#F4F8FA]`
-const BTN_SOFT = `${BTN} border border-[#BFE9EF] bg-[#F0FBFD] text-[#007A85] hover:bg-[#E2F6F9]`
+export const BTN_PRIMARY = `${BTN} bg-[#14234B] text-white hover:bg-[#1d3166]`
+export const BTN_OUTLINE = `${BTN} border border-[rgb(1_23_41/0.14)] bg-white text-[#14234B] hover:bg-[#F4F8FA]`
+export const BTN_SOFT = `${BTN} border border-[#BFE9EF] bg-[#F0FBFD] text-[#007A85] hover:bg-[#E2F6F9]`
 
 function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus) {
   switch (status) {
@@ -54,7 +54,7 @@ function statusLabel(t: ReturnType<typeof useT>['bolOde'], status: BolOdeStatus)
   }
 }
 
-function formatDateTime(value: string | null | undefined) {
+export function formatDateTime(value: string | null | undefined) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
@@ -73,7 +73,7 @@ function waitLabel(seconds: number | null | undefined, template: string) {
   return template.replace('{n}', String(Math.max(1, Math.ceil(seconds / 60))))
 }
 
-function ReadField({ label, value }: { label: string; value: ReactNode }) {
+export function ReadField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="text-[12.5px] font-medium text-[#476C8C]">{label}</div>
@@ -82,7 +82,7 @@ function ReadField({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value }: { value: string }) {
   const [done, setDone] = useState(false)
   return (
     <button
@@ -101,7 +101,7 @@ function CopyButton({ value }: { value: string }) {
   )
 }
 
-function PhoneField({ label, value }: { label: string; value: string | null }) {
+export function PhoneField({ label, value }: { label: string; value: string | null }) {
   return (
     <ReadField
       label={label}
@@ -210,7 +210,7 @@ function StatusSelect({
   )
 }
 
-function DetailSkeleton() {
+export function DetailSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true">
       <span className="fn-skeleton h-4 w-32" />

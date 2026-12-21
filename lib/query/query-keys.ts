@@ -51,6 +51,12 @@ export const queryKeys = {
     detail: (id: string | number) => ['bol-ode', 'detail', id] as const,
     history: (id: string | number) => ['bol-ode', 'history', id] as const,
   },
+  abbBnpl: {
+    all: ['abb-bnpl'] as const,
+    list: (params?: Record<string, unknown>) => ['abb-bnpl', 'list', params ?? {}] as const,
+    counts: () => ['abb-bnpl', 'counts'] as const,
+    detail: (reference: string) => ['abb-bnpl', 'detail', reference] as const,
+  },
   dashboard: {
     all: ['dashboard'] as const,
     kpiSummary: () => ['dashboard', 'kpi-summary'] as const,

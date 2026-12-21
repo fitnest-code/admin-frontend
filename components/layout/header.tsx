@@ -239,6 +239,9 @@ export function Header() {
                         if (n.targetType === 'BOL_ODE') {
                           setNotificationsOpen(false)
                           router.push(`/odenisler/birbank-bol-ode/${n.targetId}`)
+                        } else if (n.targetType === 'ABB_BNPL') {
+                          setNotificationsOpen(false)
+                          router.push(`/odenisler/abb-bol-ode/${n.targetId}`)
                         }
                       }}
                       className={cn(

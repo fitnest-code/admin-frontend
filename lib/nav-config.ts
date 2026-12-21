@@ -60,6 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: Wallet01Icon,
     items: [
       { key: "birbank-bol-ode", labelKey: "birbankBolOde", icon: CreditCardIcon, href: "/odenisler/birbank-bol-ode" },
+      { key: "abb-bol-ode", labelKey: "abbBolOde", icon: CreditCardIcon, href: "/odenisler/abb-bol-ode" },
     ],
   },
   {

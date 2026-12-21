@@ -45,7 +45,7 @@ export const STATUSES: PartnerLeadStatus[] = [
   'CONTRACT_SIGNED',
 ]
 
-type DateFilter = 'today' | '7' | '30' | 'custom' | null
+export type DateFilter = 'today' | '7' | '30' | 'custom' | null
 
 type MenuPosition = {
   top: number
@@ -272,7 +272,7 @@ function FilterDropdown({
   )
 }
 
-function DateFilterDropdown({
+export function DateFilterDropdown({
   label,
   value,
   onChange,
