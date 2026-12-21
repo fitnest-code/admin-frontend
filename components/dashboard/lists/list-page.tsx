@@ -2,14 +2,16 @@
 
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { downloadBlob } from '@/lib/download'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, Download, Search } from 'lucide-react'
+import { ArrowLeft, Download, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CustomerPagination } from '@/components/customers/list/customer-list-table'
+import { CONTROL } from '@/components/layout/header'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
-import { SelectDropdown } from '@/components/ui/select-dropdown'
+import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
+import { PlanBadge } from '@/components/subscriptions/plan-face'
 import { fetchDashboardCsv, type DashboardListName } from '@/modules/dashboard/api'
 import { useDashboardListQuery } from '@/modules/dashboard/hooks'
 import { lastDays, type LocalDateRangeParams } from '@/modules/dashboard/period'
@@ -84,10 +86,14 @@ export function Filter({
   value: string
   onChange: (value: string) => void
 }) {
+  // The house filter menu adds its own "all" row, so ALL becomes its empty choice.
   return (
-    <div role="group" aria-label={label}>
-      <SelectDropdown options={options} value={value} onChange={onChange} />
-    </div>
+    <FilterMenu
+      label={label}
+      options={options.filter((option) => option.value !== ALL)}
+      selected={value === ALL ? null : value}
+      onChange={(next) => onChange(next ?? ALL)}
+    />
   )
 }
 
@@ -124,18 +130,34 @@ export function Tabs({
   )
 }
 
-export function Facts({ facts }: { facts: Array<{ label: string; value: string; note?: string }> }) {
+export type Fact = { label: string; value: string; note?: string; icon?: LucideIcon; color?: string }
+
+/** The list's totals as the house stat cards (.fn-stat), without their click and count-up. */
+export function Facts({ facts }: { facts: Fact[] }) {
   return (
-    <dl className="flex flex-wrap gap-x-12 gap-y-4 rounded-2xl border border-border bg-card px-5 py-4">
-      {facts.map(({ label, value, note }) => (
-        <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="mt-0.5 text-xl font-semibold tracking-tight text-foreground">{value}</dd>
-          {note ? <dd className="text-xs text-muted-foreground">{note}</dd> : null}
+    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      {facts.map(({ label, value, note, icon: Icon, color = '#00b4cc' }) => (
+        <div key={label} className="fn-stat cursor-default" style={{ '--stat': color } as CSSProperties}>
+          <dt className="fn-stat-label">
+            {Icon ? (
+              <span aria-hidden="true" className="fn-stat-icon">
+                <Icon size={16} strokeWidth={1.8} />
+              </span>
+            ) : null}
+            {label}
+          </dt>
+          <dd className="fn-stat-value">{value}</dd>
+          {note ? <dd className="-mt-1 text-xs text-muted-foreground">{note}</dd> : null}
         </div>
       ))}
     </dl>
   )
+}
+
+/** The plan's metal chip with its length inside, as in the Böl Ödə list. */
+export function PlanCell({ id, name, months }: { id: number; name: string | null; months: number | null }) {
+  if (!name) return <span className="text-muted-foreground">—</span>
+  return <PlanBadge id={id} name={name} months={months ?? undefined} monthsLabel={months ? `${months} ay` : undefined} />
 }
 
 export function Customer({ id, name, phone }: { id: number; name: string; phone?: string }) {
@@ -169,9 +191,9 @@ function ExportButton({ list, params }: { list: 'payments' | 'refunds'; params: 
       type="button"
       disabled={state === 'busy'}
       onClick={download}
-      className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-[#00B4CC] disabled:opacity-50"
+      className={cn(CONTROL, 'gap-2 px-3.5 text-sm font-medium disabled:opacity-50')}
     >
-      <Download size={15} className="text-muted-foreground" aria-hidden="true" />
+      <Download size={15} aria-hidden="true" />
       {state === 'failed' ? 'Alınmadı, yenidən yoxla' : 'CSV yüklə'}
     </button>
   )
@@ -221,18 +243,8 @@ export function ListPage<Row, Summary>({
 
       {children}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative mr-auto w-full sm:w-72">
-          <span className="sr-only">Axtar</span>
-          <Search size={15} aria-hidden="true" className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Ad və ya telefon"
-            className="w-full rounded-xl border border-border bg-card py-2 pr-3 pl-9 text-sm outline-none focus:border-[#00B4CC]"
-          />
-        </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <ListSearch value={text} onChange={setText} placeholder="Ad və ya telefon" />
         {filters}
       </div>
 

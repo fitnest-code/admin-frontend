@@ -205,10 +205,17 @@ export interface DashboardPayment {
   phone: string
   packageName: string | null
   durationMonths: number | null
+  /** EPOINT, ABB, KAPITAL, BOB, ABB_BNPL, KAPITAL_BOL_ODE, BIRBANK_BOL_ODE or COIN */
+  paymentProvider: string | null
   paymentMethod: string | null
   amount: number
   discountNote: string | null
   transferPending: boolean
+  /** Missing from an older user-backend. */
+  coinsUsed?: number
+  campaignName?: string | null
+  /** For example GOOGLE_PAY or KAPITAL_INSTALLMENT */
+  paymentType?: string | null
 }
 
 export interface DashboardPaymentSummary {

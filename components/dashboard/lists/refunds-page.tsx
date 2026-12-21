@@ -11,7 +11,7 @@ import type {
   SubscriptionEffect,
 } from '@/modules/dashboard/types'
 import { formatCount, formatDateTime, formatDay, formatMoney } from '../format'
-import { ALL, chosen, Customer, Facts, Filter, ListPage, PROVIDER_OPTIONS, Tabs, useDashboardList, useUrlRange } from './list-page'
+import { ALL, chosen, Customer, Facts, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, useDashboardList, useUrlRange } from './list-page'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
 const TYPE_LABEL: Record<RefundType, string> = { FULL: 'Tam', PARTIAL: 'Qismən', REVERSAL: 'Ləğv (eyni gün)' }
@@ -102,13 +102,8 @@ export function RefundsPage() {
         },
         { id: 'customer', label: 'Müştəri', defaultWidth: 190, render: (row) => <Customer id={row.userId} name={row.fullName} phone={row.phone} /> },
         {
-          id: 'package', label: 'Paket', defaultWidth: 110,
-          render: (row) => (
-            <>
-              {row.packageName ?? '—'}
-              {row.durationMonths ? <span className="block text-xs text-muted-foreground">{row.durationMonths} ay</span> : null}
-            </>
-          ),
+          id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
+          render: (row) => <PlanCell id={row.refundId} name={row.packageName} months={row.durationMonths} />,
         },
         {
           id: 'payment', label: 'Ödəniş', defaultWidth: 180,

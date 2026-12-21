@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { DashboardSubscription, DashboardSubscriptionSummary } from '@/modules/dashboard/types'
 import { formatCount, formatDay } from '../format'
-import { ALL, chosen, Customer, Filter, ListPage, PROVIDER_OPTIONS, Tabs, useDashboardList } from './list-page'
+import { ALL, chosen, Customer, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, useDashboardList } from './list-page'
 
 export function SubscriptionsPage() {
   const urlPlan = useSearchParams().get('packageId')
@@ -27,8 +27,10 @@ export function SubscriptionsPage() {
         { id: 'customer', label: 'Müştəri', defaultWidth: 170, render: (row) => <Customer id={row.userId} name={row.fullName} phone={row.phone} /> },
         { id: 'platform', label: 'Platforma', defaultWidth: 115, render: (row) => row.platform ?? '—' },
         { id: 'registeredAt', label: 'Qeydiyyat tarixi', defaultWidth: 160, render: (row) => formatDay(row.registeredAt), ...state.sortBy('registeredAt') },
-        { id: 'package', label: 'Paket', defaultWidth: 90, render: (row) => row.packageName ?? '—' },
-        { id: 'duration', label: 'Müddət', defaultWidth: 95, render: (row) => (row.durationMonths ? `${row.durationMonths} ay` : '—') },
+        {
+          id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
+          render: (row) => <PlanCell id={row.subscriptionId} name={row.packageName} months={row.durationMonths} />,
+        },
         { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 135, render: (row) => row.paymentMethod ?? <span className="text-muted-foreground">Ödəniş tapılmadı</span> },
         { id: 'purchasedAt', label: 'Alış tarixi', defaultWidth: 130, render: (row) => formatDay(row.purchasedAt), ...state.sortBy('purchasedAt') },
         { id: 'endAt', label: 'Bitmə tarixi', defaultWidth: 120, render: (row) => formatDay(row.endAt) },
