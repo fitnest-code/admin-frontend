@@ -200,7 +200,7 @@ export function Customer({ id, name, href = `/customers/${id}`, title = 'Müşt�
       href={href}
       title={title}
       onClick={(event) => event.stopPropagation()}
-      className="group/customer -my-1 -ml-1.5 inline-flex items-center gap-2.5 rounded-[8px] py-1 pr-2.5 pl-1.5 transition-colors duration-150 outline-none hover:bg-[#00b4cc]/[0.07] focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
+      className="group/customer -my-1 -ml-1.5 inline-flex max-w-full items-center gap-2.5 rounded-[8px] py-1 pr-2.5 pl-1.5 transition-colors duration-150 outline-none hover:bg-[#00b4cc]/[0.07] focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
     >
       {/* On hover the tile turns solid and its initials give way to an arrow, so the cell needs no extra width. */}
       <span
@@ -217,7 +217,7 @@ export function Customer({ id, name, href = `/customers/${id}`, title = 'Müşt�
         />
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="block whitespace-nowrap">{name || 'Adsız müştəri'}</span>
+        <span className="block truncate">{name || 'Adsız müştəri'}</span>
         <span className="mt-0.5 block text-xs tabular-nums">ID {id}</span>
       </span>
     </Link>

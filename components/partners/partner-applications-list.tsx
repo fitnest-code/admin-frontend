@@ -5,7 +5,8 @@ import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, UserCheck } from 'lucide-react'
+import { Check, ChevronDown, Search, UserCheck } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { Customer } from '@/components/dashboard/lists/list-page'
 import { cn } from '@/lib/utils'
@@ -14,6 +15,7 @@ import { useT } from '@/lib/i18n'
 import { useCustomersQuery } from '@/modules/customers'
 import {
   getPartnerLeads,
+  updatePartnerLead,
   usePartnerLeadFiltersQuery,
   usePartnerLeadsQuery,
   useUpdatePartnerLeadMutation,
@@ -392,79 +394,12 @@ function statusLabel(status: PartnerLeadStatus, copy: ReturnType<typeof useT>['p
   return copy.statusContractSigned
 }
 
-function StatusBadge({
-  status,
-  label,
-  onSelect,
-}: {
-  status: PartnerLeadStatus
-  label: string
-  onSelect: (next: PartnerLeadStatus) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const t = useT()
-  const close = useCallback(() => setOpen(false), [])
-  const position = useAnchoredMenu(open, triggerRef, menuRef, { minWidth: 256 })
-
-  useOutsideClose(open, [triggerRef, menuRef], close)
-
-  const menu =
-    open && position && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            ref={menuRef}
-            role="listbox"
-            style={{
-              position: 'fixed',
-              top: position.placement === 'bottom' ? position.top : undefined,
-              bottom:
-                position.placement === 'top' ? window.innerHeight - position.top : undefined,
-              left: position.left,
-              width: position.width,
-              maxHeight: position.maxHeight,
-            }}
-            className="z-[1000] overflow-auto rounded-xl border border-[#ECECED] bg-white py-1 shadow-xl"
-          >
-            {STATUSES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                role="option"
-                aria-selected={item === status}
-                onClick={() => {
-                  onSelect(item)
-                  close()
-                }}
-                className={cn(
-                  'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]',
-                  item === status && 'bg-[#F8FAFA]',
-                )}
-              >
-                <span className={cn('size-2 shrink-0 rounded-[2px]', STATUS_DOT[STATUS_TONE[item]])} />
-                <span className="min-w-0 flex-1">{statusLabel(item, t.partnerApplications)}</span>
-                {item === status ? <Check size={14} className="shrink-0 text-[#00B4CC]" /> : null}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )
-      : null
-
+function LeadStatusBadge({ status, label }: { status: PartnerLeadStatus; label: string }) {
   return (
     <div className="flex justify-center">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className={cn(statusBadgeClass(STATUS_TONE[status]), 'cursor-pointer transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95')}
-      >
+      <span className={statusBadgeClass(STATUS_TONE[status])} title={label}>
         <span className="truncate">{label}</span>
-      </button>
-      {menu}
+      </span>
     </div>
   )
 }
@@ -487,27 +422,13 @@ function PeopleMenu({
   onPick: (person: Person | null) => void
   onClose: () => void
 }) {
-  const t = useT()
   const menuRef = useRef<HTMLDivElement>(null)
   const position = useAnchoredMenu(open, triggerRef as React.RefObject<HTMLButtonElement>, menuRef, { minWidth: 224 })
   useOutsideClose(open, [triggerRef as React.RefObject<HTMLButtonElement>, menuRef], onClose)
   if (!open || !position || typeof document === 'undefined') return null
 
-  const item = (key: string | number, label: string, selected: boolean, pick: () => void) => (
-    <button
-      key={key}
-      type="button"
-      role="option"
-      aria-selected={selected}
-      onClick={() => {
-        pick()
-        onClose()
-      }}
-      className={cn('flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#FAFAFA]', selected && 'bg-[#F8FAFA]')}
-    >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected ? <Check size={14} className="shrink-0 text-[#00B4CC]" /> : null}
-    </button>
+  const item = (key: string | number, person: Person | null, selected: boolean, pick: () => void) => (
+    <PersonOption key={key} person={person} selected={selected} onClick={() => { pick(); onClose() }} />
   )
 
   return createPortal(
@@ -524,61 +445,171 @@ function PeopleMenu({
       }}
       className="z-[1000] overflow-auto rounded-xl border border-[#ECECED] bg-white py-1 shadow-xl"
     >
-      {item('none', t.partnerApplications.unassigned, !selectedId, () => onPick(null))}
-      {people.map((person) => item(person.id, person.name, selectedId === person.id, () => onPick(person)))}
+      {item('none', null, !selectedId, () => onPick(null))}
+      {people.map((person) => item(person.id, person, selectedId === person.id, () => onPick(person)))}
     </div>,
     document.body,
   )
 }
 
-/** The responsible admin as a link to their profile, with a button to change who it is. */
-function AssigneeCell({
+/** "Kamal Paşayev" -> "KP". */
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '').join('') || '?'
+}
+
+/** One admin to pick: initials tile, name and id; `null` is "Təyin olunmayıb". */
+function PersonOption({ person, selected, onClick, disabled }: { person: Person | null; selected: boolean; onClick: () => void; disabled?: boolean }) {
+  const t = useT()
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-[#00b4cc]/[0.06] disabled:opacity-60',
+        selected && 'bg-[#00b4cc]/[0.08]',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center rounded-[6px] text-xs font-semibold',
+          person ? 'bg-[#00b4cc]/12 text-[#008799]' : 'bg-[#f1f5f9] text-[#94a3b8]',
+        )}
+      >
+        {person ? initials(person.name) : '—'}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className={cn('block truncate', !person && 'text-[#667085]')}>{person ? person.name : t.partnerApplications.unassigned}</span>
+        {person ? <span className="mt-0.5 block text-xs tabular-nums text-[#667085]">ID {person.id}</span> : null}
+      </span>
+      {selected ? <Check size={16} className="shrink-0 text-[#00B4CC]" /> : null}
+    </button>
+  )
+}
+
+/** The responsible admin as a link to their profile; it is changed in the application's window. */
+function AssigneeCell({ lead }: { lead: PartnerLead }) {
+  const t = useT()
+  const name = lead.assigneeName?.trim()
+  return lead.assigneeUserId && name ? (
+    <Customer id={lead.assigneeUserId} name={name} href={`/admins/${lead.assigneeUserId}`} title="Profilə keç" />
+  ) : (
+    <span className="text-[#667085]">{t.partnerApplications.unassigned}</span>
+  )
+}
+
+/** An application in full; status and responsible admin are changed here, each click saves. */
+function LeadDetail({
   lead,
   people,
-  onAssign,
-  onUnassign,
+  saving,
+  onUpdate,
+  onClose,
 }: {
   lead: PartnerLead
   people: Person[]
-  onAssign: (id: number, name: string) => void
-  onUnassign: () => void
+  saving: boolean
+  onUpdate: (body: Parameters<typeof updatePartnerLead>[1]) => void
+  onClose: () => void
 }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-  const name = lead.assigneeName?.trim()
+  const copy = t.partnerApplications
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLocaleLowerCase('az')
+  const shown = q ? people.filter((p) => p.name.toLocaleLowerCase('az').includes(q) || String(p.id).includes(q)) : people
+  const facts: [string, string][] = [
+    [copy.colContact, lead.contactName || '—'],
+    [copy.colPhone, formatAzPhone(lead.phone)],
+    [copy.colEmail, lead.email || '—'],
+    [copy.colActivity, lead.activity || '—'],
+    [copy.colCreated, formatDate(lead.createdAt)],
+    [copy.colLastContact, formatDate(lead.lastContactAt)],
+  ]
 
   return (
-    <div className="flex w-full items-center justify-between gap-1">
-      {lead.assigneeUserId && name ? (
-        <div className="min-w-0 flex-1 overflow-hidden py-1 pl-1.5">
-          <Customer id={lead.assigneeUserId} name={name} href={`/admins/${lead.assigneeUserId}`} title="Profilə keç" />
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[560px]">
+        <DialogHeader className="gap-1 border-b border-[#eef1f4] px-5 pt-5 pb-4 text-left">
+          <span className="text-[12.5px] tabular-nums text-[#64748b]">Müraciət #{padId(lead.id)}</span>
+          <DialogTitle className="text-[20px] leading-7 font-semibold text-[#14234b]">{lead.gymName}</DialogTitle>
+        </DialogHeader>
+
+        <div className="max-h-[70vh] overflow-y-auto">
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 border-b border-[#eef1f4] px-5 py-4">
+            {facts.map(([k, v]) => (
+              <div key={k} className="min-w-0">
+                <dt className="text-[12.5px] text-[#64748b]">{k}</dt>
+                <dd className="truncate text-sm text-[#0f172a]" title={v}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <section className="border-b border-[#eef1f4] px-5 py-4">
+            <h3 className="mb-2.5 text-[13px] font-semibold text-[#14234b]">{copy.colStatus}</h3>
+            <div role="radiogroup" aria-label={copy.colStatus} className="flex flex-wrap gap-2">
+              {STATUSES.map((item) => {
+                const on = item === lead.status
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={saving}
+                    onClick={() => { if (!on) onUpdate({ status: item }) }}
+                    className={cn(
+                      'inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] transition-colors disabled:opacity-60',
+                      on ? 'border-[#00B4CC] bg-[#00b4cc]/[0.08] font-medium text-[#0f172a]' : 'border-[#ECECED] text-[#475467] hover:border-[#cbd5e1]',
+                    )}
+                  >
+                    <span className={cn('size-2 shrink-0 rounded-[2px]', STATUS_DOT[STATUS_TONE[item]])} />
+                    {statusLabel(item, copy)}
+                    {on ? <Check size={14} className="text-[#00B4CC]" /> : null}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="px-5 py-4">
+            <h3 className="mb-2.5 text-[13px] font-semibold text-[#14234b]">{copy.colAssignee}</h3>
+            <div className="overflow-hidden rounded-[10px] border border-[#ECECED]">
+              {people.length > 6 ? (
+                <label className="flex items-center gap-2 border-b border-[#ECECED] px-3">
+                  <Search size={15} className="shrink-0 text-[#94a3b8]" />
+                  <input
+                    value={query}
+                    maxLength={100}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Ad və ya ID üzrə axtar"
+                    aria-label="Admin axtar"
+                    className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-[#94979C]"
+                  />
+                </label>
+              ) : null}
+              <div role="listbox" aria-label={copy.colAssignee} className="max-h-[260px] overflow-y-auto py-1">
+                {!q ? (
+                  <PersonOption person={null} selected={!lead.assigneeUserId} disabled={saving} onClick={() => { if (lead.assigneeUserId) onUpdate({ unassign: true }) }} />
+                ) : null}
+                {shown.map((person) => (
+                  <PersonOption
+                    key={person.id}
+                    person={person}
+                    selected={lead.assigneeUserId === person.id}
+                    disabled={saving}
+                    onClick={() => { if (lead.assigneeUserId !== person.id) onUpdate({ assigneeUserId: person.id, assigneeName: person.name }) }}
+                  />
+                ))}
+                {shown.length === 0 ? <p className="px-3 py-3 text-sm text-[#667085]">Admin tapılmadı</p> : null}
+              </div>
+            </div>
+          </section>
         </div>
-      ) : (
-        <span className="truncate px-1 text-[#667085]">{t.partnerApplications.unassigned}</span>
-      )}
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Məsul şəxsi dəyiş"
-        title="Məsul şəxsi dəyiş"
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#00b4cc]/[0.07] hover:text-[#00B4CC]"
-      >
-        <ChevronDown size={16} />
-      </button>
-      <PeopleMenu
-        open={open}
-        triggerRef={triggerRef}
-        people={people}
-        selectedId={lead.assigneeUserId}
-        onPick={(person) => (person ? onAssign(person.id, person.name) : onUnassign())}
-        onClose={close}
-      />
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -620,6 +651,7 @@ export function PartnerApplicationsList() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [isAssigning, setIsAssigning] = useState(false)
+  const [openLeadId, setOpenLeadId] = useState<number | null>(null)
 
   const debouncedSearch = useDebouncedValue(search.trim())
 
@@ -655,10 +687,13 @@ export function PartnerApplicationsList() {
   const people = useMemo<Person[]>(
     () =>
       (staffQuery.data?.items ?? [])
-        .map((person) => ({ id: person.id, name: person.fullName?.trim() || person.email || String(person.id) }))
+        .map((person) => ({ id: person.id, name: person.fullName?.trim() || person.email?.trim() || `Admin ${person.id}` }))
         .sort((a, b) => a.name.localeCompare(b.name, 'az')),
     [staffQuery.data?.items],
   )
+
+  // The open window reads the row from the list, so it shows the saved value once the list refetches.
+  const openLead = leads.find((lead) => lead.id === openLeadId) ?? null
 
   const allOnPage = leads.length > 0 && leads.every((lead) => selected.has(lead.id))
   const someOnPage = leads.some((lead) => selected.has(lead.id))
@@ -855,17 +890,7 @@ export function PartnerApplicationsList() {
         defaultWidth: 190,
         minWidth: 170,
         maxWidth: 240,
-        render: (lead) => (
-          <div onClick={(e) => e.stopPropagation()}>
-            <StatusBadge
-              status={lead.status}
-              label={statusLabel(lead.status, copy)}
-              onSelect={(next) => {
-                if (next !== lead.status) updateLead(lead.id, { status: next })
-              }}
-            />
-          </div>
-        ),
+        render: (lead) => <LeadStatusBadge status={lead.status} label={statusLabel(lead.status, copy)} />,
       },
       {
         id: 'assignee',
@@ -873,16 +898,7 @@ export function PartnerApplicationsList() {
         defaultWidth: 250,
         minWidth: 200,
         maxWidth: 320,
-        render: (lead) => (
-          <div onClick={(e) => e.stopPropagation()}>
-            <AssigneeCell
-              lead={lead}
-              people={people}
-              onAssign={(id, name) => updateLead(lead.id, { assigneeUserId: id, assigneeName: name })}
-              onUnassign={() => updateLead(lead.id, { unassign: true })}
-            />
-          </div>
-        ),
+        render: (lead) => <AssigneeCell lead={lead} />,
       },
       {
         id: 'lastContact',
@@ -893,7 +909,7 @@ export function PartnerApplicationsList() {
         render: (lead) => <span className="block truncate text-center">{formatDate(lead.lastContactAt)}</span>,
       },
     ],
-    [copy, people],
+    [copy],
   )
 
   return (
@@ -944,6 +960,7 @@ export function PartnerApplicationsList() {
           columns={columns}
           rows={leads}
           getRowId={(lead) => lead.id}
+          onRowClick={(lead) => setOpenLeadId(lead.id)}
           isLoading={leadsQuery.isLoading}
           emptyTitle={hasActiveFilters ? copy.emptyFiltered : copy.empty}
           emptyDescription={hasActiveFilters ? copy.emptyFilteredDesc : copy.emptyDesc}
@@ -975,6 +992,16 @@ export function PartnerApplicationsList() {
       </div>
 
       {updateMutation.isError ? <p className="text-sm text-[#C53434]">{copy.updateError}</p> : null}
+
+      {openLead ? (
+        <LeadDetail
+          lead={openLead}
+          people={people}
+          saving={updateMutation.isPending}
+          onUpdate={(body) => updateLead(openLead.id, body)}
+          onClose={() => setOpenLeadId(null)}
+        />
+      ) : null}
     </div>
   )
 }
