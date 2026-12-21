@@ -1,20 +1,23 @@
 import Image from 'next/image'
+import { PAYMENT_LOGO } from '@/components/payments/payment-method'
 
-/** Each provider's name and logo (public/images/payment-methods, taken from the banks' own site icons). */
-const PROVIDER: Record<string, { name: string; logo: string }> = {
-  EPOINT: { name: 'Epoint', logo: '/images/payment-methods/epoint.png' },
-  ABB: { name: 'ABB', logo: '/images/payment-methods/abb.png' },
-  ABB_BNPL: { name: 'ABB', logo: '/images/payment-methods/abb.png' },
-  KAPITAL: { name: 'Kapital Bank', logo: '/images/payment-methods/kapital.png' },
-  KAPITAL_BOL_ODE: { name: 'Birbank', logo: '/images/payment-methods/birbank.png' },
-  BIRBANK_BOL_ODE: { name: 'Birbank', logo: '/images/payment-methods/birbank.png' },
-  BOB: { name: 'Bank of Baku', logo: '/images/payment-methods/bob.png' },
-  COIN: { name: 'FitCoin', logo: '/images/payment-methods/fitcoin.svg' },
-}
+/** Each provider's name; the logo comes from the one shared map. */
+const PROVIDER: Record<string, { name: string; logo: string }> = Object.fromEntries(
+  Object.entries({
+    EPOINT: 'Epoint',
+    ABB: 'ABB',
+    ABB_BNPL: 'ABB',
+    KAPITAL: 'Kapital Bank',
+    KAPITAL_BOL_ODE: 'Birbank',
+    BIRBANK_BOL_ODE: 'Birbank',
+    BOB: 'Bank of Baku',
+    COIN: 'FitCoin',
+  }).map(([code, name]) => [code, { name, logo: PAYMENT_LOGO[name] }]),
+)
 
 const WALLET: Record<string, { name: string; logo: string }> = {
-  GOOGLE_PAY: { name: 'Google Pay', logo: '/images/payment-methods/google-pay.svg' },
-  APPLE_PAY: { name: 'Apple Pay', logo: '/images/payment-methods/apple-pay.svg' },
+  GOOGLE_PAY: { name: 'Google Pay', logo: PAYMENT_LOGO['Google Pay'] },
+  APPLE_PAY: { name: 'Apple Pay', logo: PAYMENT_LOGO['Apple Pay'] },
 }
 
 /** How it was paid within the provider; types not listed here read as a card payment. */

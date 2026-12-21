@@ -1,4 +1,18 @@
+import Image from 'next/image'
 import { CalendarClock, CreditCard, Smartphone, type LucideIcon } from 'lucide-react'
+
+/** Every payment logo, by the name shown (public/images/payment-methods, from the banks' own site icons). */
+export const PAYMENT_LOGO: Record<string, string> = {
+  ABB: '/images/payment-methods/abb.png',
+  'Kapital Bank': '/images/payment-methods/kapital.png',
+  Birbank: '/images/payment-methods/birbank.png',
+  'Birbank Böl ödə': '/images/payment-methods/birbank.png',
+  'Bank of Baku': '/images/payment-methods/bob.png',
+  Epoint: '/images/payment-methods/epoint.png',
+  'Google Pay': '/images/payment-methods/google-pay.svg',
+  'Apple Pay': '/images/payment-methods/apple-pay.svg',
+  FitCoin: '/images/payment-methods/fitcoin.svg',
+}
 
 type Kind = 'card' | 'wallet' | 'split'
 const KIND: Record<Kind, [string, LucideIcon]> = {
@@ -15,6 +29,19 @@ const KNOWN: Record<string, [string, Kind | null]> = {
   'BANK OF BAKU INSTALLMENT': ['Bank of Baku', 'split'],
   BIRBANK_BOL_ODE: ['Birbank Böl ödə', 'split'],
   ABB: ['ABB', 'card'],
+  ABB_PAYMENT: ['ABB', 'card'],
+  KAPITAL: ['Kapital Bank', 'card'],
+  'KAPITAL BANK': ['Kapital Bank', 'card'],
+  KAPITAL_PAYMENT: ['Kapital Bank', 'card'],
+  KAPITAL_INSTALLMENT: ['Kapital Bank', 'split'],
+  KAPITAL_BOL_ODE: ['Birbank Böl ödə', 'split'],
+  BIRBANK: ['Birbank', 'card'],
+  EPOINT: ['Epoint', 'card'],
+  BOB: ['Bank of Baku', 'card'],
+  BOB_PAYMENT: ['Bank of Baku', 'card'],
+  BOB_INSTALLMENT: ['Bank of Baku', 'split'],
+  COIN: ['FitCoin', null],
+  FITCOIN: ['FitCoin', null],
   'BANK OF BAKU': ['Bank of Baku', 'card'],
   VISA: ['Visa', 'card'],
   MASTERCARD: ['Mastercard', 'card'],
@@ -40,19 +67,20 @@ export function paymentMethodName(method?: string | null): string | null {
   return m ? (m.kind ? `${m.name} · ${KIND[m.kind][0]}` : m.name) : null
 }
 
-/** Provider on top, how it was paid underneath; the icon follows the kind. */
+/** Provider on top, how it was paid underneath; the bank's logo when known, else an icon for the kind. */
 export function PaymentMethod({ method }: { method?: string | null }) {
   const m = parse(method)
   if (!m) return <span className="text-[#94a3b8]">—</span>
   const [kindLabel, Icon] = KIND[m.kind ?? 'card']
+  const logo = PAYMENT_LOGO[m.name]
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-[#e6ebf0] bg-white text-[#0e7c8c]">
-        <Icon size={15} strokeWidth={1.75} />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[rgb(1_23_41/0.08)] bg-white text-[#0e7c8c]">
+        {logo ? <Image src={logo} width={20} height={20} alt="" className="size-5 object-contain" /> : <Icon size={15} strokeWidth={1.75} />}
       </span>
-      <span className="flex min-w-0 flex-col leading-[18px]">
-        <span className="truncate text-[13.5px] font-medium text-[#14234b]">{m.name}</span>
-        {m.kind ? <span className="truncate text-[12px] text-[#64748b]">{kindLabel}</span> : null}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate">{m.name}</span>
+        {m.kind ? <span className="mt-0.5 truncate text-xs">{kindLabel}</span> : null}
       </span>
     </span>
   )

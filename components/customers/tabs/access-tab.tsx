@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 import Image from 'next/image'
 import { downloadBlob } from '@/lib/download'
 import { toCsv } from '@/lib/csv'
@@ -98,7 +99,7 @@ export function AccessTab({ userId }: { userId: string }) {
 
   const columns: AdminDataTableColumn<QrHistoryItem>[] = useMemo(
     () => [
-      { id: 'datetime', label: 'Tarix', defaultWidth: 160, minWidth: 140, maxWidth: 220, render: (r) => <span className="whitespace-nowrap tabular-nums">{r.dateTime && r.dateTime !== 'N/A' ? r.dateTime : '—'}</span> },
+      { id: 'datetime', label: 'Tarix', defaultWidth: 160, minWidth: 140, maxWidth: 220, render: (r) => <DateTimeCell text={r.dateTime && r.dateTime !== 'N/A' ? r.dateTime : '—'} /> },
       { id: 'gym', label: 'Zal', defaultWidth: 220, minWidth: 150, maxWidth: 360, flex: true, render: (r) => <span className="block truncate font-medium text-[#14234b]" title={r.gymName}>{r.gymName}</span> },
       { id: 'result', label: 'Nəticə', defaultWidth: 130, minWidth: 110, maxWidth: 180, render: (r) => <StatusBadge tone={ok(r) ? 'success' : 'danger'}>{ok(r) ? 'Daxil olub' : 'Rədd edilib'}</StatusBadge> },
       {

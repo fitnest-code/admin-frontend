@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 import { Check, Copy, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
@@ -106,8 +107,8 @@ export function PaymentsTab({ userId }: { userId: string }) {
 
   const columns: AdminDataTableColumn<UserPaymentHistoryItem>[] = useMemo(
     () => [
-      { id: 'date', label: 'Tarix', defaultWidth: 160, minWidth: 140, maxWidth: 220, render: (r) => <span className="whitespace-nowrap tabular-nums">{shownDate(r.dateTime)}</span> },
-      { id: 'amount', label: 'Məbləğ', defaultWidth: 110, minWidth: 90, maxWidth: 160, render: (r) => <span className="font-medium tabular-nums text-[#14234b]">{money(r.amount)}</span> },
+      { id: 'date', label: 'Tarix', defaultWidth: 160, minWidth: 140, maxWidth: 220, render: (r) => <DateTimeCell text={shownDate(r.dateTime)} /> },
+      { id: 'amount', label: 'Məbləğ', defaultWidth: 110, minWidth: 90, maxWidth: 160, render: (r) => <span className="tabular-nums">{money(r.amount)}</span> },
       { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 180, minWidth: 140, maxWidth: 280, render: (r) => <PaymentMethod method={r.paymentMethod} /> },
       {
         id: 'status',
