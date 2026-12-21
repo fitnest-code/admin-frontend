@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { Plus, Edit2, Trash2, Search, Dumbbell } from "lucide-react";
+import { Plus, Pencil, Trash2, Dumbbell, Loader2 } from "lucide-react";
+import { ListSearch } from "../ui/list-toolbar";
+import { PRIMARY_BUTTON } from "../gyms/wizard/wizard-ui";
 
 import { useGoals, IGoal } from "@/lib/query/goal-query";
 import GoalModal, { GoalFormData } from "./modals/goal-modal";
@@ -32,8 +33,6 @@ export default function GoalsMain() {
     message: "",
     type: "success",
   });
-
-  const filteredGoals = goals;
 
   const handleSave = async (data: GoalFormData, translations?: Record<string, Record<string, string>>) => {
     try {
@@ -127,103 +126,95 @@ export default function GoalsMain() {
     }
   };
 
+  const openEdit = (goal: IGoal) => {
+    setModalMode("edit");
+    setSelectedGoal(goal);
+    setIsModalOpen(true);
+  };
+
   return (
     <div className="w-full p-4 font-sans">
-      <div className="w-full rounded-[12px] bg-white border border-[#ececed] flex flex-col items-start px-5 py-4">
+      <div className="w-full rounded-[6px] bg-white border border-[#ececed] flex flex-col items-start px-5 py-4">
         <div className="w-full border-b border-[#ececed] flex items-center justify-between pb-3 gap-5">
           <h2 className="text-[16px] font-semibold leading-[24px] text-black">{t.goals.title}</h2>
-          
           <div className="flex items-center gap-3">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder={t.common.search}
-                value={search}
-                maxLength={100}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 border border-[#ececed] rounded-lg focus:outline-none focus:border-[#00b4cc] transition-colors"
-              />
+            <div className="w-64">
+              <ListSearch value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t.common.search} />
             </div>
             <button
+              type="button"
               onClick={() => {
                 setModalMode("create");
                 setSelectedGoal(null);
                 setIsModalOpen(true);
               }}
-              className="h-[40px] rounded-lg bg-[#00b4cc] flex items-center justify-center px-4 py-2 gap-2 text-[13px] font-medium text-white hover:opacity-90 transition-all shadow-md shadow-cyan-50 whitespace-nowrap"
+              className={PRIMARY_BUTTON}
             >
               <Plus size={16} /> {t.goals.addGoal}
             </button>
           </div>
         </div>
 
-        {/* Loading State */}
         {isLoading ? (
           <div className="flex items-center justify-center w-full h-[400px]">
-            <div className="w-8 h-8 border-4 border-[#00b4cc] rounded-full border-t-transparent animate-spin" />
+            <Loader2 className="size-6 animate-spin text-[#00b4cc]" />
           </div>
-        ) : filteredGoals?.length === 0 ? (
+        ) : goals?.length === 0 ? (
           <div className="flex flex-col items-center justify-center w-full h-[400px] text-[#717182]">
             <Dumbbell className="w-12 h-12 mb-4 opacity-20" />
             <p>{t.goals.noGoals}</p>
           </div>
         ) : (
           <div className="w-full flex flex-col items-start gap-6 mt-4">
-            <div className="w-full grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
-              {filteredGoals?.map((goal: IGoal) => (
-                <div key={goal.code} className="h-[170px] flex flex-col items-start gap-2 group">
-                  <div
-                    className="w-full h-[130px] rounded-lg flex items-start justify-end p-2 bg-cover bg-center bg-no-repeat bg-gray-100 border border-[#ececed]"
-                    style={{ backgroundImage: goal.imageUrl ? `url(${goal.imageUrl})` : undefined }}
+            <div className="w-full grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
+              {goals?.map((goal: IGoal) => (
+                <div key={goal.code} className="group flex flex-col overflow-hidden rounded-[6px] border border-[#e6ebf0] bg-white transition-shadow hover:shadow-md">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(goal)}
+                    className="relative aspect-[1.08] w-full cursor-pointer bg-[#f3f6f8]"
+                    aria-label={`${t.common.edit}: ${goal.title}`}
                   >
-                    {!goal.imageUrl && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <Dumbbell className="w-10 h-10 text-gray-300" />
-                      </div>
+                    {goal.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={goal.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : (
+                      <Dumbbell className="absolute inset-0 m-auto size-10 text-[#cbd5e1]" />
                     )}
-                    <div className="flex items-center gap-[6px] relative z-10">
-                      <button
-                        onClick={() => {
-                          setModalMode("edit");
-                          setSelectedGoal(goal);
-                          setIsModalOpen(true);
-                        }}
-                        className="rounded-[50px] bg-white flex items-center justify-center p-1.5 shadow-sm hover:bg-gray-50 transition-colors"
-                      >
-                        <Edit2 size={14} className="text-gray-700" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          setGoalToDelete(goal);
-                        }}
-                        className="rounded-[50px] bg-white flex items-center justify-center p-1.5 shadow-sm hover:bg-red-50 transition-colors"
-                      >
-                        <Trash2 size={14} className="text-red-500" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="w-full h-7 rounded-lg bg-[#f9fafb] border border-[#e5e7eb] flex items-center justify-between px-2 py-1">
-                    <span className="text-[12px] text-[#717182] font-medium truncate tracking-[-0.15px]" title={goal.title}>
-                      {goal.title}
-                    </span>
-                    <span className="text-[10px] text-[#00b4cc] font-bold shrink-0 bg-[#00b4cc]/10 px-1.5 py-0.5 rounded">
-                      {goal.code}
-                    </span>
+                    <span className="absolute inset-0 bg-[#0b1a2b]/0 transition-colors group-hover:bg-[#0b1a2b]/25" />
+                    <span className="absolute left-2 top-2 rounded-[4px] bg-white/90 px-1.5 py-0.5 text-[10.5px] font-medium text-[#006b79]">{goal.code}</span>
+                  </button>
+                  <div className="flex items-center gap-2 px-3 py-2.5">
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#14234b]" title={goal.title}>{goal.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(goal)}
+                      title={t.common.edit}
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#6a7282] transition-colors hover:bg-[#00b4cc]/10 hover:text-[#00a3b8]"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGoalToDelete(goal)}
+                      title={t.common.delete}
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[#6a7282] transition-colors hover:bg-[#e5484d]/10 hover:text-[#e5484d]"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
             <TablePagination
-              className="w-full"
-              total={total}
-              page={page}
-              perPage={perPage}
-              perPageOptions={[12, 24, 48, 96]}
-              onChange={setPage}
-              onPerPageChange={(n) => { setPerPage(n); setPage(1); }}
-            />
+                className="w-full"
+                total={total}
+                page={page}
+                perPage={perPage}
+                perPageOptions={[12, 24, 48, 96]}
+                onChange={setPage}
+                onPerPageChange={(n) => { setPerPage(n); setPage(1); }}
+              />
           </div>
         )}
       </div>
