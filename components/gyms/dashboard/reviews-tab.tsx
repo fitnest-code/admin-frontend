@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { statusBadgeClass, type StatusTone } from '@/components/ui/status-badge'
 import { useGymStore } from "@/lib/store/gym-store";
 import Link from "next/link";
+import { Customer } from "@/components/dashboard/lists/list-page";
 import { useGymReviews, useAllReviews, useApproveReview, useRejectReview } from "@/lib/query/gym-query";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { format } from "date-fns";
@@ -136,26 +137,15 @@ export function ReviewsTab({ allGyms = false }: { allGyms?: boolean }) {
         defaultWidth: 200,
         minWidth: 140,
         maxWidth: 320,
-        render: (review) => (
-          <div className="flex min-w-0 items-center gap-3">
-            {review.author?.avatar_url ? (
-              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#ececed]">
-                <Image
-                  src={review.author.avatar_url}
-                  alt={review.author.full_name}
-                  fill
-                  sizes="36px"
-                  className="object-cover"
-                />
-              </div>
-            ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#ececed] bg-[#d5f0f3] text-[15px] font-bold">
-                {review.author?.full_name?.[0] || "N"}
-              </div>
-            )}
-            <span className="truncate text-[13px] font-semibold">{review.author?.full_name}</span>
-          </div>
-        ),
+        render: (review) => {
+          const userId = Number(review.author?.user_id);
+          const name = review.author?.full_name?.trim() ?? "";
+          return userId > 0 ? (
+            <Customer id={userId} name={name} />
+          ) : (
+            <span className="truncate text-[#94a3b8]">{name || "—"}</span>
+          );
+        },
       },
       {
         id: "date",
@@ -178,9 +168,7 @@ export function ReviewsTab({ allGyms = false }: { allGyms?: boolean }) {
             maxWidth: 320,
             render: (review: any) =>
               review.gym_id ? (
-                <Link href={`/gyms/${review.gym_id}`} onClick={(e) => e.stopPropagation()} className="block truncate hover:text-[#00a3b8] hover:underline" title={review.gym_name ?? ""}>
-                  {review.gym_name ?? "—"}
-                </Link>
+                <Customer id={review.gym_id} name={review.gym_name ?? ""} href={`/gyms/${review.gym_id}`} title="Zala keç" />
               ) : (
                 <span className="text-[#94a3b8]">—</span>
               ),
