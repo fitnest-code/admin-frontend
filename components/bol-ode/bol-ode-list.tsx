@@ -21,6 +21,7 @@ import { downloadBlob } from '@/lib/download'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { StatCard } from '@/components/ui/stat-card'
+import { Customer } from '@/components/dashboard/lists/list-page'
 import { formatMoney } from '@/components/dashboard/format'
 import { PlanBadge } from '@/components/subscriptions/plan-face'
 import { DateTimeCell } from '@/components/ui/date-time-cell'
@@ -182,11 +183,12 @@ export function BolOdeList() {
         render: (row) => <DateTimeCell text={formatDateTime(row.createdAt)} />,
       },
       {
-        id: 'contactPhone',
-        label: t.colPhone,
-        defaultWidth: 150,
-        minWidth: 120,
-        render: (row) => <span className="tabular-nums">{row.contactPhone || '—'}</span>,
+        id: 'customer',
+        label: t.colCustomer,
+        defaultWidth: 200,
+        minWidth: 170,
+        // The list has no customer name, so the tile carries the id only.
+        render: (row) => (row.userId == null ? '—' : <Customer id={row.userId} name={t.colCustomer} title={t.openProfile} />),
       },
       {
         id: 'packageName',
@@ -231,9 +233,14 @@ export function BolOdeList() {
       {
         id: 'assignee',
         label: t.colAssignee,
-        defaultWidth: 150,
-        minWidth: 100,
-        render: (row) => adminName(row.assignedAdminUserId),
+        defaultWidth: 210,
+        minWidth: 170,
+        render: (row) =>
+          row.assignedAdminUserId == null ? (
+            t.unassigned
+          ) : (
+            <Customer id={row.assignedAdminUserId} name={adminName(row.assignedAdminUserId)} href={`/admins/${row.assignedAdminUserId}`} title={t.openProfile} />
+          ),
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,7 +260,7 @@ export function BolOdeList() {
           aria-pressed={status === null}
           onClick={() => filter(setStatus)(null)}
           className={cn(
-            'rounded-full px-3 py-1 text-sm font-medium transition-colors',
+            'rounded-lg px-3 py-1 text-sm font-medium transition-colors',
             status === null ? 'bg-[#00b4cc]/12 text-[#007f91]' : 'bg-muted text-muted-foreground hover:text-foreground',
           )}
         >
@@ -307,7 +314,7 @@ export function BolOdeList() {
       ) : null}
 
       <AdminDataTable
-        storageKey="bol-ode-list-v2"
+        storageKey="bol-ode-list-v3"
         columns={columns}
         rows={rows}
         getRowId={(row) => row.id}

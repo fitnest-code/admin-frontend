@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Alert02Icon,
@@ -23,6 +22,7 @@ import { downloadBlob } from '@/lib/download'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { ListSearch, MultiFilterMenu } from '@/components/ui/list-toolbar'
 import { StatCard } from '@/components/ui/stat-card'
+import { Customer } from '@/components/dashboard/lists/list-page'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { DateTimeCell } from '@/components/ui/date-time-cell'
 import { TablePagination } from '@/components/ui/table-pagination'
@@ -130,14 +130,14 @@ export function AbbBnplList() {
         label: t.colReference,
         defaultWidth: 200,
         minWidth: 140,
-        render: (row) => <span className="font-mono text-[12.5px] font-semibold text-foreground">{row.reference}</span>,
+        render: (row) => <span className="font-semibold text-foreground">{row.reference}</span>,
       },
       {
         id: 'abbOrderId',
         label: t.colOrder,
         defaultWidth: 150,
         minWidth: 110,
-        render: (row) => <span className="font-mono text-[12.5px] tabular-nums">{row.abbOrderId || '—'}</span>,
+        render: (row) => <span className="tabular-nums">{row.abbOrderId || '—'}</span>,
       },
       {
         id: 'createdAt',
@@ -149,27 +149,14 @@ export function AbbBnplList() {
       {
         id: 'customer',
         label: t.colCustomer,
-        defaultWidth: 170,
-        minWidth: 120,
+        defaultWidth: 230,
+        minWidth: 200,
         render: (row) =>
-          row.customerId != null ? (
-            <Link
-              href={`/customers/${row.customerId}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-medium text-foreground hover:text-[#007a85] hover:underline"
-            >
-              {row.customerName || `#${row.customerId}`}
-            </Link>
-          ) : (
+          row.customerId == null ? (
             row.customerName || '—'
+          ) : (
+            <Customer id={row.customerId} name={row.customerName ?? ''} title={t.openProfile} />
           ),
-      },
-      {
-        id: 'phone',
-        label: t.colPhone,
-        defaultWidth: 150,
-        minWidth: 120,
-        render: (row) => <span className="tabular-nums">{row.phone || '—'}</span>,
       },
       {
         id: 'package',
@@ -238,13 +225,22 @@ export function AbbBnplList() {
           <h1 className="text-xl font-bold text-foreground">{t.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
         </div>
-        <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium text-muted-foreground tabular-nums">
-          {t.count.replace('{n}', String(data?.totalElements ?? '—'))}
-        </span>
+        {/* The total; a click clears the status filter. */}
+        <button
+          type="button"
+          aria-pressed={status.length === 0}
+          onClick={() => filter(setStatus)([])}
+          className={cn(
+            'rounded-lg px-3 py-1 text-sm font-medium transition-colors',
+            status.length === 0 ? 'bg-[#00b4cc]/12 text-[#007f91]' : 'bg-muted text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {t.statTotal}: <span className="font-bold tabular-nums">{counts.data?.total ?? '—'}</span>
+        </button>
       </div>
 
-      {/* A card per ABB status; a click filters by it. */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-9">
+      {/* A card per ABB status (nine: three full rows of three, one row on very wide screens); a click filters by it. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 2xl:grid-cols-9">
         {ABB_STATUSES.map((s) =>
           counts.isLoading ? (
             <span key={s} aria-hidden className="fn-stat is-skeleton">
@@ -295,7 +291,7 @@ export function AbbBnplList() {
       ) : null}
 
       <AdminDataTable
-        storageKey="abb-bnpl-list-v1"
+        storageKey="abb-bnpl-list-v2"
         columns={columns}
         rows={rows}
         getRowId={(row) => row.reference}

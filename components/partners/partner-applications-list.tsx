@@ -465,7 +465,7 @@ export function PeopleMenu({
 
 /** "Kamal Paşayev" -> "KP". */
 export function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '').join('') || '?'
+  return name.trim().split(/\s+/).filter((part) => /\p{L}/u.test(part[0] ?? '')).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '').join('') || '?'
 }
 
 /** One admin to pick: initials tile, name and id; `null` is "Təyin olunmayıb". */

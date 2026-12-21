@@ -190,7 +190,7 @@ export function PlanCell({ id, name, months }: { id: number; name: string | null
 
 /** "Aysel Məmmədova" -> "AM"; "ID" when there is no name. */
 function initials(name: string): string {
-  const letters = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '')
+  const letters = name.trim().split(/\s+/).filter((part) => /\p{L}/u.test(part[0] ?? '')).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '')
   return letters.join('') || 'ID'
 }
 
