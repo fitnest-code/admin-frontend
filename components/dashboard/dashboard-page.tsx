@@ -459,10 +459,13 @@ function DurationMatrix({ cards, total }: { cards: DashboardV2PackageCard[]; tot
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   )
@@ -583,10 +586,13 @@ function DurationMatrixSkeleton() {
   )
 }
 
-function SectionSkeleton({ children }: { children: ReactNode }) {
+function SectionSkeleton({ action, children }: { action?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <Skeleton className="h-5 w-28" />
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-5 w-28" />
+        {action}
+      </div>
       {children}
     </div>
   )
@@ -594,10 +600,12 @@ function SectionSkeleton({ children }: { children: ReactNode }) {
 
 const NO_GYMS: DashboardV2TopGym[] = []
 
-function DashboardSkeleton() {
+/** The filters stay usable while loading, in the same place as on the loaded page. */
+function DashboardSkeleton({ toolbar }: { toolbar: ReactNode }) {
   return (
-    <div className="flex flex-col gap-8" role="status" aria-label="Yüklənir">
-      <SectionSkeleton>
+    <div className="flex flex-col gap-8">
+      <span role="status" className="sr-only">Yüklənir</span>
+      <SectionSkeleton action={toolbar}>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <MetricCardSkeleton key={i} />
@@ -837,27 +845,30 @@ export function DashboardPage() {
   const obligationFailed = !finance || failed.has('obligations')
   const customersFailed = !customers || failed.has('customers')
 
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-2">
+      <DateFilter range={range} onChange={setRange} />
+      <button
+        type="button"
+        onClick={() => query.refetch()}
+        className={cn(CONTROL, 'gap-2 px-3.5 text-sm font-medium')}
+      >
+        <RefreshCw
+          size={15}
+          className={cn(query.isFetching && 'animate-spin motion-reduce:animate-none')}
+          aria-hidden="true"
+        />
+        Yenilə
+      </button>
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {/* The sidebar already names the page; the heading stays for screen readers. */}
-        <h1 className="sr-only">Dashboard</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <DateFilter range={range} onChange={setRange} />
-          <button
-            type="button"
-            onClick={() => query.refetch()}
-            className={cn(CONTROL, 'gap-2 px-3.5 text-sm font-medium')}
-          >
-            <RefreshCw
-              size={15}
-              className={cn(query.isFetching && 'animate-spin motion-reduce:animate-none')}
-              aria-hidden="true"
-            />
-            Yenilə
-          </button>
-        </div>
-      </div>
+      {/* The sidebar already names the page; the heading stays for screen readers. */}
+      <h1 className="sr-only">Dashboard</h1>
+      {/* With data or a skeleton the filters sit on the first section's heading row. */}
+      {data || query.isLoading ? null : <div className="flex justify-end">{toolbar}</div>}
 
       {failed.size > 0 ? (
         <p className="text-xs text-amber-700">
@@ -868,11 +879,11 @@ export function DashboardPage() {
       {query.isError ? (
         <p className="text-sm text-destructive">Dashboard məlumatı yüklənmədi</p>
       ) : null}
-      {query.isLoading ? <DashboardSkeleton /> : null}
+      {query.isLoading ? <DashboardSkeleton toolbar={toolbar} /> : null}
 
       {data ? (
         <>
-          <Section title="Maliyyə">
+          <Section title="Maliyyə" action={toolbar}>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <MetricCard
                 title="Ümumi gəlir"
