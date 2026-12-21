@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { Loader2, Search, ChevronDown, Star, X, Eye } from "lucide-react";
+import { Loader2, Search, ChevronDown, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusBadgeClass, type StatusTone } from '@/components/ui/status-badge'
 import { useGymStore } from "@/lib/store/gym-store";
@@ -24,8 +24,6 @@ const SORT_OPTIONS = [
   { key: "oldest", label: "Tarix\n(Köhnə → yeni)" },
   { key: "highest", label: "Reytinq\n(yeni → köhnə)" },
   { key: "lowest", label: "Reytinq\n(Köhnə → yeni)" },
-  { key: "gym_asc", label: "Zal : A-Z" },
-  { key: "gym_desc", label: "Zal : Z-A" },
 ];
 
 const REVIEW_TONE: Record<string, StatusTone> = { PENDING: 'warning', ACCEPTED: 'success', REJECTED: 'danger' }
@@ -63,7 +61,7 @@ function normalizeReviewStatus(status: unknown): "PENDING" | "ACCEPTED" | "REJEC
   return "";
 }
 
-export function ReviewsTab({ gymName }: { gymName?: string }) {
+export function ReviewsTab() {
   const { gymId } = useGymStore();
   const [status, setStatus] = useState<string>("");
   const [sort, setSort] = useState<string>("newest");
@@ -161,16 +159,6 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
         ),
       },
       {
-        id: "gym",
-        label: "Zalın adı",
-        defaultWidth: 150,
-        minWidth: 100,
-        maxWidth: 240,
-        render: (review) => (
-          <span className="block truncate uppercase text-[#535353]">{gymName || review.gym_name || "FIT CLUB"}</span>
-        ),
-      },
-      {
         id: "status",
         label: "Status",
         defaultWidth: 140,
@@ -186,51 +174,8 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
           );
         },
       },
-      {
-        id: "actions",
-        label: "Detallı",
-        defaultWidth: 160,
-        minWidth: 120,
-        maxWidth: 220,
-        reorderable: false,
-        hideable: false,
-        render: (review) => {
-          const reviewStatus = normalizeReviewStatus(review.status);
-          return (
-            <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
-              {reviewStatus === "PENDING" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleAction(review.id, "approve")}
-                    disabled={isApproving || isRejecting}
-                    className="h-8 rounded-lg bg-[#00B4CC] px-3 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    Təsdiq et
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAction(review.id, "reject")}
-                    disabled={isApproving || isRejecting}
-                    className="h-8 rounded-lg bg-[#ff004f] px-3 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    Rədd et
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedReview(review)}
-                className="p-2 text-slate-400 transition-colors hover:text-[#00B4CC]"
-              >
-                <Eye size={18} />
-              </button>
-            </div>
-          );
-        },
-      },
     ],
-    [gymName, isApproving, isRejecting],
+    [],
   );
 
   return (
@@ -241,7 +186,7 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
           <Search size={18} className="text-slate-400" />
           <input 
             type="text" 
-            placeholder="Ad/Soyad , Zal adı , Status....." 
+            placeholder="Ad, soyad və ya şərh" 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 bg-transparent outline-none text-[13px] text-[#94979c]"
@@ -376,12 +321,6 @@ export function ReviewsTab({ gymName }: { gymName?: string }) {
                        {selectedBadge?.label || selectedReview.status}
                      </div>
                   </div>
-               </div>
-
-               {/* Gym Row */}
-               <div className="flex flex-col items-start gap-1.5">
-                  <span className="text-[14px] font-medium text-[#364153]">Zal</span>
-                  <span className="text-[16px] leading-[24px] text-black font-medium">{gymName || selectedReview.gym_name || "FIT CLUB"}</span>
                </div>
 
                {/* Comment Row */}

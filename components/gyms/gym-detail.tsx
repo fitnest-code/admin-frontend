@@ -287,7 +287,7 @@ export function GymDetail({ gym, isNew = false }: GymDetailProps) {
       case 'images':
         return <ImagesTab />
       case 'reviews':
-        return <ReviewsTab gymName={gym.name} />
+        return <ReviewsTab />
       case 'reservations':
         return <ReservationsTab />
       case 'lessonHours':

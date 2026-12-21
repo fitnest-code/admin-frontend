@@ -182,7 +182,6 @@ export default function GoalsMain() {
                       <Dumbbell className="absolute inset-0 m-auto size-10 text-[#cbd5e1]" />
                     )}
                     <span className="absolute inset-0 bg-[#0b1a2b]/0 transition-colors group-hover:bg-[#0b1a2b]/25" />
-                    <span className="absolute left-2 top-2 rounded-[4px] bg-white/90 px-1.5 py-0.5 text-[10.5px] font-medium text-[#006b79]">{goal.code}</span>
                   </button>
                   <div className="flex items-center gap-2 px-3 py-2.5">
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#14234b]" title={goal.title}>{goal.title}</span>

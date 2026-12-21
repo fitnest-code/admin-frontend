@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 
-/** AZ / EN / RU switch: grey track, white pill that slides to the chosen language. */
+/** AZ / EN / RU switch: grey track, white pill that slides to the chosen language; always sits at the right edge. */
 export function LangSwitch({
   languages,
   value,
@@ -18,7 +18,7 @@ export function LangSwitch({
 }) {
   const index = Math.max(0, languages.indexOf(value));
   return (
-    <div role="tablist" aria-label={label} className={cn("relative inline-flex w-fit shrink-0 rounded-[4px] bg-[#eef3f6] p-0.5", className)}>
+    <div role="tablist" aria-label={label} className={cn("relative ml-auto flex w-fit shrink-0 rounded-[4px] bg-[#eef3f6] p-0.5", className)}>
       <span
         aria-hidden
         className="absolute top-0.5 bottom-0.5 left-0.5 w-11 rounded-[4px] bg-white shadow-[0_1px_2px_rgba(20,35,75,0.12)] transition-transform duration-200 ease-out motion-reduce:transition-none"
