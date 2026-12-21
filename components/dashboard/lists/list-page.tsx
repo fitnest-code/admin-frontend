@@ -5,7 +5,7 @@ import { downloadBlob } from '@/lib/download'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, Download, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Download, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CustomerPagination } from '@/components/customers/list/customer-list-table'
 import { CONTROL } from '@/components/layout/header'
@@ -160,14 +160,40 @@ export function PlanCell({ id, name, months }: { id: number; name: string | null
   return <PlanBadge id={id} name={name} months={months ?? undefined} monthsLabel={months ? `${months} ay` : undefined} />
 }
 
-export function Customer({ id, name, phone }: { id: number; name: string; phone?: string }) {
+/** "Aysel Məmmədova" -> "AM"; "ID" when there is no name. */
+function initials(name: string): string {
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '')
+  return letters.join('') || 'ID'
+}
+
+/** The customer as a link to their page: initials, name and user id; the tile tints and an arrow slides in on hover. */
+export function Customer({ id, name }: { id: number; name: string }) {
   return (
-    <>
-      <Link href={`/customers/${id}`} className="font-medium text-[#007f91] hover:underline">
-        {name || `ID ${id}`}
-      </Link>
-      {phone ? <span className="block text-xs text-muted-foreground">{phone}</span> : null}
-    </>
+    <Link
+      href={`/customers/${id}`}
+      title="Müştəri səhifəsini aç"
+      onClick={(event) => event.stopPropagation()}
+      className="group/customer -my-1 -ml-1.5 inline-flex items-center gap-2.5 rounded-[8px] py-1 pr-2.5 pl-1.5 transition-colors duration-150 outline-none hover:bg-[#00b4cc]/[0.07] focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
+    >
+      {/* On hover the tile turns solid and its initials give way to an arrow, so the cell needs no extra width. */}
+      <span
+        aria-hidden="true"
+        className="relative flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#00b4cc]/12 text-xs font-semibold text-[#008799] transition-colors duration-150 group-hover/customer:bg-[#00b4cc] group-hover/customer:text-white group-focus-visible/customer:bg-[#00b4cc] group-focus-visible/customer:text-white"
+      >
+        <span className="transition-all duration-150 group-hover/customer:scale-75 group-hover/customer:opacity-0 group-focus-visible/customer:opacity-0">
+          {initials(name)}
+        </span>
+        <ArrowUpRight
+          size={16}
+          strokeWidth={2.2}
+          className="absolute -translate-x-1 translate-y-1 opacity-0 transition-all duration-150 group-hover/customer:translate-x-0 group-hover/customer:translate-y-0 group-hover/customer:opacity-100 group-focus-visible/customer:translate-x-0 group-focus-visible/customer:translate-y-0 group-focus-visible/customer:opacity-100"
+        />
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span className="block font-medium whitespace-nowrap text-foreground">{name || 'Adsız müştəri'}</span>
+        <span className="block text-xs text-muted-foreground tabular-nums">ID {id}</span>
+      </span>
+    </Link>
   )
 }
 
@@ -258,7 +284,7 @@ export function ListPage<Row, Summary>({
       ) : (
         <div className={cn('transition-opacity', query.isPlaceholderData && 'opacity-60')}>
           <AdminDataTable
-            storageKey={`dashboard-${list}`}
+            storageKey={`dashboard-${list}-v2`}
             columns={columns}
             rows={query.data?.content ?? []}
             getRowId={getRowId}

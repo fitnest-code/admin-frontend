@@ -100,7 +100,7 @@ export function RefundsPage() {
             </>
           ),
         },
-        { id: 'customer', label: 'Müştəri', defaultWidth: 190, render: (row) => <Customer id={row.userId} name={row.fullName} phone={row.phone} /> },
+        { id: 'customer', label: 'Müştəri', defaultWidth: 230, minWidth: 200, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
         {
           id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
           render: (row) => <PlanCell id={row.refundId} name={row.packageName} months={row.durationMonths} />,

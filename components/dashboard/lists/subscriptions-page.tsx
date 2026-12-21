@@ -24,7 +24,7 @@ export function SubscriptionsPage() {
       getRowId={(row) => row.subscriptionId}
       filters={<Filter label="Ödəniş üsulu" options={PROVIDER_OPTIONS} value={provider} onChange={setProvider} />}
       columns={[
-        { id: 'customer', label: 'Müştəri', defaultWidth: 170, render: (row) => <Customer id={row.userId} name={row.fullName} phone={row.phone} /> },
+        { id: 'customer', label: 'Müştəri', defaultWidth: 230, minWidth: 200, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
         { id: 'platform', label: 'Platforma', defaultWidth: 115, render: (row) => row.platform ?? '—' },
         { id: 'registeredAt', label: 'Qeydiyyat tarixi', defaultWidth: 160, render: (row) => formatDay(row.registeredAt), ...state.sortBy('registeredAt') },
         {

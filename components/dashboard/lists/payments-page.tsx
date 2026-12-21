@@ -71,9 +71,9 @@ export function PaymentsPage() {
         </>
       }
       columns={[
-        { id: 'paidAt', label: 'Tarix', defaultWidth: 120, minWidth: 110, render: (row) => <When at={row.paidAt} />, ...state.sortBy('paidAt') },
-        { id: 'id', label: 'Ödəniş ID', defaultWidth: 100, minWidth: 90, render: (row) => <span className="font-medium text-muted-foreground tabular-nums">#{row.paymentId}</span> },
-        { id: 'customer', label: 'Müştəri', defaultWidth: 200, minWidth: 160, render: (row) => <Customer id={row.userId} name={row.fullName} phone={row.phone} /> },
+        { id: 'id', label: 'Ödəniş ID', defaultWidth: 120, minWidth: 115, render: (row) => <span className="font-medium text-muted-foreground tabular-nums">#{row.paymentId}</span> },
+        { id: 'paidAt', label: 'Tarix', defaultWidth: 110, minWidth: 105, render: (row) => <When at={row.paidAt} />, ...state.sortBy('paidAt') },
+        { id: 'customer', label: 'Müştəri', defaultWidth: 270, minWidth: 210, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
         {
           id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
           render: (row) => <PlanCell id={row.paymentId} name={row.packageName} months={row.durationMonths} />,
@@ -92,7 +92,7 @@ export function PaymentsPage() {
           ),
         },
         {
-          id: 'coins', label: 'FitCoin', defaultWidth: 110, minWidth: 90,
+          id: 'coins', label: 'FitCoin', defaultWidth: 95, minWidth: 85,
           render: (row) =>
             row.coinsUsed ? (
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
