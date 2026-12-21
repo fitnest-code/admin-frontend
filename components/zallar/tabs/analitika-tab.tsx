@@ -271,7 +271,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={e.photoUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
             ) : (
-              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/[0.13] text-[11px] font-semibold text-[#007a85]">
+              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#00b4cc]/12 text-xs font-semibold text-[#008799]">
                 {/^İstifadəçi #\d+$/.test(e.fullName) ? <UserRound size={15} /> : initials(e.fullName)}
               </span>
             )}

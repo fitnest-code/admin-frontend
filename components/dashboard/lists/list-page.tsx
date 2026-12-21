@@ -193,12 +193,12 @@ function initials(name: string): string {
   return letters.join('') || 'ID'
 }
 
-/** The customer as a link to their page: initials, name and user id; the tile tints and an arrow slides in on hover. */
-export function Customer({ id, name }: { id: number; name: string }) {
+/** A person as a link to their page (the customer's by default): initials, name and user id; the tile tints and an arrow slides in on hover. */
+export function Customer({ id, name, href = `/customers/${id}`, title = 'Müştəri səhifəsini aç' }: { id: number; name: string; href?: string; title?: string }) {
   return (
     <Link
-      href={`/customers/${id}`}
-      title="Müştəri səhifəsini aç"
+      href={href}
+      title={title}
       onClick={(event) => event.stopPropagation()}
       className="group/customer -my-1 -ml-1.5 inline-flex items-center gap-2.5 rounded-[8px] py-1 pr-2.5 pl-1.5 transition-colors duration-150 outline-none hover:bg-[#00b4cc]/[0.07] focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
     >

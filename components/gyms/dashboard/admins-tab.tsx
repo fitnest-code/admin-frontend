@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { Customer } from "@/components/dashboard/lists/list-page";
 import { X, Loader2, Eye, EyeOff, Edit, Trash, KeyRound, Plus } from "lucide-react";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { useGymStore } from "@/lib/store/gym-store";
@@ -177,14 +178,6 @@ export function AdminsTab() {
   const columns: AdminDataTableColumn<any>[] = useMemo(
     () => [
       {
-        id: "id",
-        label: t.common.id,
-        defaultWidth: 90,
-        minWidth: 70,
-        maxWidth: 120,
-        render: (admin) => <span className="block truncate tabular-nums text-muted-foreground">{admin.id}</span>,
-      },
-      {
         id: "name",
         label: `${t.common.name} / ${t.common.surname}`,
         defaultWidth: 240,
@@ -193,12 +186,16 @@ export function AdminsTab() {
         render: (admin) => {
           const full = `${admin.name ?? ""} ${admin.surname ?? ""}`.trim();
           return (
-            <span className="flex min-w-0 items-center gap-3">
-              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#00b4cc]/[0.13] text-[11px] font-semibold text-[#007a85]">
-                {initials(full)}
+            admin.userId ? (
+              <Customer id={admin.userId} name={full} href={`/partners/${admin.userId}`} title="Profilə keç" />
+            ) : (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#00b4cc]/12 text-xs font-semibold text-[#008799]">
+                  {initials(full)}
+                </span>
+                <span className="block truncate" title={full}>{full || "—"}</span>
               </span>
-              <span className="truncate" title={full}>{full || "—"}</span>
-            </span>
+            )
           );
         },
       },
