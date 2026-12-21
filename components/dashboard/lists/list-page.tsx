@@ -154,9 +154,22 @@ export function Facts({ facts }: { facts: Fact[] }) {
   )
 }
 
+/** Every list cell shares one look: the table's own text, and a smaller second line in the same colour. */
+export function TwoLine({ main, sub }: { main: ReactNode; sub?: ReactNode }) {
+  return (
+    <span className="block leading-tight">
+      <span className="block tabular-nums">{main}</span>
+      {sub ? <span className="mt-0.5 block text-xs">{sub}</span> : null}
+    </span>
+  )
+}
+
+/** An empty cell. */
+export const Empty = () => <span className="text-muted-foreground">—</span>
+
 /** The plan's metal chip with its length inside, as in the Böl Ödə list. */
 export function PlanCell({ id, name, months }: { id: number; name: string | null; months: number | null }) {
-  if (!name) return <span className="text-muted-foreground">—</span>
+  if (!name) return <Empty />
   return <PlanBadge id={id} name={name} months={months ?? undefined} monthsLabel={months ? `${months} ay` : undefined} />
 }
 
@@ -190,8 +203,8 @@ export function Customer({ id, name }: { id: number; name: string }) {
         />
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="block font-medium whitespace-nowrap text-foreground">{name || 'Adsız müştəri'}</span>
-        <span className="block text-xs text-muted-foreground tabular-nums">ID {id}</span>
+        <span className="block whitespace-nowrap">{name || 'Adsız müştəri'}</span>
+        <span className="mt-0.5 block text-xs tabular-nums">ID {id}</span>
       </span>
     </Link>
   )

@@ -23,6 +23,7 @@ import { FilterMenu, ListSearch } from '@/components/ui/list-toolbar'
 import { StatCard } from '@/components/ui/stat-card'
 import { formatMoney } from '@/components/dashboard/format'
 import { PlanBadge } from '@/components/subscriptions/plan-face'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 import {
   BOL_ODE_STATUSES,
   BOL_ODE_WAITING_STATUSES,
@@ -178,7 +179,7 @@ export function BolOdeList() {
         label: t.colCreated,
         defaultWidth: 150,
         minWidth: 120,
-        render: (row) => <span className="tabular-nums">{formatDateTime(row.createdAt)}</span>,
+        render: (row) => <DateTimeCell text={formatDateTime(row.createdAt)} />,
       },
       {
         id: 'contactPhone',

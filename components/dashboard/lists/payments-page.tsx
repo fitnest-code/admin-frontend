@@ -6,21 +6,10 @@ import { Banknote, CalendarClock, Receipt, Undo2, Wallet } from 'lucide-react'
 import { useSubscriptionPackageNamesQuery } from '@/modules/customers'
 import type { DashboardPayment, DashboardPaymentSummary } from '@/modules/dashboard/types'
 import { COLOR, formatCount, formatDateTime, formatMoney } from '../format'
-import { ALL, chosen, Customer, Facts, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, useDashboardList, useUrlRange } from './list-page'
+import { ALL, chosen, Customer, Empty, Facts, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, TwoLine, useDashboardList, useUrlRange } from './list-page'
 import { PaymentMethod } from './payment-method'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 
-/** "21.12.2026 09:13" as the day, with the time under it. */
-function When({ at }: { at: string }) {
-  const [day, time] = formatDateTime(at).split(' ')
-  return (
-    <span className="leading-tight tabular-nums">
-      <span className="block text-foreground">{day}</span>
-      {time ? <span className="block text-xs text-muted-foreground">{time}</span> : null}
-    </span>
-  )
-}
-
-const NONE = <span className="text-muted-foreground">—</span>
 
 const DURATION_OPTIONS = [
   { value: ALL, label: 'Bütün müddətlər' },
@@ -71,11 +60,11 @@ export function PaymentsPage() {
         </>
       }
       columns={[
-        { id: 'id', label: 'Ödəniş ID', defaultWidth: 120, minWidth: 115, render: (row) => <span className="font-medium text-muted-foreground tabular-nums">#{row.paymentId}</span> },
-        { id: 'paidAt', label: 'Tarix', defaultWidth: 110, minWidth: 105, render: (row) => <When at={row.paidAt} />, ...state.sortBy('paidAt') },
+        { id: 'id', label: 'Ödəniş ID', defaultWidth: 120, minWidth: 115, render: (row) => <span className="tabular-nums">{row.paymentId}</span> },
+        { id: 'paidAt', label: 'Tarix', defaultWidth: 110, minWidth: 105, render: (row) => <DateTimeCell text={formatDateTime(row.paidAt)} />, ...state.sortBy('paidAt') },
         { id: 'customer', label: 'Müştəri', defaultWidth: 270, minWidth: 210, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
         {
-          id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
+          id: 'package', label: 'Paket', defaultWidth: 165, minWidth: 150, skeleton: 'badge',
           render: (row) => <PlanCell id={row.paymentId} name={row.packageName} months={row.durationMonths} />,
         },
         {
@@ -85,21 +74,21 @@ export function PaymentsPage() {
         {
           id: 'amount', label: 'Məbləğ', defaultWidth: 130, minWidth: 110, ...state.sortBy('amount'),
           render: (row) => (
-            <span className="leading-tight">
-              <span className="block font-semibold text-foreground tabular-nums">{formatMoney(row.amount)}</span>
-              {row.transferPending ? <span className="block text-xs text-amber-700">köçürmə gözlənilir</span> : null}
-            </span>
+            <TwoLine
+              main={formatMoney(row.amount)}
+              sub={row.transferPending ? <span className="text-amber-700">köçürmə gözlənilir</span> : null}
+            />
           ),
         },
         {
           id: 'coins', label: 'FitCoin', defaultWidth: 95, minWidth: 85,
           render: (row) =>
             row.coinsUsed ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Image src="/coin.svg" width={16} height={16} alt="" />
                 {formatCount(row.coinsUsed)}
               </span>
-            ) : NONE,
+            ) : <Empty />,
         },
         {
           id: 'campaign', label: 'Kampaniya', defaultWidth: 190, minWidth: 140, skeleton: 'badge',
@@ -108,7 +97,7 @@ export function PaymentsPage() {
               <span title={row.campaignName} className="inline-flex h-7 max-w-full items-center rounded-[4px] bg-violet-50 px-2 text-[13px] font-medium text-violet-700">
                 <span className="truncate">{row.campaignName}</span>
               </span>
-            ) : NONE,
+            ) : <Empty />,
         },
       ]}
     >

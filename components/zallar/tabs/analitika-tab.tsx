@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Download, Loader2, Pencil, UserRound } from 'lucide-react'
@@ -296,7 +297,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         minWidth: 120,
         maxWidth: 220,
         sortable: true,
-        render: (e) => <span className="whitespace-nowrap tabular-nums">{formatScanned(e.scannedAt)}</span>,
+        render: (e) => <DateTimeCell text={formatScanned(e.scannedAt)} />,
       },
       {
         id: 'category',

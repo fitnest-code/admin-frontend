@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { DashboardSubscription, DashboardSubscriptionSummary } from '@/modules/dashboard/types'
 import { formatCount, formatDay } from '../format'
-import { ALL, chosen, Customer, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, useDashboardList } from './list-page'
+import { ALL, chosen, Customer, Empty, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, useDashboardList } from './list-page'
 
 export function SubscriptionsPage() {
   const urlPlan = useSearchParams().get('packageId')
@@ -25,15 +25,15 @@ export function SubscriptionsPage() {
       filters={<Filter label="Ödəniş üsulu" options={PROVIDER_OPTIONS} value={provider} onChange={setProvider} />}
       columns={[
         { id: 'customer', label: 'Müştəri', defaultWidth: 230, minWidth: 200, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
-        { id: 'platform', label: 'Platforma', defaultWidth: 115, render: (row) => row.platform ?? '—' },
-        { id: 'registeredAt', label: 'Qeydiyyat tarixi', defaultWidth: 160, render: (row) => formatDay(row.registeredAt), ...state.sortBy('registeredAt') },
+        { id: 'platform', label: 'Platforma', defaultWidth: 115, render: (row) => row.platform ?? <Empty /> },
+        { id: 'registeredAt', label: 'Qeydiyyat tarixi', defaultWidth: 160, render: (row) => (row.registeredAt ? formatDay(row.registeredAt) : <Empty />), ...state.sortBy('registeredAt') },
         {
-          id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
+          id: 'package', label: 'Paket', defaultWidth: 165, minWidth: 150, skeleton: 'badge',
           render: (row) => <PlanCell id={row.subscriptionId} name={row.packageName} months={row.durationMonths} />,
         },
         { id: 'method', label: 'Ödəniş üsulu', defaultWidth: 135, render: (row) => row.paymentMethod ?? <span className="text-muted-foreground">Ödəniş tapılmadı</span> },
-        { id: 'purchasedAt', label: 'Alış tarixi', defaultWidth: 130, render: (row) => formatDay(row.purchasedAt), ...state.sortBy('purchasedAt') },
-        { id: 'endAt', label: 'Bitmə tarixi', defaultWidth: 120, render: (row) => formatDay(row.endAt) },
+        { id: 'purchasedAt', label: 'Alış tarixi', defaultWidth: 130, render: (row) => (row.purchasedAt ? formatDay(row.purchasedAt) : <Empty />), ...state.sortBy('purchasedAt') },
+        { id: 'endAt', label: 'Bitmə tarixi', defaultWidth: 120, render: (row) => (row.endAt ? formatDay(row.endAt) : <Empty />) },
         { id: 'entries', label: 'Giriş sayı', defaultWidth: 110, render: (row) => formatCount(row.entryCount) },
       ]}
     >

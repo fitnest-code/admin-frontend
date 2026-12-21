@@ -11,7 +11,8 @@ import type {
   SubscriptionEffect,
 } from '@/modules/dashboard/types'
 import { formatCount, formatDateTime, formatDay, formatMoney } from '../format'
-import { ALL, chosen, Customer, Facts, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, useDashboardList, useUrlRange } from './list-page'
+import { ALL, chosen, Customer, Empty, Facts, Filter, ListPage, PlanCell, PROVIDER_OPTIONS, Tabs, TwoLine, useDashboardList, useUrlRange } from './list-page'
+import { DateTimeCell } from '@/components/ui/date-time-cell'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 
 const TYPE_LABEL: Record<RefundType, string> = { FULL: 'Tam', PARTIAL: 'Qismən', REVERSAL: 'Ləğv (eyni gün)' }
@@ -92,52 +93,51 @@ export function RefundsPage() {
         {
           id: 'date', label: 'Tarix', defaultWidth: 170, ...state.sortBy('refundedAt'),
           render: (row) => (
-            <>
-              {formatDateTime(row.initiatedAt)}
-              <span className="block text-xs text-muted-foreground">
-                {row.bankConfirmedAt ? `bank: ${formatDateTime(row.bankConfirmedAt)}` : 'bank təsdiqi yoxdur'}
-              </span>
-            </>
+            <DateTimeCell text={formatDateTime(row.initiatedAt)} />
           ),
         },
         { id: 'customer', label: 'Müştəri', defaultWidth: 230, minWidth: 200, render: (row) => <Customer id={row.userId} name={row.fullName} /> },
         {
-          id: 'package', label: 'Paket', defaultWidth: 150, minWidth: 130, skeleton: 'badge',
+          id: 'package', label: 'Paket', defaultWidth: 165, minWidth: 150, skeleton: 'badge',
           render: (row) => <PlanCell id={row.refundId} name={row.packageName} months={row.durationMonths} />,
         },
         {
           id: 'payment', label: 'Ödəniş', defaultWidth: 180,
           render: (row) => (
-            <>
-              {formatMoney(row.originalAmount)}, {row.paymentMethod ?? '—'}
-              <span className="block text-xs text-muted-foreground">
-                ID {row.originalPaymentId}, {formatDay(row.originalPaidAt)}
-              </span>
-            </>
+            <TwoLine
+              main={`${formatMoney(row.originalAmount)}${row.paymentMethod ? `, ${row.paymentMethod}` : ''}`}
+              sub={`ID ${row.originalPaymentId}, ${formatDay(row.originalPaidAt)}`}
+            />
           ),
         },
         {
           id: 'amount', label: 'Qaytarılan', defaultWidth: 150, ...state.sortBy('amount'),
           render: (row) => (
-            <>
-              <span className="font-medium tabular-nums">{formatMoney(row.refundedAmount)}</span>
-              <span className="block text-xs text-muted-foreground">{TYPE_LABEL[row.type]}</span>
-            </>
+            <TwoLine main={formatMoney(row.refundedAmount)} sub={TYPE_LABEL[row.type]} />
           ),
         },
         {
           id: 'bank', label: 'Bank statusu', defaultWidth: 150,
           render: (row) => (
-            <StatusBadge tone={BANK_STATUS[row.bankStatus].tone}>{BANK_STATUS[row.bankStatus].label}</StatusBadge>
+            <span className="flex flex-col items-start gap-1">
+              <StatusBadge tone={BANK_STATUS[row.bankStatus].tone}>{BANK_STATUS[row.bankStatus].label}</StatusBadge>
+              <span className="text-xs tabular-nums">
+                {row.bankConfirmedAt ? formatDateTime(row.bankConfirmedAt) : 'bank təsdiqi yoxdur'}
+              </span>
+            </span>
           ),
         },
         {
           id: 'subscription', label: 'Abunəlik', defaultWidth: 140,
           render: (row) => (
-            <>
-              {row.subscriptionEffect ? EFFECT_LABEL[row.subscriptionEffect] : '—'}
-              {row.fitcoinReversed ? <span className="block text-xs text-muted-foreground">FitCoin geri alınıb</span> : null}
-            </>
+            row.subscriptionEffect || row.fitcoinReversed ? (
+              <TwoLine
+                main={row.subscriptionEffect ? EFFECT_LABEL[row.subscriptionEffect] : <Empty />}
+                sub={row.fitcoinReversed ? 'FitCoin geri alınıb' : null}
+              />
+            ) : (
+              <Empty />
+            )
           ),
         },
         {
@@ -145,7 +145,7 @@ export function RefundsPage() {
           render: ({ usageBeforeRefund: { daysSinceStart, visitCount } }) =>
             `${daysSinceStart == null ? '' : `${daysSinceStart} gün, `}${visitCount} giriş`,
         },
-        { id: 'admin', label: 'Kim başladıb', defaultWidth: 150, render: (row) => row.initiatedBy ?? '—' },
+        { id: 'admin', label: 'Kim başladıb', defaultWidth: 150, render: (row) => row.initiatedBy ?? <Empty /> },
       ]}
     >
       {summary ? (

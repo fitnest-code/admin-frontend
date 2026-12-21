@@ -773,11 +773,11 @@ function TopGymsTable({ gyms, loading = false }: { gyms: DashboardV2TopGym[]; lo
   const columns: AdminDataTableColumn<DashboardV2TopGym>[] = [
     {
       id: 'gymName', label: GYM_COLUMNS.gymName, defaultWidth: 200, minWidth: 140, ...sortable('gymName'),
-      render: (gym) => <span className="block truncate font-medium" title={gym.gymName}>{gym.gymName}</span>,
+      render: (gym) => <span className="block truncate" title={gym.gymName}>{gym.gymName}</span>,
     },
-    { id: 'category', label: GYM_COLUMNS.category, defaultWidth: 120, minWidth: 100, ...sortable('category'), render: (gym) => <span className="block truncate">{gym.category || '—'}</span> },
-    { id: 'packages', label: GYM_COLUMNS.packages, defaultWidth: 110, minWidth: 95, ...sortable('packages'), render: (gym) => <span className="block truncate">{gym.packages || '—'}</span> },
-    { id: 'qrCount', label: GYM_COLUMNS.qrCount, defaultWidth: 120, minWidth: 120, ...sortable('qrCount'), render: (gym) => <span className="font-medium tabular-nums">{formatCount(gym.qrCount)}</span> },
+    { id: 'category', label: GYM_COLUMNS.category, defaultWidth: 120, minWidth: 100, ...sortable('category'), render: (gym) => (gym.category ? <span className="block truncate">{gym.category}</span> : <span className="text-muted-foreground">—</span>) },
+    { id: 'packages', label: GYM_COLUMNS.packages, defaultWidth: 110, minWidth: 95, ...sortable('packages'), render: (gym) => (gym.packages ? <span className="block truncate">{gym.packages}</span> : <span className="text-muted-foreground">—</span>) },
+    { id: 'qrCount', label: GYM_COLUMNS.qrCount, defaultWidth: 120, minWidth: 120, ...sortable('qrCount'), render: (gym) => <span className="tabular-nums">{formatCount(gym.qrCount)}</span> },
     { id: 'uniqueCustomers', label: GYM_COLUMNS.uniqueCustomers, defaultWidth: 135, minWidth: 135, ...sortable('uniqueCustomers'), render: (gym) => <span className="tabular-nums">{formatCount(gym.uniqueCustomers)}</span> },
     { id: 'primaryGymSelectors', label: GYM_COLUMNS.primaryGymSelectors, defaultWidth: 140, minWidth: 140, ...sortable('primaryGymSelectors'), render: (gym) => <span className="tabular-nums">{formatCount(gym.primaryGymSelectors)}</span> },
     { id: 'amount', label: GYM_COLUMNS.amount, defaultWidth: 180, minWidth: 180, ...sortable('amount'), render: (gym) => <span className="tabular-nums">{formatManat(gym.amount)}</span> },
