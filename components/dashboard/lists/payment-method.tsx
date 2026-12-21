@@ -9,7 +9,7 @@ const PROVIDER: Record<string, { name: string; logo: string }> = {
   KAPITAL_BOL_ODE: { name: 'Birbank', logo: '/images/payment-methods/birbank.png' },
   BIRBANK_BOL_ODE: { name: 'Birbank', logo: '/images/payment-methods/birbank.png' },
   BOB: { name: 'Bank of Baku', logo: '/images/payment-methods/bob.png' },
-  COIN: { name: 'FitCoin', logo: '/coin.svg' },
+  COIN: { name: 'FitCoin', logo: '/images/payment-methods/fitcoin.svg' },
 }
 
 const WALLET: Record<string, { name: string; logo: string }> = {

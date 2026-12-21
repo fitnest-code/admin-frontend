@@ -81,12 +81,16 @@ export function PaymentsPage() {
           ),
         },
         {
-          id: 'coins', label: 'FitCoin', defaultWidth: 95, minWidth: 85,
+          id: 'coins', label: 'FitCoin', defaultWidth: 115, minWidth: 105, skeleton: 'badge',
           render: (row) =>
             row.coinsUsed ? (
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Image src="/coin.svg" width={16} height={16} alt="" />
-                {formatCount(row.coinsUsed)}
+              // Spent coins: red with a minus, so the cell reads as coins taken off the balance.
+              <span
+                title={`${formatCount(row.coinsUsed)} FitCoin istifadə olunub`}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#fdecec] pr-2 pl-1 text-[13px] font-medium whitespace-nowrap text-[#c81e1e] tabular-nums"
+              >
+                <Image src="/images/payment-methods/fitcoin.svg" width={18} height={18} alt="" />
+                −{formatCount(row.coinsUsed)}
               </span>
             ) : <Empty />,
         },
