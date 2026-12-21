@@ -11,7 +11,7 @@ export type SectionTab<K extends string> = {
 
 /**
  * The one row of page sections (gym, customer, admin, partner, settings, FAQ): the tabs share the row and scroll when
- * they no longer fit, one underline slides to the open one, and hover tints only the label, not the whole cell.
+ * they no longer fit, one underline slides to the open one, and hover only darkens the label and previews the underline.
  */
 export function SectionTabs<K extends string>({
   tabs,
@@ -72,7 +72,7 @@ export function SectionTabs<K extends string>({
                   'group-focus-visible:ring-2 group-focus-visible:ring-[#00b4cc]/40',
                   isActive
                     ? 'text-[#14234b]'
-                    : 'text-[#476c8c] group-hover:bg-[#00b4cc]/[0.07] group-hover:text-[#14234b]',
+                    : 'text-[#476c8c] group-hover:text-[#14234b]',
                 )}
               >
                 {Icon ? <Icon size={15} aria-hidden className="shrink-0" /> : null}
