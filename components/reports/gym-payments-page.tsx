@@ -10,6 +10,18 @@ import { SubscriptionBadge } from '@/components/ui/subscription-badge'
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { useT } from '@/lib/i18n'
 import { apiGet, apiDelete } from '@/lib/api/client'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { ListSearch } from '@/components/ui/list-toolbar'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { ALL, Filter } from '@/components/dashboard/lists/list-page'
+
+const TIER_OPTIONS = [
+  { value: ALL, label: 'Bütün abunəliklər' },
+  ...['bronze', 'silver', 'gold', 'platinum'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })),
+]
+
+/** One page of the report; an older catalog answers with the whole list, which is paged here instead. */
+type ReportPage = { content: any[]; totalElements: number }
 
 const AZN = new Intl.NumberFormat('az-AZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -28,22 +40,42 @@ export function GymPaymentsPage() {
   const [loading, setLoading] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [selected, setSelected] = useState<Map<string, any>>(new Map())
+  const [text, setText] = useState('')
+  const q = useDebouncedValue(text.trim())
+  const [tierFilter, setTierFilter] = useState(ALL)
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(20)
+  const [total, setTotal] = useState(0)
 
+  // New filters start again from page 1 with nothing ticked.
   useEffect(() => {
     setSelected(new Map())
-  }, [range])
+    setPage(1)
+  }, [range, q, tierFilter])
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    apiGet<any[]>('/admin/reports/gym-payments', {
-      params: { startDate: `${range.dateFrom}T00:00:00`, endDate: `${range.dateTo}T23:59:59` },
+    apiGet<ReportPage | any[]>('/admin/reports/gym-payments', {
+      params: {
+        startDate: `${range.dateFrom}T00:00:00`,
+        endDate: `${range.dateTo}T23:59:59`,
+        q: q || undefined,
+        subscription: tierFilter === ALL ? undefined : tierFilter,
+        page: page - 1,
+        size: perPage,
+      },
     })
-      .then((data) => { if (!cancelled) setTableData(data) })
+      .then((data) => {
+        if (cancelled) return
+        const found = Array.isArray(data) ? { content: data.slice((page - 1) * perPage, page * perPage), totalElements: data.length } : data
+        setTableData(found.content)
+        setTotal(found.totalElements)
+      })
       .catch((err) => console.error('Failed to fetch gym payments', err))
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [range, refreshKey])
+  }, [range, q, tierFilter, page, perPage, refreshKey])
 
   const allOnPage = tableData.length > 0 && tableData.every((row) => selected.has(rowId(row)))
   const someOnPage = tableData.some((row) => selected.has(rowId(row)))
@@ -92,7 +124,7 @@ export function GymPaymentsPage() {
         defaultWidth: 240,
         minWidth: 160,
         maxWidth: 420,
-        render: (row) => <span className="block truncate font-medium">{row.gymName}</span>,
+        render: (row) => <span className="block truncate">{row.gymName}</span>,
       },
       {
         id: 'qrCount',
@@ -124,7 +156,7 @@ export function GymPaymentsPage() {
         minWidth: 110,
         maxWidth: 180,
         render: (row) => (
-          <span className="block truncate font-semibold tabular-nums">{AZN.format(Number(row.baseAmount) || 0)} ₼</span>
+          <span className="block truncate tabular-nums">{AZN.format(Number(row.baseAmount) || 0)} ₼</span>
         ),
       },
     ],
@@ -136,6 +168,11 @@ export function GymPaymentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">{t.reports.gymPaymentsTitle}</h1>
         <DateFilter range={range} onChange={setRange} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ListSearch value={text} onChange={setText} placeholder="Zal adı ilə axtar" />
+        <Filter label="Abunəlik" options={TIER_OPTIONS} value={tierFilter} onChange={setTierFilter} />
       </div>
 
       <AdminDataTable
@@ -161,6 +198,17 @@ export function GymPaymentsPage() {
             Giriş tarixçəsini sıfırla
           </button>
         }
+      />
+
+      <TablePagination
+        total={total}
+        page={page}
+        perPage={perPage}
+        onChange={setPage}
+        onPerPageChange={(n) => {
+          setPerPage(n)
+          setPage(1)
+        }}
       />
     </div>
   )

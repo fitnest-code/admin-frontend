@@ -52,6 +52,7 @@ export function useUrlRange() {
 export function useDashboardList<Row, Summary>(list: DashboardListName, filters: object) {
   const [text, setText] = useState('')
   const [sort, setSort] = useState<string>()
+  const [perPage, setPerPage] = useState(PAGE_SIZE)
   const q = useDebouncedValue(text.trim())
   const key = JSON.stringify([filters, q, sort])
   // A page number only means something for the filters it was chosen under.
@@ -62,9 +63,16 @@ export function useDashboardList<Row, Summary>(list: DashboardListName, filters:
   return {
     list,
     params,
-    query: useDashboardListQuery<Row, Summary>(list, { ...params, page: page - 1, size: PAGE_SIZE }),
+    query: useDashboardListQuery<Row, Summary>(list, { ...params, page: page - 1, size: perPage }),
+    /** Changes when the filters, search or sort do: a page or a ticked row belongs to one of these. */
+    key,
     page,
     setPage: (next: number) => setPaging({ key, page: next }),
+    perPage,
+    setPerPage: (next: number) => {
+      setPerPage(next)
+      setPaging({ key, page: 1 })
+    },
     text,
     setText,
     /** Header props for a column the backend can sort by */
@@ -150,7 +158,7 @@ export function Facts({ facts }: { facts: Fact[] }) {
           <dd className="fn-stat-value">{value}</dd>
           {note ? <dd className="-mt-1 text-xs text-muted-foreground">{note}</dd> : null}
           {trend ? (
-            <dd>
+            <dd className="contents">
               <TrendLine values={trend} end={trendEnd} />
             </dd>
           ) : null}
@@ -216,7 +224,7 @@ export function Customer({ id, name }: { id: number; name: string }) {
   )
 }
 
-function ExportButton({ list, params }: { list: 'payments' | 'refunds'; params: object }) {
+function ExportButton({ list, params, label = 'CSV yüklə' }: { list: 'payments' | 'refunds'; params: object; label?: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
 
   async function download() {
@@ -239,7 +247,7 @@ function ExportButton({ list, params }: { list: 'payments' | 'refunds'; params: 
       className={cn(CONTROL, 'gap-2 px-3.5 text-sm font-medium disabled:opacity-50')}
     >
       <Download size={15} aria-hidden="true" />
-      {state === 'failed' ? 'Alınmadı, yenidən yoxla' : 'CSV yüklə'}
+      {state === 'failed' ? 'Alınmadı, yenidən yoxla' : label}
     </button>
   )
 }
@@ -266,7 +274,15 @@ export function ListPage<Row, Summary>({
   /** Totals and tabs above the table */
   children: ReactNode
 }) {
-  const { list, params, query, page, setPage, text, setText } = state
+  const { list, params, query, page, setPage, perPage, setPerPage, text, setText } = state
+  const rows = query.data?.content ?? []
+  // Ticked rows belong to the filters they were ticked under; changing those clears them.
+  const [ticked, setTicked] = useState<{ key: string; ids: Set<number> }>({ key: state.key, ids: new Set() })
+  const ids = ticked.key === state.key ? ticked.ids : new Set<number>()
+  const setIds = (next: Set<number>) => setTicked({ key: state.key, ids: next })
+  const pageIds = rows.map(getRowId)
+  const allOnPage = pageIds.length > 0 && pageIds.every((id) => ids.has(id))
+  const exportable = list !== 'subscriptions'
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -301,22 +317,50 @@ export function ListPage<Row, Summary>({
           </button>
         </p>
       ) : (
-        <div className={cn('transition-opacity', query.isPlaceholderData && 'opacity-60')}>
+        <div className={cn('flex flex-col gap-5 transition-opacity', query.isPlaceholderData && 'opacity-60')}>
           <AdminDataTable
             storageKey={`dashboard-${list}-v2`}
             columns={columns}
-            rows={query.data?.content ?? []}
+            rows={rows}
             getRowId={getRowId}
             rowNote={rowNote}
             isLoading={query.isLoading}
             emptyTitle="Nəticə yoxdur"
             emptyDescription="Dövrü və ya filtrləri dəyişin."
+            selection={
+              exportable
+                ? {
+                    headerChecked: allOnPage,
+                    headerIndeterminate: !allOnPage && pageIds.some((id) => ids.has(id)),
+                    onToggleAll: () => {
+                      const next = new Set(ids)
+                      pageIds.forEach((id) => (allOnPage ? next.delete(id) : next.add(id)))
+                      setIds(next)
+                    },
+                    isRowSelected: (id) => ids.has(Number(id)),
+                    onToggleRow: (id) => {
+                      const next = new Set(ids)
+                      if (!next.delete(Number(id))) next.add(Number(id))
+                      setIds(next)
+                    },
+                  }
+                : undefined
+            }
+            selectedCount={ids.size}
+            selectedLabel={`${ids.size} ${list === 'refunds' ? 'geri qaytarma' : 'ödəniş'} seçildi`}
+            onClearSelection={() => setIds(new Set())}
+            selectionActions={
+              exportable ? (
+                <ExportButton list={list} params={{ ...params, ids: [...ids] }} label="Seçilənləri CSV yüklə" />
+              ) : undefined
+            }
           />
           <CustomerPagination
             total={query.data?.totalElements ?? 0}
             page={page}
-            perPage={PAGE_SIZE}
+            perPage={perPage}
             onChange={setPage}
+            onPerPageChange={setPerPage}
           />
         </div>
       )}
