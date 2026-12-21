@@ -1,6 +1,7 @@
 import { apiGet, apiPatch } from '@/lib/api/client'
 import type {
   PartnerLead,
+  PartnerLeadDetail,
   PartnerLeadFilterOptions,
   PartnerLeadListParams,
   PartnerLeadPage,
@@ -17,4 +18,8 @@ export function getPartnerLeadFilterOptions() {
 
 export function updatePartnerLead(id: number, body: PartnerLeadUpdateBody) {
   return apiPatch<PartnerLead>(`/api/v1/admin/partner-applications/${id}`, body)
+}
+
+export function getPartnerLead(id: number) {
+  return apiGet<PartnerLeadDetail>(`/api/v1/admin/partner-applications/${id}`)
 }

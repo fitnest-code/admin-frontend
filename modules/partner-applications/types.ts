@@ -50,3 +50,18 @@ export interface PartnerLeadUpdateBody {
   unassign?: boolean
   touched?: boolean
 }
+
+export interface PartnerLeadEvent {
+  type: 'CREATED' | 'STATUS' | 'ASSIGNEE'
+  /** STATUS: status name; ASSIGNEE: admin name (null = nobody). */
+  from: string | null
+  to: string | null
+  actorUserId: number | null
+  at: string
+}
+
+export interface PartnerLeadDetail {
+  lead: PartnerLead
+  /** Newest first; the last entry is CREATED. */
+  history: PartnerLeadEvent[]
+}

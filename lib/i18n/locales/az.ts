@@ -993,7 +993,7 @@ const az = {
     filterDate: "Tarix",
     colId: "ID",
     colCreated: "Daxilolma tarixi",
-    colGym: "Zal",
+    colGym: "Zal / Mağaza",
     colContact: "Əlaqədar şəxs",
     colPhone: "Telefon",
     colEmail: "Email",

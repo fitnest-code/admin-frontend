@@ -976,7 +976,7 @@ const ru: TranslationKeys = {
     filterDate: "Дата",
     colId: "ID",
     colCreated: "Получено",
-    colGym: "Зал",
+    colGym: "Зал / Магазин",
     colContact: "Контакт",
     colPhone: "Телефон",
     colEmail: "Email",

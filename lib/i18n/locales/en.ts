@@ -976,7 +976,7 @@ const en: TranslationKeys = {
     filterDate: "Date",
     colId: "ID",
     colCreated: "Received",
-    colGym: "Gym",
+    colGym: "Gym / Store",
     colContact: "Contact",
     colPhone: "Phone",
     colEmail: "Email",

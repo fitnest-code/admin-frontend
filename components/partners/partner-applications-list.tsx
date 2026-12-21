@@ -5,8 +5,8 @@ import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Search, UserCheck } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Check, ChevronDown, UserCheck } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Customer } from '@/components/dashboard/lists/list-page'
 import { cn } from '@/lib/utils'
@@ -15,7 +15,6 @@ import { useT } from '@/lib/i18n'
 import { useCustomersQuery } from '@/modules/customers'
 import {
   getPartnerLeads,
-  updatePartnerLead,
   usePartnerLeadFiltersQuery,
   usePartnerLeadsQuery,
   useUpdatePartnerLeadMutation,
@@ -28,7 +27,7 @@ import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin
 const FETCH_SIZE = 50
 const PER_PAGE_OPTIONS = [10, 20, 50]
 
-const STATUS_TONE: Record<PartnerLeadStatus, StatusTone> = {
+export const STATUS_TONE: Record<PartnerLeadStatus, StatusTone> = {
   NEW: 'info',
   CONTACTED_WAITING: 'violet',
   REJECTED: 'neutral',
@@ -37,7 +36,7 @@ const STATUS_TONE: Record<PartnerLeadStatus, StatusTone> = {
   CONTRACT_SIGNED: 'brand',
 }
 
-const STATUSES: PartnerLeadStatus[] = [
+export const STATUSES: PartnerLeadStatus[] = [
   'NEW',
   'CONTACTED_WAITING',
   'REJECTED',
@@ -56,11 +55,11 @@ type MenuPosition = {
   placement: 'bottom' | 'top'
 }
 
-function padId(id: number) {
+export function padId(id: number) {
   return String(id).padStart(7, '0')
 }
 
-function formatAzPhone(phone: string) {
+export function formatAzPhone(phone: string) {
   const digits = phone.replace(/\D/g, '')
   if (digits.length === 12 && digits.startsWith('994')) {
     return `+994 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10, 12)}`
@@ -68,7 +67,7 @@ function formatAzPhone(phone: string) {
   return phone
 }
 
-function formatDate(value: string | null | undefined) {
+export function formatDate(value: string | null | undefined) {
   if (!value) return '-'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '-'
@@ -123,7 +122,7 @@ function normalizeSearch(value: string): string | undefined {
   return trimmed
 }
 
-function useOutsideClose(
+export function useOutsideClose(
   open: boolean,
   refs: Array<React.RefObject<HTMLElement | null>>,
   onClose: () => void,
@@ -150,7 +149,7 @@ function useOutsideClose(
   }, [open, onClose, refs])
 }
 
-function useAnchoredMenu(
+export function useAnchoredMenu(
   open: boolean,
   anchorRef: React.RefObject<HTMLElement | null>,
   menuRef: React.RefObject<HTMLElement | null>,
@@ -385,7 +384,7 @@ function DateFilterDropdown({
   )
 }
 
-function statusLabel(status: PartnerLeadStatus, copy: ReturnType<typeof useT>['partnerApplications']) {
+export function statusLabel(status: PartnerLeadStatus, copy: ReturnType<typeof useT>['partnerApplications']) {
   if (status === 'NEW') return copy.statusNew
   if (status === 'CONTACTED_WAITING') return copy.statusContactedWaiting
   if (status === 'REJECTED') return copy.statusRejected
@@ -394,7 +393,7 @@ function statusLabel(status: PartnerLeadStatus, copy: ReturnType<typeof useT>['p
   return copy.statusContractSigned
 }
 
-function LeadStatusBadge({ status, label }: { status: PartnerLeadStatus; label: string }) {
+export function LeadStatusBadge({ status, label }: { status: PartnerLeadStatus; label: string }) {
   return (
     <div className="flex justify-center">
       <span className={statusBadgeClass(STATUS_TONE[status])} title={label}>
@@ -404,10 +403,22 @@ function LeadStatusBadge({ status, label }: { status: PartnerLeadStatus; label: 
   )
 }
 
-type Person = { id: number; name: string }
+/** Platform admins (ROLE_ADMIN): the only people an application can be given to. */
+export function usePlatformAdmins(): Person[] {
+  const query = useCustomersQuery({ page: 0, size: 100, roles: ['ROLE_ADMIN'] })
+  return useMemo(
+    () =>
+      (query.data?.items ?? [])
+        .map((person) => ({ id: person.id, name: person.fullName?.trim() || person.email?.trim() || `Admin ${person.id}` }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'az')),
+    [query.data?.items],
+  )
+}
+
+export type Person = { id: number; name: string }
 
 /** The platform admins to pick from, opened under `triggerRef`; "Təyin edilməyib" first. */
-function PeopleMenu({
+export function PeopleMenu({
   open,
   triggerRef,
   people,
@@ -453,12 +464,12 @@ function PeopleMenu({
 }
 
 /** "Kamal Paşayev" -> "KP". */
-function initials(name: string): string {
+export function initials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('az') ?? '').join('') || '?'
 }
 
 /** One admin to pick: initials tile, name and id; `null` is "Təyin olunmayıb". */
-function PersonOption({ person, selected, onClick, disabled }: { person: Person | null; selected: boolean; onClick: () => void; disabled?: boolean }) {
+export function PersonOption({ person, selected, onClick, disabled }: { person: Person | null; selected: boolean; onClick: () => void; disabled?: boolean }) {
   const t = useT()
   return (
     <button
@@ -501,118 +512,6 @@ function AssigneeCell({ lead }: { lead: PartnerLead }) {
   )
 }
 
-/** An application in full; status and responsible admin are changed here, each click saves. */
-function LeadDetail({
-  lead,
-  people,
-  saving,
-  onUpdate,
-  onClose,
-}: {
-  lead: PartnerLead
-  people: Person[]
-  saving: boolean
-  onUpdate: (body: Parameters<typeof updatePartnerLead>[1]) => void
-  onClose: () => void
-}) {
-  const t = useT()
-  const copy = t.partnerApplications
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLocaleLowerCase('az')
-  const shown = q ? people.filter((p) => p.name.toLocaleLowerCase('az').includes(q) || String(p.id).includes(q)) : people
-  const facts: [string, string][] = [
-    [copy.colContact, lead.contactName || '—'],
-    [copy.colPhone, formatAzPhone(lead.phone)],
-    [copy.colEmail, lead.email || '—'],
-    [copy.colActivity, lead.activity || '—'],
-    [copy.colCreated, formatDate(lead.createdAt)],
-    [copy.colLastContact, formatDate(lead.lastContactAt)],
-  ]
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="gap-0 overflow-hidden rounded-[12px] p-0 sm:max-w-[560px]">
-        <DialogHeader className="gap-1 border-b border-[#eef1f4] px-5 pt-5 pb-4 text-left">
-          <span className="text-[12.5px] tabular-nums text-[#64748b]">Müraciət #{padId(lead.id)}</span>
-          <DialogTitle className="text-[20px] leading-7 font-semibold text-[#14234b]">{lead.gymName}</DialogTitle>
-        </DialogHeader>
-
-        <div className="max-h-[70vh] overflow-y-auto">
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 border-b border-[#eef1f4] px-5 py-4">
-            {facts.map(([k, v]) => (
-              <div key={k} className="min-w-0">
-                <dt className="text-[12.5px] text-[#64748b]">{k}</dt>
-                <dd className="truncate text-sm text-[#0f172a]" title={v}>{v}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <section className="border-b border-[#eef1f4] px-5 py-4">
-            <h3 className="mb-2.5 text-[13px] font-semibold text-[#14234b]">{copy.colStatus}</h3>
-            <div role="radiogroup" aria-label={copy.colStatus} className="flex flex-wrap gap-2">
-              {STATUSES.map((item) => {
-                const on = item === lead.status
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    disabled={saving}
-                    onClick={() => { if (!on) onUpdate({ status: item }) }}
-                    className={cn(
-                      'inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] transition-colors disabled:opacity-60',
-                      on ? 'border-[#00B4CC] bg-[#00b4cc]/[0.08] font-medium text-[#0f172a]' : 'border-[#ECECED] text-[#475467] hover:border-[#cbd5e1]',
-                    )}
-                  >
-                    <span className={cn('size-2 shrink-0 rounded-[2px]', STATUS_DOT[STATUS_TONE[item]])} />
-                    {statusLabel(item, copy)}
-                    {on ? <Check size={14} className="text-[#00B4CC]" /> : null}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section className="px-5 py-4">
-            <h3 className="mb-2.5 text-[13px] font-semibold text-[#14234b]">{copy.colAssignee}</h3>
-            <div className="overflow-hidden rounded-[10px] border border-[#ECECED]">
-              {people.length > 6 ? (
-                <label className="flex items-center gap-2 border-b border-[#ECECED] px-3">
-                  <Search size={15} className="shrink-0 text-[#94a3b8]" />
-                  <input
-                    value={query}
-                    maxLength={100}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Ad və ya ID üzrə axtar"
-                    aria-label="Admin axtar"
-                    className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-[#94979C]"
-                  />
-                </label>
-              ) : null}
-              <div role="listbox" aria-label={copy.colAssignee} className="max-h-[260px] overflow-y-auto py-1">
-                {!q ? (
-                  <PersonOption person={null} selected={!lead.assigneeUserId} disabled={saving} onClick={() => { if (lead.assigneeUserId) onUpdate({ unassign: true }) }} />
-                ) : null}
-                {shown.map((person) => (
-                  <PersonOption
-                    key={person.id}
-                    person={person}
-                    selected={lead.assigneeUserId === person.id}
-                    disabled={saving}
-                    onClick={() => { if (lead.assigneeUserId !== person.id) onUpdate({ assigneeUserId: person.id, assigneeName: person.name }) }}
-                  />
-                ))}
-                {shown.length === 0 ? <p className="px-3 py-3 text-sm text-[#667085]">Admin tapılmadı</p> : null}
-              </div>
-            </div>
-          </section>
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** Selection bar action: give every selected lead to one admin. */
 function BulkAssign({ people, disabled, onPick }: { people: Person[]; disabled: boolean; onPick: (person: Person | null) => void }) {
   const [open, setOpen] = useState(false)
@@ -651,7 +550,6 @@ export function PartnerApplicationsList() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [isSelectingAll, setIsSelectingAll] = useState(false)
   const [isAssigning, setIsAssigning] = useState(false)
-  const [openLeadId, setOpenLeadId] = useState<number | null>(null)
 
   const debouncedSearch = useDebouncedValue(search.trim())
 
@@ -677,23 +575,13 @@ export function PartnerApplicationsList() {
     to: range.to,
   })
   const filtersQuery = usePartnerLeadFiltersQuery()
-  // Only platform admins can be responsible for an application.
-  const staffQuery = useCustomersQuery({ page: 0, size: 100, roles: ['ROLE_ADMIN'] })
   const updateMutation = useUpdatePartnerLeadMutation()
 
   const leads = leadsQuery.data?.items ?? []
   const total = leadsQuery.data?.total ?? 0
 
-  const people = useMemo<Person[]>(
-    () =>
-      (staffQuery.data?.items ?? [])
-        .map((person) => ({ id: person.id, name: person.fullName?.trim() || person.email?.trim() || `Admin ${person.id}` }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'az')),
-    [staffQuery.data?.items],
-  )
-
-  // The open window reads the row from the list, so it shows the saved value once the list refetches.
-  const openLead = leads.find((lead) => lead.id === openLeadId) ?? null
+  const router = useRouter()
+  const people = usePlatformAdmins()
 
   const allOnPage = leads.length > 0 && leads.every((lead) => selected.has(lead.id))
   const someOnPage = leads.some((lead) => selected.has(lead.id))
@@ -960,7 +848,7 @@ export function PartnerApplicationsList() {
           columns={columns}
           rows={leads}
           getRowId={(lead) => lead.id}
-          onRowClick={(lead) => setOpenLeadId(lead.id)}
+          onRowClick={(lead) => router.push(`/partners/applications/${lead.id}`)}
           isLoading={leadsQuery.isLoading}
           emptyTitle={hasActiveFilters ? copy.emptyFiltered : copy.empty}
           emptyDescription={hasActiveFilters ? copy.emptyFilteredDesc : copy.emptyDesc}
@@ -993,15 +881,6 @@ export function PartnerApplicationsList() {
 
       {updateMutation.isError ? <p className="text-sm text-[#C53434]">{copy.updateError}</p> : null}
 
-      {openLead ? (
-        <LeadDetail
-          lead={openLead}
-          people={people}
-          saving={updateMutation.isPending}
-          onUpdate={(body) => updateLead(openLead.id, body)}
-          onClose={() => setOpenLeadId(null)}
-        />
-      ) : null}
     </div>
   )
 }

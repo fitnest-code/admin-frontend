@@ -51,7 +51,7 @@ function formatDateTimeClean(val: string | null | undefined, fallback: string) {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function InfoList({ rows }: { rows: [string, React.ReactNode][] }) {
+export function InfoList({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <dl className="divide-y divide-[#f1f5f9]">
       {rows.map(([label, value]) => (
@@ -64,7 +64,7 @@ function InfoList({ rows }: { rows: [string, React.ReactNode][] }) {
   )
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+export function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5">
       <h2 className="text-[15px] font-semibold text-[#14234b]">{title}</h2>

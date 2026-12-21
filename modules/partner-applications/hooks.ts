@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/query-keys'
 import { useI18nStore } from '@/lib/i18n'
-import { getPartnerLeadFilterOptions, getPartnerLeads, updatePartnerLead } from './api'
+import { getPartnerLead, getPartnerLeadFilterOptions, getPartnerLeads, updatePartnerLead } from './api'
 import type { PartnerLeadListParams, PartnerLeadUpdateBody } from './types'
 
 export function usePartnerLeadsQuery(params?: PartnerLeadListParams) {
@@ -22,6 +22,15 @@ export function usePartnerLeadFiltersQuery() {
     queryKey: [...queryKeys.partnerApplications.filters, locale],
     queryFn: getPartnerLeadFilterOptions,
     staleTime: 30_000,
+  })
+}
+
+/** One application with its history; refreshed by any update (same key root). */
+export function usePartnerLeadQuery(id: number) {
+  return useQuery({
+    queryKey: [...queryKeys.partnerApplications.all, 'detail', id],
+    queryFn: () => getPartnerLead(id),
+    enabled: Number.isFinite(id) && id > 0,
   })
 }
 
