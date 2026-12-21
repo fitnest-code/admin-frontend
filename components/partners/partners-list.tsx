@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { Check, Eye, Search, ChevronDown, Bell, MessageSquare, Mail, Upload, Ban } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { StatusBadge } from '@/components/ui/status-badge'
+import { PartnerRoleBadge } from './partner-role'
 import { useT } from '@/lib/i18n'
 import { useCustomersQuery, type CustomerListItem } from '@/modules/customers'
 import { getAllUsers } from '@/modules/customers/api/customers.service'
@@ -26,12 +26,6 @@ const PARTNER_SORT_OPTIONS = [
 ] as const
 
 type PartnerSortValue = typeof PARTNER_SORT_OPTIONS[number]['value']
-
-function getRoleLabel(role?: string | null) {
-  if (role === 'ROLE_GYM_SUPER_ADMIN') return 'Super admin'
-  if (role === 'ROLE_GYM_ADMIN') return 'Admin'
-  return role || 'İstifadəçi'
-}
 
 function CustomCheckbox({
   checked,
@@ -230,7 +224,7 @@ export function PartnersList() {
           const isSuper = row.role === 'ROLE_GYM_SUPER_ADMIN'
           return (
             <div className="flex items-center">
-              <StatusBadge tone={isSuper ? 'brand' : 'neutral'}>{isSuper ? 'Super admin' : 'Admin'}</StatusBadge>
+              <PartnerRoleBadge superAdmin={isSuper} />
             </div>
           )
         },

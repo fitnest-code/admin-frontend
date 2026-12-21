@@ -9,6 +9,7 @@ import { ArrowLeft, UserCog, RefreshCw, Ban, Trash2, ShieldCheck, Bell, MessageS
 import { cn } from '@/lib/utils'
 import { apiGet } from '@/lib/api/client'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { PartnerRoleBadge } from './partner-role'
 import type { CustomerProfile } from '@/modules/customers'
 import { CUSTOMER_STATUS_TONE, getCustomerStatusLabel, normalizeCustomerStatus } from '../customers/list/customer-list-utils'
 import { PushModal, SmsModal, EmailModal, BlockModal } from '../customers/list/customer-message-modals'
@@ -90,10 +91,6 @@ function OpsBtn({ icon: Icon, label, onClick, danger }: { icon: React.ElementTyp
   )
 }
 
-function RoleBadge({ superAdmin }: { superAdmin: boolean }) {
-  return <StatusBadge tone={superAdmin ? 'brand' : 'neutral'}>{superAdmin ? 'Super admin' : 'Admin'}</StatusBadge>
-}
-
 export function PartnerDetail({ customer: initialCustomer }: { customer: CustomerProfile }) {
   const router = useRouter()
   const t = useT()
@@ -153,7 +150,7 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
           </span>
           <h1 className="truncate text-lg font-semibold text-[#14234b]" title={fullName}>{fullName}</h1>
           <StatusBadge tone={CUSTOMER_STATUS_TONE[status]}>{getCustomerStatusLabel(status, t.lists)}</StatusBadge>
-          {gymsQuery.isLoading ? null : <RoleBadge superAdmin={superAdmin} />}
+          {gymsQuery.isLoading ? null : <PartnerRoleBadge superAdmin={superAdmin} />}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setBlockOpen(true)} className="fn-control is-danger">
@@ -177,7 +174,7 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
               <InfoList
                 rows={[
                   [t.details.userId, <span key="id" className="tabular-nums">{customer.id}</span>],
-                  [t.details.role, gymsQuery.isLoading ? <span key="role" className="text-[#94a3b8]">…</span> : <RoleBadge key="role" superAdmin={superAdmin} />],
+                  [t.details.role, gymsQuery.isLoading ? <span key="role" className="text-[#94a3b8]">…</span> : <PartnerRoleBadge key="role" superAdmin={superAdmin} />],
                   [t.details.phoneNumber, val(customer.phoneNumber)],
                   [t.details.email, val(customer.email)],
                   [t.details.birthDate, val(customer.birthDate)],
@@ -206,7 +203,7 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
                         className="group flex h-11 items-center gap-3 rounded-[6px] border border-[#e6ebf0] px-3 transition-colors hover:border-[#00b4cc] hover:bg-[#00b4cc]/[0.04]"
                       >
                         <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#14234b]">{gym.gymName}</span>
-                        <RoleBadge superAdmin={isSuperRole(gym.role)} />
+                        <PartnerRoleBadge superAdmin={isSuperRole(gym.role)} />
                         <ChevronRight size={16} className="shrink-0 text-[#94a3b8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#00b4cc]" />
                       </Link>
                     </li>
