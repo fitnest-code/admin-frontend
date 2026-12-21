@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { SectionTabs } from '@/components/ui/section-tabs'
 import { TableEmptyState } from '@/components/ui/admin-data-table'
-import { Plus, Pencil, Trash2, Loader2, ChevronDown, ChevronUp, Search, HelpCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
 import { useFAQs, FAQ, FAQCategory } from "@/lib/query/faq-query";
 import { useT, useI18nStore } from "@/lib/i18n";
 import { ConfirmDeleteModal } from "../gyms/modals/confirm-delete-modal";
@@ -153,18 +154,12 @@ export default function FaqPage() {
             {/* Filters Row */}
             <div className="w-full flex flex-col md:flex-row gap-4 items-center justify-between">
               <div className="w-full md:w-auto flex flex-wrap items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative flex-1 md:w-[260px]">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    maxLength={100}
-                    onChange={(e) => { setSearchQuery(e.target.value); setFaqPage(1); }}
-                    placeholder={t.common.search + "..."}
-                    className="w-full h-[40px] pl-9 pr-4 rounded-xl bg-[#fafafa] border border-[#ececed] text-[13px] sm:text-[14px] font-medium outline-none focus:border-[#00b4cc] transition-colors text-black"
-                  />
-                </div>
+                <ListSearch
+                  value={searchQuery}
+                  onChange={(value) => { setSearchQuery(value); setFaqPage(1); }}
+                  placeholder={t.common.search}
+                  className="md:max-w-[260px]"
+                />
 
                 {/* Category Dropdown Filter */}
                 <select

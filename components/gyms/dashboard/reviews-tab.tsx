@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { ListSearch } from '@/components/ui/list-toolbar'
 import Image from "next/image";
-import { Loader2, Search, ChevronDown, Star, X } from "lucide-react";
+import { Loader2, ChevronDown, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusBadgeClass, type StatusTone } from '@/components/ui/status-badge'
 import { useGymStore } from "@/lib/store/gym-store";
@@ -209,16 +210,7 @@ export function ReviewsTab({ allGyms = false }: { allGyms?: boolean }) {
     <div className="flex flex-col gap-6 py-2 font-sans text-black">
       {/* Search & Filters */}
       <div className="flex items-center gap-6">
-        <div className="flex-1 h-[40px] bg-white border border-[#ececed] rounded-lg flex items-center px-4 gap-3 shadow-sm focus-within:border-[#00B4CC] transition-colors">
-          <Search size={18} className="text-slate-400" />
-          <input 
-            type="text" 
-            placeholder={allGyms ? "Şərh, zal adı və ya rəy ID" : "Şərh və ya rəy ID"} 
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 bg-transparent outline-none text-[13px] text-[#94979c]"
-          />
-        </div>
+        <ListSearch value={search} onChange={setSearch} placeholder={allGyms ? "Şərh, zal adı və ya rəy ID" : "Şərh və ya rəy ID"} />
 
         {/* Status Dropdown */}
         <div className="relative">

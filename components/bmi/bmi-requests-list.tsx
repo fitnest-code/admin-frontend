@@ -1,10 +1,10 @@
 'use client'
 
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import { useCustomersQuery } from '@/modules/customers'
@@ -436,15 +436,7 @@ export function BmiRequestsList() {
       </div>
 
       <div className="flex flex-col flex-wrap gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex h-10 min-w-[240px] max-w-[381px] flex-1 items-center gap-3 rounded-lg border border-[#ECECED] bg-white px-6">
-          <Image src="/admin-panel-icons/search-normal.svg" width={24} height={24} alt="" className="shrink-0" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={copy.searchPlaceholder}
-            className="h-full w-full bg-transparent text-sm text-black outline-none placeholder:text-[#94979C]"
-          />
-        </div>
+        <ListSearch value={search} onChange={setSearch} placeholder={copy.searchPlaceholder} className="max-w-[381px]" />
         <div className="flex flex-wrap gap-4">
           <FilterDropdown
             label={copy.filterStatus}

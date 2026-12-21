@@ -1,10 +1,10 @@
 'use client'
 
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { Check, Eye, Search, ChevronDown, Bell, MessageSquare, Mail, Upload, Ban } from 'lucide-react'
+import { Check, Eye, ChevronDown, Bell, MessageSquare, Mail, Upload, Ban } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PartnerRoleBadge } from './partner-role'
 import { useT } from '@/lib/i18n'
@@ -264,18 +264,14 @@ export function PartnersList() {
 
       {/* Search and Sort */}
       <div className="flex flex-wrap items-center justify-between gap-4 w-full">
-        <div className="relative flex-1 min-w-[280px]">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
-            }}
-            placeholder="ID, Ad/Soyad , Email , Telefon üzrə axtarış....."
-            className="h-[40px] w-full rounded-lg border border-border bg-card pl-11 pr-4 text-sm font-medium outline-none focus:border-[#00B4CC] transition-all duration-200 shadow-sm"
-          />
-        </div>
+        <ListSearch
+          value={search}
+          onChange={(value) => {
+            setSearch(value)
+            setPage(1)
+          }}
+          placeholder="ID, Ad/Soyad , Email , Telefon üzrə axtarış....."
+        />
         <div className="flex items-center gap-3">
           <SortDropdown value={sortBy} onChange={(val) => {
             setSortBy(val)

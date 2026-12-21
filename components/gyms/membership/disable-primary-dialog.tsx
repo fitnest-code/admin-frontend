@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ListSearch } from '@/components/ui/list-toolbar'
 import {
   AlertTriangle,
-  Search,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -187,17 +187,7 @@ export function DisablePrimaryDialog({
           )}
           <div className={styles.heading} style={{ marginBottom: 0 }}>
             <h3 className="text-sm font-semibold">{c.subscribers}</h3>
-            <label className={styles.inline}>
-              <Search size={15} />
-              <input
-                className={styles.input}
-                value={search}
-                maxLength={100}
-                placeholder={c.search}
-                aria-label={c.search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
+            <ListSearch value={search} onChange={setSearch} placeholder={c.search} className="max-w-[260px]" />
           </div>
           {subscribers.isPending ? (
             <Busy text={c.loading} />

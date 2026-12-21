@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { X, Search, Check, Plus, Loader2 } from "lucide-react";
+import { ListSearch } from '@/components/ui/list-toolbar'
+import { X, Check, Plus, Loader2 } from "lucide-react";
 import { useSupportedServicesPage, useCreateSupportedService } from "@/lib/query/gym-query";
 import { useGymStore } from "@/lib/store/gym-store";
 import { toast } from "sonner";
@@ -78,17 +79,7 @@ export function ServiceSelectorModal({
 
         {/* Search */}
         <div className="px-6 py-4 border-b bg-slate-50">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text" 
-              placeholder="Xidmət axtar..."
-              value={search}
-              maxLength={100}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#00B4D8] transition-all bg-white"
-            />
-          </div>
+          <ListSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Xidmət axtar" />
         </div>
 
         {/* List */}

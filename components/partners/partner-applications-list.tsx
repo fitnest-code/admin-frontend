@@ -1,11 +1,11 @@
 ﻿'use client'
 
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
-import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { statusBadgeClass, STATUS_DOT, type StatusTone } from '@/components/ui/status-badge'
 import { useT } from '@/lib/i18n'
@@ -808,16 +808,7 @@ export function PartnerApplicationsList() {
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col flex-wrap gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="flex h-10 min-w-[240px] max-w-[420px] flex-1 items-center gap-3 rounded-lg border border-[#ECECED] bg-white px-5">
-            <Image src="/admin-panel-icons/search-normal.svg" width={24} height={24} alt="" className="shrink-0" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={copy.searchPlaceholder}
-              aria-label={copy.searchPlaceholder}
-              className="h-full w-full bg-transparent text-sm text-black outline-none placeholder:text-[#94979C]"
-            />
-          </div>
+          <ListSearch value={search} onChange={setSearch} placeholder={copy.searchPlaceholder} className="max-w-[420px]" />
 
           <div className="flex flex-wrap gap-3">
             <FilterDropdown

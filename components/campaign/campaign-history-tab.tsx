@@ -1,6 +1,7 @@
 'use client'
 
 import { downloadBlob } from '@/lib/download'
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useCallback, useState } from 'react'
 import Image from 'next/image'
@@ -109,22 +110,7 @@ export function CampaignHistoryTab() {
 
       <div className="flex flex-col sm:flex-row gap-4 w-full items-start sm:items-center justify-between">
         <form onSubmit={handleSearch} className="flex-1 w-full sm:w-auto">
-          <div className="w-full sm:w-[340px] h-10 px-5 bg-white rounded-lg border border-[#ECECED] flex items-center gap-3">
-            <Image
-              src="/admin-panel-icons/search-normal.svg"
-              alt="search"
-              width={22}
-              height={22}
-              className="object-contain flex-shrink-0"
-            />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder={c.filters.searchPlaceholder}
-              className="flex-1 bg-transparent text-black text-[14px] font-normal leading-[18px] placeholder:text-[#94979C] outline-none"
-            />
-          </div>
+          <ListSearch value={searchInput} onChange={setSearchInput} placeholder={c.filters.searchPlaceholder} className="sm:max-w-[340px]" />
         </form>
 
         <div className="flex flex-wrap gap-3 w-full sm:w-auto">

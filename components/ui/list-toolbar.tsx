@@ -5,10 +5,10 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 
-/** The list pages' search box (same look as the customers list). */
-export function ListSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+/** The one search box of the admin: lists, tabs, dialogs. `className` only sizes it (e.g. a max width). */
+export function ListSearch({ value, onChange, placeholder, className }: { value: string; onChange: (value: string) => void; placeholder: string; className?: string }) {
   return (
-    <div className="relative min-w-[240px] flex-1">
+    <div className={cn('relative min-w-[240px] flex-1', className)}>
       <Search size={16} className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
       <input
         type="search"

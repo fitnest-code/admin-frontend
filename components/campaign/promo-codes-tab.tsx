@@ -1,8 +1,9 @@
 'use client'
 
 import { TableEmptyState } from '@/components/ui/admin-data-table'
+import { ListSearch } from '@/components/ui/list-toolbar'
 import { FormEvent, useEffect, useState } from 'react'
-import { Search, Plus, X, Users, TicketPercent, CalendarDays } from 'lucide-react'
+import { Plus, X, Users, TicketPercent, CalendarDays } from 'lucide-react'
 import { useSubscriptionPackages } from '@/lib/query/use-subscription-packages'
 import {
   type PromoCampaignStatus,
@@ -60,7 +61,7 @@ export function PromoCodesTab({ createRequested = false, onCreateOpenChange }: {
 
       <section className="rounded-xl border border-[#ECECED] bg-white p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative min-w-0 flex-1 lg:max-w-md"><Search className="absolute left-3 top-3 text-[#94979C]" size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Kampaniya adı və ya promo kod üzrə axtar" className="h-11 w-full rounded-lg border border-[#ECECED] pl-10 pr-3 text-sm outline-none focus:border-[#00B4CC]" /></div>
+          <ListSearch value={search} onChange={setSearch} placeholder="Kampaniya adı və ya promo kod üzrə axtar" className="lg:max-w-md" />
           <div className="flex flex-wrap gap-2">
             <select value={status ?? ''} onChange={(e) => setStatus((e.target.value || undefined) as PromoCampaignStatus | undefined)} className="h-11 rounded-lg border border-[#ECECED] bg-white px-3 text-sm"><option value="">Bütün statuslar</option>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
             <button type="button" onClick={() => { setSearch(''); setStatus(undefined) }} className="h-11 rounded-lg border border-[#ECECED] px-4 text-sm">Təmizlə</button>

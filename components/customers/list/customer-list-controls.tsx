@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { ListSearch } from '@/components/ui/list-toolbar'
+import { Check, ChevronDown } from 'lucide-react'
 import { HourglassIcon, SnowIcon, UserCheck01Icon, UserGroupIcon, UserRemove01Icon, UserTime01Icon } from '@hugeicons/core-free-icons'
 import { StatCard } from '@/components/ui/stat-card'
 import { cn } from '@/lib/utils'
@@ -207,15 +208,11 @@ export function CustomerFilters({
   const locale = useI18nStore((state) => state.locale)
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 w-full">
-      <div className="relative flex-1 min-w-[280px]">
-        <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={t.lists.searchPlaceholder}
-          className="h-[40px] w-full rounded-lg border border-border bg-card pl-11 pr-4 text-sm font-medium outline-none focus:border-[#00B4CC] transition-all duration-200 shadow-sm"
-        />
-      </div>
+      <ListSearch
+        value={search}
+        onChange={onSearchChange}
+        placeholder={t.lists.searchPlaceholder}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <FilterMenu
           label={t.lists.filterPackages}
