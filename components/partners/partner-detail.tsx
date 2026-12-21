@@ -37,6 +37,9 @@ const CUSTOMER_TABS = [
 /** A gym the partner runs, with the role picked for them there. */
 type PartnerGym = { adminId: number; gymId: number; gymName: string; role: string }
 
+const formatCoin = (value: number | null | undefined) =>
+  value === null || value === undefined || Number.isNaN(Number(value)) ? '0' : new Intl.NumberFormat('az-AZ', { maximumFractionDigits: 2 }).format(Number(value))
+
 const isSuperRole = (role?: string | null) => role?.trim().toLowerCase() === 'super admin'
 
 function formatDateTimeClean(val: string | null | undefined, fallback: string) {
@@ -128,7 +131,8 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
   const superAdmin = gyms.length > 0 ? gyms.some((g) => isSuperRole(g.role)) : customer.role === 'ROLE_GYM_SUPER_ADMIN'
 
   const none = <span className="text-[#94a3b8]">{t.details.noData}</span>
-  const val = (v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? none : String(v))
+  const val = (v: string | number | null | undefined, suffix?: string) =>
+    v === null || v === undefined || v === '' ? none : suffix ? `${v} ${suffix}` : String(v)
   const self = [{ id: customer.id, fullName, email: customer.email, phoneNumber: customer.phoneNumber }]
 
   return (
@@ -176,7 +180,11 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
                   [t.details.role, gymsQuery.isLoading ? <span key="role" className="text-[#94a3b8]">…</span> : <RoleBadge key="role" superAdmin={superAdmin} />],
                   [t.details.phoneNumber, val(customer.phoneNumber)],
                   [t.details.email, val(customer.email)],
+                  [t.details.birthDate, val(customer.birthDate)],
+                  [t.details.goal, val(customer.goal === 'N/A' ? null : customer.goal)],
+                  [t.details.coinBalance, <span key="coin" className="font-medium tabular-nums text-[#00808f]">{formatCoin(customer.coinBalance)}</span>],
                   [t.details.registrationDate, customer.registeredAt ? formatDateTimeClean(customer.registeredAt, '') : none],
+                  [t.details.platform, val(customer.platform)],
                 ]}
               />
             </Card>
@@ -205,6 +213,15 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
                   ))}
                 </ul>
               )}
+            </Card>
+            <Card title={t.details.bodyMetrics}>
+              <InfoList
+                rows={[
+                  [t.details.height, val(customer.height, 'cm')],
+                  [t.details.weight, val(customer.weight, 'kg')],
+                  [t.details.bmi, val(customer.bmi)],
+                ]}
+              />
             </Card>
           </div>
 

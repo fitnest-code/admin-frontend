@@ -8,8 +8,9 @@ import { toCsv } from '@/lib/csv'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { CountBone } from '../customer-skeletons'
 import { ListSearch, SortMenu } from '@/components/ui/list-toolbar'
-import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { AdminDataTable, TableEmptyState, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { AlertCircle } from 'lucide-react'
 import { useCustomerQrHistoryQuery } from '@/modules/customers/hooks/use-customers-query'
 import type { QrHistoryItem } from '@/modules/customers/types/customer.types'
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
@@ -132,10 +133,13 @@ export function AccessTab({ userId }: { userId: string }) {
       </div>
 
       {isError ? (
-        <div className="flex flex-col items-center gap-3 rounded-[8px] border border-dashed border-[#d6dde4] bg-[#fafbfc] px-4 py-10 text-center text-[13px] text-[#64748b]">
-          Giriş tarixçəsi yüklənmədi.
-          <button type="button" className="fn-control" onClick={() => refetch()}>Yenidən yoxla</button>
-        </div>
+        <TableEmptyState
+          icon={AlertCircle}
+          title="Giriş tarixçəsi yüklənmədi"
+          description="Bir az sonra yenidən yoxlayın."
+          action={<button type="button" className="fn-control" onClick={() => refetch()}>Yenidən yoxla</button>}
+          className="rounded-[12px] border border-[#ececed] bg-white"
+        />
       ) : (
         <AdminDataTable
           storageKey="customer-access-v3"
@@ -162,7 +166,7 @@ export function AccessTab({ userId }: { userId: string }) {
             </button>
           }
           isLoading={isLoading}
-          emptyTitle={query ? 'Axtarışa uyğun giriş tapılmadı.' : 'Bu müştərinin QR skanı yoxdur.'}
+          emptyTitle={query ? 'Axtarışa uyğun giriş tapılmadı.' : 'QR skan yoxdur'}
         />
       )}
 

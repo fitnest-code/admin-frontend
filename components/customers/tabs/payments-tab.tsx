@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import { DateTimeCell } from '@/components/ui/date-time-cell'
-import { Check, Copy, Download } from 'lucide-react'
+import { AlertCircle, Check, Copy, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { CountBone } from '../customer-skeletons'
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
-import { AdminDataTable, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
+import { AdminDataTable, TableEmptyState, type AdminDataTableColumn } from '@/components/ui/admin-data-table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PaymentId } from '@/components/payments/payment-id'
 import { PaymentMethod, paymentMethodName } from '@/components/payments/payment-method'
@@ -136,10 +136,13 @@ export function PaymentsTab({ userId }: { userId: string }) {
       </div>
 
       {isError ? (
-        <div className="flex flex-col items-center gap-3 rounded-[8px] border border-dashed border-[#d6dde4] bg-[#fafbfc] px-4 py-10 text-center text-[13px] text-[#64748b]">
-          Ödəniş məlumatları yüklənmədi.
-          <button type="button" className="fn-control" onClick={() => refetch()}>Yenidən yoxla</button>
-        </div>
+        <TableEmptyState
+          icon={AlertCircle}
+          title="Ödəniş məlumatları yüklənmədi"
+          description="Bir az sonra yenidən yoxlayın."
+          action={<button type="button" className="fn-control" onClick={() => refetch()}>Yenidən yoxla</button>}
+          className="rounded-[12px] border border-[#ececed] bg-white"
+        />
       ) : (
         <AdminDataTable
           storageKey="customer-payments-v4"
@@ -167,7 +170,7 @@ export function PaymentsTab({ userId }: { userId: string }) {
             </button>
           }
           isLoading={isLoading}
-          emptyTitle="Bu müştərinin ödənişi yoxdur."
+          emptyTitle="Ödəniş yoxdur"
         />
       )}
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Minus, Pencil, Plus, ShieldOff, Snowflake } from 'lucide-react'
+import { AlertCircle, Minus, Pencil, Plus, ShieldOff, Snowflake } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCustomerCurrentSubscriptionQuery,
@@ -223,8 +223,9 @@ export function SubscriptionTab({ userId }: { userId: string }) {
           <h2 className="text-[15px] font-semibold text-[#14234b]">Abunəlik</h2>
           {none ? (
             <EmptyBox
-              icon={<ShieldOff size={28} />}
-              text="Bu müştərinin aktiv abunəliyi yoxdur."
+              icon={<ShieldOff strokeWidth={1.75} />}
+              text="Aktiv abunəlik yoxdur"
+              description="Abunəlik təyin edildikdə burada görünəcək."
               action={isAdmin ? (
                 <button type="button" onClick={() => setAssignOpen(true)} className={PRIMARY_BUTTON}>
                   <Plus size={16} /> Abunəlik təyin et
@@ -233,7 +234,9 @@ export function SubscriptionTab({ userId }: { userId: string }) {
             />
           ) : (
             <EmptyBox
-              text="Abunəlik məlumatı yüklənmədi."
+              icon={<AlertCircle strokeWidth={1.75} />}
+              text="Abunəlik məlumatı yüklənmədi"
+              description="Bir az sonra yenidən yoxlayın."
               action={<button type="button" onClick={() => refetch()} className={SECONDARY_BUTTON}>Yenidən yoxla</button>}
             />
           )}

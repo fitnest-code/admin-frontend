@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SectionTabs } from '@/components/ui/section-tabs'
+import { TableEmptyState } from '@/components/ui/admin-data-table'
 import { Plus, Pencil, Trash2, Loader2, ChevronDown, ChevronUp, Search, HelpCircle } from "lucide-react";
 import { useFAQs, FAQ, FAQCategory } from "@/lib/query/faq-query";
 import { useT, useI18nStore } from "@/lib/i18n";
@@ -201,9 +202,7 @@ export default function FaqPage() {
                 <Loader2 className="animate-spin text-[#00B5D1]" size={36} />
               </div>
             ) : filteredFaqs.length === 0 ? (
-              <div className="w-full text-center py-20 text-gray-500 border border-dashed border-[#ececed] rounded-xl">
-                {t.common.noData}
-              </div>
+              <TableEmptyState icon={HelpCircle} title={t.common.noData} className="w-full" />
             ) : (
               <div className="w-full flex flex-col gap-3">
                 {filteredFaqs.map((faq: FAQ) => {
@@ -313,9 +312,7 @@ export default function FaqPage() {
                 <Loader2 className="animate-spin text-[#00B5D1]" size={36} />
               </div>
             ) : !categories || categories.length === 0 ? (
-              <div className="w-full text-center py-20 text-gray-500 border border-dashed border-[#ececed] rounded-xl">
-                {t.common.noData}
-              </div>
+              <TableEmptyState icon={HelpCircle} title={t.common.noData} className="w-full" />
             ) : (
               <div className="w-full border border-[#ececed] rounded-xl overflow-hidden shadow-sm">
                 <div className="grid grid-cols-[80px_64px_1fr_120px] items-center gap-3 bg-[#00b4cc]/10 px-4 py-3 border-b border-[#ececed]">

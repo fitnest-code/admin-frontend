@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { AlertCircle, Inbox, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -75,12 +75,16 @@ export function Field({ label, required, error, hint, children, className }: { l
 }
 
 /** A dashed box for "nothing added yet". */
-export function EmptyBox({ icon, text, action }: { icon?: ReactNode; text: string; action?: ReactNode }) {
+/** Nothing here yet: the same view as an empty table (round icon, title, a line under it, an action). */
+export function EmptyBox({ icon, text, description, action }: { icon?: ReactNode; text: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-[6px] border border-dashed border-[#d6dde4] bg-[#fafbfc] px-6 py-10 text-center">
-      {icon ? <span className="text-[#94a3b8]">{icon}</span> : null}
-      <p className="text-[13px] text-[#64748b]">{text}</p>
-      {action}
+    <div className="flex flex-col items-center gap-1.5 px-6 py-14 text-center">
+      <span aria-hidden className="mb-2 flex size-11 items-center justify-center rounded-full bg-[#f1f5f9] text-[#64748b] [&>svg]:size-5">
+        {icon ?? <Inbox strokeWidth={1.75} />}
+      </span>
+      <p className="text-[15px] font-semibold text-[#0f172a]">{text}</p>
+      {description ? <p className="max-w-sm text-sm text-[#64748b]">{description}</p> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   )
 }

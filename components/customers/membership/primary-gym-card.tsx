@@ -1,7 +1,7 @@
 "use client";
 
 import { StatusBadge } from '@/components/ui/status-badge'
-import { AdminDataTable } from '@/components/ui/admin-data-table'
+import { AdminDataTable, TableEmptyState } from '@/components/ui/admin-data-table'
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PrimaryGymSkeleton } from "../customer-skeletons";
@@ -159,7 +159,7 @@ function ChangePrimaryDialog({ userId, current, onClose }: { userId: string; cur
                 );
               })
             ) : (
-              <div className="flex flex-1 items-center justify-center rounded-[6px] border border-dashed border-[#d6dde4] bg-[#fafbfc] text-[13px] text-[#64748b]">{c.noGyms}</div>
+              <TableEmptyState icon={MapPin} title={c.noGyms} className="flex-1 justify-center py-8" />
             )}
           </div>
 
