@@ -6,7 +6,9 @@ import { Loader2, Search, ChevronDown, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusBadgeClass, type StatusTone } from '@/components/ui/status-badge'
 import { useGymStore } from "@/lib/store/gym-store";
-import { useGymReviews, useApproveReview, useRejectReview } from "@/lib/query/gym-query";
+import Link from "next/link";
+import { useGymReviews, useAllReviews, useApproveReview, useRejectReview } from "@/lib/query/gym-query";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { format } from "date-fns";
 import { az } from "date-fns/locale";
 import { SuccessAnimationModal } from "@/components/ui/success-animation-modal";
@@ -17,6 +19,11 @@ const STATUS_OPTIONS = [
   { key: "ACCEPTED", label: "Təsdiq edilmiş", color: "#166728" },
   { key: "PENDING", label: "Gözləmədə", color: "#3b82f6" },
   { key: "REJECTED", label: "Rədd edilmiş", color: "#ff5255" },
+];
+
+const GYM_SORT_OPTIONS = [
+  { key: "gym_asc", label: "Zal : A-Z" },
+  { key: "gym_desc", label: "Zal : Z-A" },
 ];
 
 const SORT_OPTIONS = [
@@ -61,8 +68,11 @@ function normalizeReviewStatus(status: unknown): "PENDING" | "ACCEPTED" | "REJEC
   return "";
 }
 
-export function ReviewsTab() {
+/** One gym's reviews (gym page), or with `allGyms` every gym's, with a Zal column (Rəylər page). */
+export function ReviewsTab({ allGyms = false }: { allGyms?: boolean }) {
   const { gymId } = useGymStore();
+  const [pageSize, setPageSize] = useState(10);
+  const sortOptions = allGyms ? [...SORT_OPTIONS, ...GYM_SORT_OPTIONS] : SORT_OPTIONS;
   const [status, setStatus] = useState<string>("");
   const [sort, setSort] = useState<string>("newest");
   const [page, setPage] = useState(1);
@@ -84,13 +94,13 @@ export function ReviewsTab() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: reviewsData, isLoading } = useGymReviews(gymId, { 
-    status, 
-    search: debouncedSearch,
-    page, 
-    pageSize: 10,
-    sort 
-  });
+  // A new filter starts from the first page.
+  useEffect(() => setPage(1), [status, debouncedSearch, sort]);
+
+  const params = { status, search: debouncedSearch, page, pageSize, sort };
+  const gymReviews = useGymReviews(allGyms ? null : gymId, params);
+  const allReviews = useAllReviews(params, allGyms);
+  const { data: reviewsData, isLoading } = allGyms ? allReviews : gymReviews;
 
   const { mutate: approve, isPending: isApproving } = useApproveReview();
   const { mutate: reject, isPending: isRejecting } = useRejectReview();
@@ -158,6 +168,23 @@ export function ReviewsTab() {
           </span>
         ),
       },
+      ...(allGyms
+        ? [{
+            id: "gym",
+            label: "Zal",
+            defaultWidth: 200,
+            minWidth: 120,
+            maxWidth: 320,
+            render: (review: any) =>
+              review.gym_id ? (
+                <Link href={`/gyms/${review.gym_id}`} onClick={(e) => e.stopPropagation()} className="block truncate hover:text-[#00a3b8] hover:underline" title={review.gym_name ?? ""}>
+                  {review.gym_name ?? "—"}
+                </Link>
+              ) : (
+                <span className="text-[#94a3b8]">—</span>
+              ),
+          } satisfies AdminDataTableColumn<any>]
+        : []),
       {
         id: "status",
         label: "Status",
@@ -175,7 +202,7 @@ export function ReviewsTab() {
         },
       },
     ],
-    [],
+    [allGyms],
   );
 
   return (
@@ -186,7 +213,7 @@ export function ReviewsTab() {
           <Search size={18} className="text-slate-400" />
           <input 
             type="text" 
-            placeholder="Ad, soyad və ya şərh" 
+            placeholder={allGyms ? "Şərh, zal adı və ya rəy ID" : "Şərh və ya rəy ID"} 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 bg-transparent outline-none text-[13px] text-[#94979c]"
@@ -233,7 +260,7 @@ export function ReviewsTab() {
             className="h-[40px] w-[180px] bg-white border border-[#ececed] rounded-lg flex items-center justify-between px-4 cursor-pointer hover:border-[#00B4CC] transition-all shadow-sm"
           >
             <span className="text-[13px] font-medium truncate">
-              {SORT_OPTIONS.find(o => o.key === sort)?.label || "Sırala"}
+              {sortOptions.find(o => o.key === sort)?.label || "Sırala"}
             </span>
             <ChevronDown size={16} className={cn("text-slate-400 transition-transform flex-shrink-0", isOpenSort && "rotate-180")} />
           </div>
@@ -241,7 +268,7 @@ export function ReviewsTab() {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setIsOpenSort(false)} />
               <div className="absolute top-full left-0 mt-2 w-full bg-white border border-[#ececed] rounded-xl shadow-xl flex flex-col p-3 gap-1 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
-                {SORT_OPTIONS.map((opt) => (
+                {sortOptions.map((opt) => (
                   <button 
                     key={opt.key}
                     onClick={() => {
@@ -267,6 +294,15 @@ export function ReviewsTab() {
         isLoading={isLoading}
         emptyTitle="Rəy tapılmadı"
         onRowClick={(review) => setSelectedReview(review)}
+      />
+
+      <TablePagination
+        total={reviewsData?.total ?? 0}
+        page={page}
+        perPage={pageSize}
+        perPageOptions={[10, 25, 50, 100]}
+        onChange={setPage}
+        onPerPageChange={(n) => { setPageSize(n); setPage(1); }}
       />
 
       {/* Review Detail Modal (Container UI) */}
@@ -322,6 +358,13 @@ export function ReviewsTab() {
                      </div>
                   </div>
                </div>
+
+               {allGyms && selectedReview.gym_name ? (
+                 <div className="flex flex-col items-start gap-1.5">
+                   <span className="text-[14px] font-medium text-[#364153]">Zal</span>
+                   <Link href={`/gyms/${selectedReview.gym_id}`} className="text-[16px] font-medium leading-[24px] text-black hover:text-[#00a3b8] hover:underline">{selectedReview.gym_name}</Link>
+                 </div>
+               ) : null}
 
                {/* Comment Row */}
                <div className="flex flex-col items-start gap-1.5 w-full">

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost, apiDelete, apiPut, apiPatch } from "@/lib/api/client"
 import { useI18nStore } from '@/lib/i18n' 
 import { 
@@ -574,6 +574,22 @@ export function useGymReviews(gymId: number | string | null | undefined, params?
       return apiGet<any>(`/admin/gyms/${normalizedGymId}/reviews?${searchParams.toString()}`)
     },
     enabled: !!gymId,
+  })
+}
+
+/** Every gym's reviews (Rəylər page); same key root as one gym's, so approve/reject refresh both. */
+export function useAllReviews(params: { status?: string, search?: string, page: number, pageSize: number, sort?: string }, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['gym-reviews', 'all', params],
+    queryFn: () => {
+      const searchParams = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize) })
+      if (params.status) searchParams.append('status', params.status)
+      if (params.search) searchParams.append('search', params.search)
+      if (params.sort) searchParams.append('sort', params.sort)
+      return apiGet<any>(`/admin/gyms/reviews?${searchParams.toString()}`)
+    },
+    placeholderData: keepPreviousData,
   })
 }
 

@@ -18,6 +18,7 @@ import {
   Layers01Icon,
   LibraryIcon,
   Settings02Icon,
+  StarIcon,
   Store01Icon,
   Target02Icon,
   TicketStarIcon,
@@ -74,14 +75,9 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: Building06Icon,
     items: [
       { key: "gyms", labelKey: "gyms", icon: Dumbbell01Icon, href: "/gyms" },
-      { key: "stores", labelKey: "stores", icon: Store01Icon, href: "/stores" },
-    ],
-  },
-  {
-    key: "partnerships",
-    icon: Agreement02Icon,
-    items: [
       { key: "partners", labelKey: "partners", icon: Agreement02Icon, href: "/partners" },
+      { key: "stores", labelKey: "stores", icon: Store01Icon, href: "/stores" },
+      { key: "reviews", labelKey: "reviews", icon: StarIcon, href: "/reviews" },
       { key: "partnerApplications", labelKey: "partnerApplications", icon: InboxIcon, href: "/partners/applications" },
     ],
   },
