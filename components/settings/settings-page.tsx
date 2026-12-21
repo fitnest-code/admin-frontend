@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { SectionTabs } from '@/components/ui/section-tabs'
 import { useObjectUrl } from '@/lib/hooks/use-object-url'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import {
@@ -90,31 +91,7 @@ export function SettingsPage() {
         <h1 className="text-[20px] font-bold text-[#101828] tracking-tight">Tənzimləmələr</h1>
       </div>
 
-      {/* STRETCHED TABS */}
-      <div className="w-full border-b border-[#ececed]">
-        <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label="Tənzimləmələr bölmələri">
-          {TABS.map((tab) => {
-            const Icon = tab.icon
-            const active = activeTab === tab.key
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={cn(
-                  'flex-1 min-w-[130px] border-b-[3px] pb-3 text-[13px] font-bold transition-all duration-200 whitespace-nowrap tracking-wide text-center flex items-center justify-center gap-2',
-                  active
-                    ? 'border-[#00B4CC] text-[#101828]'
-                    : 'border-transparent text-slate-400 hover:text-slate-600 hover:border-slate-200',
-                )}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon size={14} className="shrink-0" />
-                {tab.label}
-              </button>
-            )
-          })}
-        </nav>
-      </div>
+      <SectionTabs label="Tənzimləmələr bölmələri" tabs={[...TABS]} active={activeTab} onChange={setActiveTab} />
 
       {/* Tab Content Box */}
       <div className="w-full min-h-[500px]">

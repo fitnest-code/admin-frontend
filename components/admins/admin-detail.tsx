@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SectionTabs } from '@/components/ui/section-tabs'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, UserCog, RefreshCw, Ban, Trash2, ShieldCheck, Bell, MessageSquare, Mail, Upload, Coins, Wallet } from 'lucide-react'
@@ -194,25 +195,13 @@ export function AdminDetail({ customer: initialCustomer }: { customer: CustomerP
         </div>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="border-b border-border">
-        <nav className="-mb-px flex overflow-x-auto gap-2">
-          {CUSTOMER_TABS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={cn(
-                'shrink-0 border-b-2 px-5 py-3 text-sm font-semibold whitespace-nowrap transition-all duration-200',
-                tab === item.key 
-                  ? 'border-[#00B4CC] text-[#00B4CC]' 
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border/60',
-              )}
-            >
-              {t.details[item.labelKey]}
-            </button>
-          ))}
-        </nav>
-      </div>
+      <SectionTabs
+        label="Bölmələr"
+        tabs={CUSTOMER_TABS.map((item) => ({ key: item.key, label: t.details[item.labelKey] }))}
+        active={tab}
+        onChange={setTab}
+        stretch={false}
+      />
 
       {/* Main Content Layout */}
       {tab === 'profile' && (

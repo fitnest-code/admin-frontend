@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SectionTabs } from '@/components/ui/section-tabs'
 import { Plus, Pencil, Trash2, Loader2, ChevronDown, ChevronUp, Search, HelpCircle } from "lucide-react";
 import { useFAQs, FAQ, FAQCategory } from "@/lib/query/faq-query";
 import { useT, useI18nStore } from "@/lib/i18n";
@@ -135,28 +136,14 @@ export default function FaqPage() {
           </div>
         </div>
 
-        {/* Tab Buttons */}
-        <div className="flex border-b border-[#ececed] w-full mt-4 mb-5">
-          <button
-            onClick={() => setActiveTab("faqs")}
-            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-all duration-200 ${
-              activeTab === "faqs"
-                ? "border-[#00b4cc] text-[#00b4cc] font-semibold"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            {t.faq.faqTab}
-          </button>
-          <button
-            onClick={() => setActiveTab("categories")}
-            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-all duration-200 ${
-              activeTab === "categories"
-                ? "border-[#00b4cc] text-[#00b4cc] font-semibold"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            {t.faq.categoriesTab}
-          </button>
+        <div className="mt-4 mb-5">
+          <SectionTabs
+            label="FAQ bölmələri"
+            tabs={[{ key: "faqs" as const, label: t.faq.faqTab }, { key: "categories" as const, label: t.faq.categoriesTab }]}
+            active={activeTab}
+            onChange={setActiveTab}
+            stretch={false}
+          />
         </div>
 
         {/* FAQs TAB */}

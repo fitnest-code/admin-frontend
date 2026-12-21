@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SectionTabs } from '@/components/ui/section-tabs'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, Ban, Bell, Coins, Mail, MessageSquare, UserCog, Trash2, RefreshCw, ShieldCheck, Wallet } from 'lucide-react'
@@ -169,24 +170,12 @@ export function CustomerDetail({ customer: initialCustomer }: { customer: Custom
         </div>
       </header>
 
-      <div className="w-full border-b border-[#e6ebf0]">
-        <nav className="-mb-px flex w-full overflow-x-auto no-scrollbar" aria-label={fullName}>
-          {CUSTOMER_TABS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              aria-current={tab === item.key ? 'page' : undefined}
-              className={cn(
-                'flex-1 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-center text-[13.5px] font-medium outline-none transition-colors focus-visible:bg-[#00b4cc]/[0.06]',
-                tab === item.key ? 'border-[#00b4cc] text-[#14234b]' : 'border-transparent text-[#476c8c] hover:text-[#14234b]',
-              )}
-            >
-              {t.details[item.labelKey]}
-            </button>
-          ))}
-        </nav>
-      </div>
+      <SectionTabs
+        label={fullName}
+        tabs={CUSTOMER_TABS.map((item) => ({ key: item.key, label: t.details[item.labelKey] }))}
+        active={tab}
+        onChange={setTab}
+      />
 
       {tab === 'profile' && (
         <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
