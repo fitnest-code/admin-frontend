@@ -104,12 +104,12 @@ export function PaymentsPage() {
       {summary ? (
         <Facts
           facts={[
-            { label: 'Ödəniş sayı', value: formatCount(summary.count), icon: Receipt, color: COLOR.blue, trend: summary.countSparkline },
-            { label: 'Ödənilən', value: formatMoney(summary.paidAmount), icon: Banknote, color: COLOR.teal, trend: summary.paidSparkline },
-            { label: 'Geri qaytarılan', value: formatMoney(summary.refundAmount), icon: Undo2, color: COLOR.wine, trend: summary.refundSparkline },
-            { label: 'Ümumi gəlir', value: formatMoney(summary.netRevenue), icon: Wallet, color: COLOR.cyan, trend: summary.netSparkline },
+            { label: 'Ödəniş sayı', value: formatCount(summary.count), icon: Receipt, color: COLOR.blue, trend: summary.countSparkline ?? [] },
+            { label: 'Ödənilən', value: formatMoney(summary.paidAmount), icon: Banknote, color: COLOR.teal, trend: summary.paidSparkline ?? [] },
+            { label: 'Geri qaytarılan', value: formatMoney(summary.refundAmount), icon: Undo2, color: COLOR.wine, trend: summary.refundSparkline ?? [] },
+            { label: 'Ümumi gəlir', value: formatMoney(summary.netRevenue), icon: Wallet, color: COLOR.cyan, trend: summary.netSparkline ?? [] },
             ...(summary.pendingBnplAmount > 0
-              ? [{ label: 'Taksit, köçürmə gözlənilir', value: formatMoney(summary.pendingBnplAmount), icon: CalendarClock, color: COLOR.orange, trend: summary.pendingSparkline }]
+              ? [{ label: 'Taksit, köçürmə gözlənilir', value: formatMoney(summary.pendingBnplAmount), icon: CalendarClock, color: COLOR.orange, trend: summary.pendingSparkline ?? [] }]
               : []),
           ].map((fact) => ({ ...fact, trendEnd: summary.dateTo }))}
         />

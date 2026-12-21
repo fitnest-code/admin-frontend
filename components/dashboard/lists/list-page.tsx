@@ -149,7 +149,7 @@ export function Facts({ facts }: { facts: Fact[] }) {
           </dt>
           <dd className="fn-stat-value">{value}</dd>
           {note ? <dd className="-mt-1 text-xs text-muted-foreground">{note}</dd> : null}
-          {trend?.length ? (
+          {trend ? (
             <dd>
               <TrendLine values={trend} end={trendEnd} />
             </dd>
