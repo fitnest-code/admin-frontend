@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import { SectionTabs } from '@/components/ui/section-tabs'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { ArrowLeft, UserCog, RefreshCw, Ban, Trash2, ShieldCheck, Bell, MessageSquare, Mail, Upload, Coins, Wallet } from 'lucide-react'
+import Link from 'next/link'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft, UserCog, RefreshCw, Ban, Trash2, ShieldCheck, Bell, MessageSquare, Mail, Coins, Wallet, KeyRound, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
+import { apiGet } from '@/lib/api/client'
+import { StatusBadge } from '@/components/ui/status-badge'
 import type { CustomerProfile } from '@/modules/customers'
-import { resetDeviceLimit } from '@/modules/customers/api/customers.service'
-import { getCustomerStatusLabel, normalizeCustomerStatus, type UiCustomerStatus } from '../customers/list/customer-list-utils'
+import { CUSTOMER_STATUS_TONE, getCustomerStatusLabel, normalizeCustomerStatus } from '../customers/list/customer-list-utils'
 import { PushModal, SmsModal, EmailModal, BlockModal } from '../customers/list/customer-message-modals'
 import { ChangeRoleModal } from '../customers/modals/change-role-modal'
 import { ConfirmDeleteSubscriptionModal } from '../customers/modals/confirm-delete-subscription-modal'
@@ -21,19 +22,10 @@ import { SendCoinModal } from '../customers/modals/send-coin-modal'
 import { ChangeCoinBalanceModal } from '../customers/modals/change-coin-balance-modal'
 import { useHardDeleteUserMutation } from '@/modules/customers'
 import { SuccessAnimationModal } from '@/components/ui/success-animation-modal'
-import { toast } from 'sonner'
 import { useT } from '@/lib/i18n'
 import { SubscriptionTab } from '../customers/tabs/subscription-tab'
 import { PaymentsTab } from '../customers/tabs/payments-tab'
 import { AccessTab } from '../customers/tabs/access-tab'
-
-const STATUS_TONE = {
-  active: 'success',
-  inactive: 'neutral',
-  blocked: 'danger',
-  deleted: 'danger',
-  pending_registration: 'warning',
-} satisfies Record<UiCustomerStatus, StatusTone>
 
 const CUSTOMER_TABS = [
   { key: 'profile', labelKey: 'tabProfile' },
@@ -42,67 +34,61 @@ const CUSTOMER_TABS = [
   { key: 'access', labelKey: 'tabAccess' },
 ] as const
 
-function formatValue(value: string | number | null | undefined, fallback: string, suffix?: string) {
-  if (value === null || value === undefined || value === '') return fallback
-  return suffix ? `${value} ${suffix}` : String(value)
-}
+/** A gym the partner runs, with the role picked for them there. */
+type PartnerGym = { adminId: number; gymId: number; gymName: string; role: string }
+
+const isSuperRole = (role?: string | null) => role?.trim().toLowerCase() === 'super admin'
 
 function formatDateTimeClean(val: string | null | undefined, fallback: string) {
   if (!val) return fallback
-  try {
-    const d = new Date(val)
-    if (isNaN(d.getTime())) {
-      return val.split('.')[0].replace('T', ' / ')
-    }
-    const dd = String(d.getDate()).padStart(2, '0')
-    const mm = String(d.getMonth() + 1).padStart(2, '0')
-    const yy = String(d.getFullYear()).slice(-2)
-    const hh = String(d.getHours()).padStart(2, '0')
-    const min = String(d.getMinutes()).padStart(2, '0')
-    return `${dd}.${mm}.${yy} / ${hh}:${min}`
-  } catch {
-    return val
-  }
+  const d = new Date(val)
+  if (isNaN(d.getTime())) return val.split('.')[0].replace('T', ', ')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoList({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5 border-b border-border/40 last:border-0 first:pt-0 last:pb-0">
-      <span className="text-sm font-medium text-muted-foreground shrink-0">{label}</span>
-      <span className="text-sm font-semibold text-foreground text-right">{value}</span>
-    </div>
+    <dl className="divide-y divide-[#f1f5f9]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_1fr] sm:gap-6">
+          <dt className="text-[13px] text-[#64748b]">{label.replace(/:\s*$/, '')}</dt>
+          <dd className="text-sm leading-6 text-[#0f172a]">{value}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
-function OpsBtn({
-  icon: Icon,
-  label,
-  onClick,
-  danger,
-  disabled,
-}: {
-  icon: React.ElementType
-  label: string
-  onClick: () => void
-  danger?: boolean
-  disabled?: boolean
-}) {
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-[12px] border border-[#ececed] bg-white p-4 sm:p-5">
+      <h2 className="text-[15px] font-semibold text-[#14234b]">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function OpsBtn({ icon: Icon, label, onClick, danger }: { icon: React.ElementType; label: string; onClick: () => void; danger?: boolean }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      disabled={disabled}
       className={cn(
-        'flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-sm font-semibold transition-all duration-200 active:scale-[0.98]',
+        'flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 text-left text-[13.5px] font-medium transition-colors',
         danger
-          ? 'border-red-200 bg-red-50/40 text-red-600 hover:bg-red-50 hover:border-red-300'
-          : 'border-border bg-white text-foreground hover:border-[#00B4CC] hover:text-[#00B4CC] hover:bg-[#00B4CC]/5 shadow-xs',
-        disabled && 'opacity-55 cursor-not-allowed active:scale-100',
+          ? 'border-[#f5d0d1] text-[#e5484d] hover:border-[#e5484d] hover:bg-[#e5484d]/[0.04]'
+          : 'border-[#e6ebf0] text-[#14234b] hover:border-[#00b4cc] hover:bg-[#00b4cc]/[0.04]',
       )}
     >
-      <Icon size={18} className={cn('shrink-0', danger ? 'text-red-500' : 'text-[#00B4CC]')} /> 
-      <span>{label}</span>
+      <Icon size={16} className={cn('shrink-0', danger ? 'text-[#e5484d]' : 'text-[#476c8c]')} />
+      <span className="truncate">{label}</span>
     </button>
   )
+}
+
+function RoleBadge({ superAdmin }: { superAdmin: boolean }) {
+  return <StatusBadge tone={superAdmin ? 'brand' : 'neutral'}>{superAdmin ? 'Super admin' : 'Admin'}</StatusBadge>
 }
 
 export function PartnerDetail({ customer: initialCustomer }: { customer: CustomerProfile }) {
@@ -129,146 +115,117 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
   })
 
   const deleteUserMutation = useHardDeleteUserMutation()
-
-  function handleResetDeviceLimit() {
-    setResetDeviceLimitOpen(true)
-  }
+  const gymsQuery = useQuery({
+    queryKey: ['partner-gyms', customer.id],
+    queryFn: () => apiGet<PartnerGym[]>(`/api/v1/admin/gyms/admins/by-user/${customer.id}`),
+  })
+  const gyms = gymsQuery.data ?? []
 
   const status = normalizeCustomerStatus(customer.userStatus)
   const initials = `${customer.name?.[0] ?? ''}${customer.surname?.[0] ?? ''}`.toUpperCase()
   const fullName = customer.fullName || [customer.name, customer.surname].filter(Boolean).join(' ') || 'Adsız'
+  // Identity makes every gym admin ROLE_GYM_SUPER_ADMIN; the role chosen per gym is the real one.
+  const superAdmin = gyms.length > 0 ? gyms.some((g) => isSuperRole(g.role)) : customer.role === 'ROLE_GYM_SUPER_ADMIN'
 
-  const isSuper = customer.role === 'ROLE_GYM_SUPER_ADMIN'
-  const roleLabel = isSuper ? 'Super admin' : 'Admin'
-  const roleIcon = isSuper ? '/superAdmin.svg' : '/admin.svg'
+  const none = <span className="text-[#94a3b8]">{t.details.noData}</span>
+  const val = (v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? none : String(v))
+  const self = [{ id: customer.id, fullName, email: customer.email, phoneNumber: customer.phoneNumber }]
 
   return (
-    <div className="flex flex-col gap-6 w-full pb-12 animate-in fade-in-50 duration-300 font-sans">
-      {/* Top Header Controls */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => router.push('/partners')}
-          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors group"
-        >
-          <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" /> {t.details.goBack}
-        </button>
-      </div>
-
-      {/* Top Profile Card Header */}
-      <div className="rounded-xl bg-white border border-border p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 transition-all">
-        <div className="flex items-center gap-6">
-          <div className="flex h-[80px] w-[80px] shrink-0 items-center justify-center rounded-full bg-[#00B4CC]/10 font-bold text-2xl text-[#00B4CC] ring-4 ring-[#00B4CC]/5">
+    <div className="flex w-full flex-col gap-5 pb-12 font-sans">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => router.push('/partners')}
+            aria-label={t.details.goBack}
+            title={t.details.goBack}
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#476c8c] transition-colors hover:bg-[#f4f8fa] hover:text-[#14234b]"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[6px] bg-[#00b4cc]/10 text-[13px] font-semibold text-[#00808f]">
             {initials || 'P'}
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-[20px] font-bold tracking-tight text-foreground">
-                {fullName}
-              </h1>
-              <StatusBadge tone={STATUS_TONE[status]}>
-                {status === 'active'
-                  ? t.details.activeStatus
-                  : status === 'inactive'
-                    ? t.details.inactiveStatus
-                    : t.details.blockedStatus}
-              </StatusBadge>
-            </div>
-            <span className="text-xs font-medium text-muted-foreground">
-              {t.details.role}: <span className="text-[#00B4CC] font-medium">{roleLabel}</span>
-            </span>
-          </div>
+          </span>
+          <h1 className="truncate text-lg font-semibold text-[#14234b]" title={fullName}>{fullName}</h1>
+          <StatusBadge tone={CUSTOMER_STATUS_TONE[status]}>{getCustomerStatusLabel(status, t.lists)}</StatusBadge>
+          {gymsQuery.isLoading ? null : <RoleBadge superAdmin={superAdmin} />}
         </div>
-
-        {/* Right Metadata Flex Grid */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-5 bg-[#FAFAFA] px-5 py-3 rounded-lg border border-border/60 shadow-2xs shrink-0">
-          <div className="flex flex-col gap-0.5 text-left">
-            <span className="text-[10px] font-medium uppercase text-muted-foreground">{t.details.userId}</span>
-            <strong className="text-sm font-medium text-foreground">{customer.id}</strong>
-          </div>
-
-          <div className="h-8 w-[1px] bg-border shrink-0 self-center" />
-
-          <div className="flex flex-col gap-0.5 text-left">
-            <span className="text-[10px] font-medium uppercase text-muted-foreground">{t.details.registrationDate}</span>
-            <strong className="text-sm font-medium text-foreground">{formatDateTimeClean(customer.registeredAt, t.details.noData)}</strong>
-          </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setBlockOpen(true)} className="fn-control is-danger">
+            <Ban size={15} />
+            <span>{status === 'blocked' ? t.details.unblock : t.details.block}</span>
+          </button>
         </div>
-      </div>
+      </header>
 
       <SectionTabs
-        label="Bölmələr"
+        label={fullName}
         tabs={CUSTOMER_TABS.map((item) => ({ key: item.key, label: t.details[item.labelKey] }))}
         active={tab}
         onChange={setTab}
-        stretch={false}
       />
 
-      {/* Main Content Layout */}
       {tab === 'profile' && (
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:gap-6">
-        {/* Left Column: Personal info & Reset Password */}
-        <div className="flex flex-1 flex-col gap-6">
-          {/* Personal Info Card */}
-          <div className="rounded-xl bg-white border border-border p-5 shadow-xs flex flex-col gap-5">
-            <div className="border-b border-border pb-3">
-              <h2 className="text-[16px] font-bold text-foreground tracking-tight">{t.details.personalInfo}</h2>
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center justify-between gap-4 py-2.5 border-b border-border/40">
-                <span className="text-sm font-medium text-muted-foreground shrink-0">{t.details.role}:</span>
-                <StatusBadge tone="brand">{roleLabel}</StatusBadge>
-              </div>
-              <InfoRow label={t.details.phoneNumber} value={formatValue(customer.phoneNumber, t.details.noData)} />
-              <InfoRow label={t.details.gymName} value={formatValue((customer as any).gymName || 'Fitnest Club', t.details.noData)} />
-              <InfoRow label={t.details.email} value={formatValue(customer.email, t.details.noData)} />
-            </div>
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
+          <div className="flex flex-col gap-5">
+            <Card title={t.details.personalInfo}>
+              <InfoList
+                rows={[
+                  [t.details.userId, <span key="id" className="tabular-nums">{customer.id}</span>],
+                  [t.details.role, gymsQuery.isLoading ? <span key="role" className="text-[#94a3b8]">…</span> : <RoleBadge key="role" superAdmin={superAdmin} />],
+                  [t.details.phoneNumber, val(customer.phoneNumber)],
+                  [t.details.email, val(customer.email)],
+                  [t.details.registrationDate, customer.registeredAt ? formatDateTimeClean(customer.registeredAt, '') : none],
+                ]}
+              />
+            </Card>
+            <Card title="Zallar">
+              {gymsQuery.isLoading ? (
+                <div className="flex flex-col gap-2">
+                  {[0, 1].map((i) => <div key={i} className="h-11 animate-pulse rounded-[6px] bg-[#f1f5f9]" />)}
+                </div>
+              ) : gymsQuery.isError ? (
+                <p className="text-sm text-[#e5484d]">Zallar yüklənmədi</p>
+              ) : gyms.length === 0 ? (
+                <p className="text-sm text-[#94a3b8]">Heç bir zala bağlı deyil</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {gyms.map((gym) => (
+                    <li key={gym.adminId}>
+                      <Link
+                        href={`/gyms/${gym.gymId}`}
+                        className="group flex h-11 items-center gap-3 rounded-[6px] border border-[#e6ebf0] px-3 transition-colors hover:border-[#00b4cc] hover:bg-[#00b4cc]/[0.04]"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#14234b]">{gym.gymName}</span>
+                        <RoleBadge superAdmin={isSuperRole(gym.role)} />
+                        <ChevronRight size={16} className="shrink-0 text-[#94a3b8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#00b4cc]" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </div>
 
-          {/* Reset Password Card */}
-          <div className="rounded-xl bg-white border border-border p-5 shadow-xs flex flex-col gap-4">
-            <div className="border-b border-border pb-3">
-              <h2 className="text-[16px] font-bold text-foreground tracking-tight">{t.details.passwordSecurity}</h2>
-            </div>
-            <button 
-              onClick={() => setResetPwdOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#00B4CC] bg-white px-4 py-2.5 text-sm font-semibold text-[#00B4CC] hover:bg-[#00B4CC]/5 active:scale-[0.98] transition-all duration-200"
-            >
-              <Image src="/resetPassword.svg" width={16} height={16} alt="" />
-              <span>{t.details.resetPassword}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right Column: Operations Panel */}
-        <div className="w-full lg:w-[411px] shrink-0">
-          <div className="flex flex-col rounded-xl bg-white border border-border p-5 shadow-xs gap-5">
-            <div className="border-b border-border pb-3">
-              <h2 className="text-[16px] font-bold text-foreground tracking-tight">{t.details.operations}</h2>
-            </div>
-            <div className="flex flex-col gap-3">
+          <Card title={t.details.operations}>
+            <div className="flex flex-col gap-2">
               <OpsBtn icon={Bell} label={t.details.sendPush} onClick={() => setPushOpen(true)} />
               <OpsBtn icon={MessageSquare} label={t.details.sendSms} onClick={() => setSmsOpen(true)} />
               <OpsBtn icon={Mail} label={t.details.sendEmail} onClick={() => setEmailOpen(true)} />
               <OpsBtn icon={Coins} label={t.details.sendCoin} onClick={() => setSendCoinOpen(true)} />
               <OpsBtn icon={Wallet} label={t.details.changeCoinBalance} onClick={() => setChangeCoinBalanceOpen(true)} />
-              <OpsBtn icon={Upload} label={t.details.export} onClick={() => {}} />
+              <OpsBtn icon={KeyRound} label={t.details.resetPassword} onClick={() => setResetPwdOpen(true)} />
               <OpsBtn icon={UserCog} label={t.details.changeRole} onClick={() => setRoleOpen(true)} />
-              <OpsBtn icon={RefreshCw} label={t.details.resetDeviceLimit} onClick={handleResetDeviceLimit} />
-              <div className="pt-2 border-t border-border/60 flex flex-col gap-3">
-                <OpsBtn icon={ShieldCheck} label={t.modals.assignSubscriptionTitle || 'Abunəlik təyin et'} onClick={() => setAssignSubOpen(true)} />
-                <OpsBtn icon={Trash2} label={t.details.deleteSubscription} onClick={() => setDeleteSubOpen(true)} danger />
-                <OpsBtn icon={Trash2} label={t.details.deleteUser} onClick={() => setDeleteUserOpen(true)} danger />
-                <OpsBtn 
-                  icon={Ban} 
-                  label={status === 'blocked' ? t.details.unblock : t.details.block} 
-                  onClick={() => setBlockOpen(true)} 
-                  danger 
-                />
-              </div>
+              <OpsBtn icon={RefreshCw} label={t.details.resetDeviceLimit} onClick={() => setResetDeviceLimitOpen(true)} />
             </div>
-          </div>
+            <div className="flex flex-col gap-2 border-t border-[#f1f5f9] pt-4">
+              <OpsBtn icon={ShieldCheck} label={t.modals.assignSubscriptionTitle || 'Abunəlik təyin et'} onClick={() => setAssignSubOpen(true)} />
+              <OpsBtn icon={Trash2} label={t.details.deleteSubscription} onClick={() => setDeleteSubOpen(true)} danger />
+              <OpsBtn icon={Trash2} label={t.details.deleteUser} onClick={() => setDeleteUserOpen(true)} danger />
+            </div>
+          </Card>
         </div>
-      </div>
       )}
 
       {tab === 'subscription' && <SubscriptionTab userId={String(customer.id)} />}
@@ -277,20 +234,20 @@ export function PartnerDetail({ customer: initialCustomer }: { customer: Custome
 
       {/* Modals */}
       {pushOpen && (
-        <PushModal 
-          selectedUsers={[{ id: customer.id, fullName: fullName, email: customer.email, phoneNumber: customer.phoneNumber }]} 
+        <PushModal
+          selectedUsers={self}
           onClose={() => setPushOpen(false)} 
         />
       )}
       {smsOpen && (
-        <SmsModal 
-          selectedUsers={[{ id: customer.id, fullName: fullName, email: customer.email, phoneNumber: customer.phoneNumber }]} 
+        <SmsModal
+          selectedUsers={self}
           onClose={() => setSmsOpen(false)} 
         />
       )}
       {emailOpen && (
-        <EmailModal 
-          selectedUsers={[{ id: customer.id, fullName: fullName, email: customer.email, phoneNumber: customer.phoneNumber }]} 
+        <EmailModal
+          selectedUsers={self}
           onClose={() => setEmailOpen(false)} 
         />
       )}

@@ -23,11 +23,21 @@ export function getCustomerList(params?: Omit<GetCustomersParams, 'roles'>) {
 }
 
 /** Every customer matching the filters (for "select all"); the server caps a page at 100. */
-export async function getAllCustomers(params: Omit<GetCustomersParams, 'roles' | 'page' | 'size'>) {
+export function getAllCustomers(params: Omit<GetCustomersParams, 'roles' | 'page' | 'size'>) {
+  return allPages((page, size) => getCustomerList({ ...params, page, size }))
+}
+
+/** Every user matching the filters (e.g. all partners), for "select all". */
+export function getAllUsers(params: Omit<GetCustomersParams, 'page' | 'size'>) {
+  return allPages((page, size) => getCustomers({ ...params, page, size }))
+}
+
+/** All pages of a list, 100 rows a request, at most 4 at once. */
+async function allPages(fetchPage: (page: number, size: number) => Promise<CustomersResponse>) {
   const size = 100
-  const first = await getCustomerList({ ...params, page: 0, size })
+  const first = await fetchPage(0, size)
   const pages = Math.ceil(first.total / size)
-  const rest = await mapLimit(Math.max(0, pages - 1), 4, (i) => getCustomerList({ ...params, page: i + 1, size }))
+  const rest = await mapLimit(Math.max(0, pages - 1), 4, (i) => fetchPage(i + 1, size))
   return [first, ...rest].flatMap((res) => res.items)
 }
 

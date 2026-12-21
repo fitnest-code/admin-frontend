@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { useT } from '@/lib/i18n'
 import { useCustomersQuery, type CustomerListItem } from '@/modules/customers'
+import { getAllUsers } from '@/modules/customers/api/customers.service'
+import { toast } from 'sonner'
 import { PAGE_SIZE } from '../customers/list/customer-list-constants'
 import { CustomerBulkActions, EmailModal, PushModal, SmsModal, BlockModal, BulkSendCoinModal } from '../customers/list/customer-message-modals'
 import { CustomerPagination } from '../customers/list/customer-list-table'
@@ -118,6 +120,8 @@ function SortDropdown({
   )
 }
 
+const PARTNER_ROLES = ['ROLE_GYM_ADMIN', 'ROLE_GYM_SUPER_ADMIN']
+
 export function PartnersList() {
   const router = useRouter()
   const t = useT()
@@ -126,6 +130,7 @@ export function PartnersList() {
   const [selected, setSelected] = useState<Map<number, CustomerListItem>>(new Map())
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(PAGE_SIZE)
+  const [isSelectingAll, setIsSelectingAll] = useState(false)
 
   const [pushOpen, setPushOpen] = useState(false)
   const [smsOpen, setSmsOpen] = useState(false)
@@ -140,7 +145,7 @@ export function PartnersList() {
     size: perPage,
     search: debouncedSearch || undefined,
     sort: sortBy || undefined,
-    roles: ['ROLE_GYM_ADMIN', 'ROLE_GYM_SUPER_ADMIN'],
+    roles: PARTNER_ROLES,
   })
 
   const partners = partnersQuery.data?.items ?? []
@@ -159,16 +164,21 @@ export function PartnersList() {
     setSelected(new Map())
   }, [search])
 
-  function toggleAll() {
-    setSelected((prev) => {
-      const next = new Map(prev)
-      const allOnPage = sorted.length > 0 && sorted.every((partner) => prev.has(partner.id))
-
-      if (allOnPage) sorted.forEach((partner) => next.delete(partner.id))
-      else sorted.forEach((partner) => next.set(partner.id, partner))
-
-      return next
-    })
+  // The header box selects every partner that matches the search, not just this page; unticking clears all.
+  async function toggleAll() {
+    if (allOnPage) {
+      setSelected(new Map())
+      return
+    }
+    setIsSelectingAll(true)
+    try {
+      const all = await getAllUsers({ search: debouncedSearch || undefined, sort: sortBy || undefined, roles: PARTNER_ROLES })
+      setSelected(new Map(all.map((partner) => [partner.id, partner])))
+    } catch {
+      toast.error('Bütün partnyorları seçmək alınmadı')
+    } finally {
+      setIsSelectingAll(false)
+    }
   }
 
   function toggleOne(id: number) {
@@ -284,6 +294,7 @@ export function PartnersList() {
       <AdminDataTable
         storageKey="partners"
         selectedCount={selected.size}
+        selectedLabel={`${selected.size} partnyor seçildi`}
         onClearSelection={() => setSelected(new Map())}
         selectionActions={
           <CustomerBulkActions
@@ -306,6 +317,7 @@ export function PartnersList() {
           headerChecked: allOnPage,
           headerIndeterminate: someOnPage && !allOnPage,
           onToggleAll: toggleAll,
+          isSelectingAll,
           isRowSelected: (id) => selected.has(Number(id)),
           onToggleRow: (id) => toggleOne(Number(id)),
         }}
