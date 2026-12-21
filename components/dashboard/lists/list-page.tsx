@@ -289,7 +289,7 @@ export function ListPage<Row, Summary>({
       {children}
 
       <div className="flex flex-wrap items-center gap-3">
-        <ListSearch value={text} onChange={setText} placeholder="Ad və ya telefon" />
+        <ListSearch value={text} onChange={setText} placeholder="Ad, telefon və ya ID" />
         {filters}
       </div>
 
