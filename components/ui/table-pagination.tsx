@@ -2,12 +2,12 @@
 
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
-  ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowLeftDoubleIcon,
   ArrowRight01Icon,
   ArrowRightDoubleIcon,
 } from '@hugeicons/core-free-icons'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 
@@ -108,28 +108,29 @@ export function TablePagination({
       </div>
 
       {onPerPageChange ? (
-        <label className="flex items-center justify-end gap-2">
-          <span className="relative">
-            <select
-              value={perPage}
-              onChange={(e) => onPerPageChange(Number(e.target.value))}
-              className="h-8 cursor-pointer appearance-none rounded-lg bg-transparent pr-6 pl-2 font-medium text-[#00b4cc] tabular-nums outline-none hover:bg-[#00b4cc]/10 focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40"
+        <div className="flex items-center justify-end gap-2">
+          <Select value={String(perPage)} onValueChange={(value) => onPerPageChange(Number(value))}>
+            <SelectTrigger
+              size="sm"
+              aria-label={`${perPage} ${t.perPage}`}
+              className="cursor-pointer gap-1 rounded-lg border-transparent px-2 font-medium text-[#00b4cc] tabular-nums shadow-none hover:bg-[#00b4cc]/10 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-[#00b4cc]/40 data-[state=open]:bg-[#00b4cc]/10 [&_svg]:text-[#00b4cc] [&_svg]:opacity-100"
             >
+              <SelectValue>{perPage}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end" className="min-w-24 rounded-xl border-[rgb(1_23_41/0.08)] bg-white">
               {perPageOptions.map((n) => (
-                <option key={n} value={n}>
+                <SelectItem
+                  key={n}
+                  value={String(n)}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-slate-600 tabular-nums focus:bg-[#00b4cc]/10 focus:text-[#00b4cc] data-[state=checked]:font-semibold data-[state=checked]:text-[#00b4cc] [&_svg]:text-[#00b4cc]"
+                >
                   {n}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-            <HugeiconsIcon
-              icon={ArrowDown01Icon}
-              size={14}
-              strokeWidth={2}
-              className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-[#00b4cc]"
-            />
-          </span>
+            </SelectContent>
+          </Select>
           {t.perPage}
-        </label>
+        </div>
       ) : (
         <span aria-hidden className="hidden sm:block" />
       )}
