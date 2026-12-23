@@ -91,6 +91,10 @@ export function CategoryEditor({
   const toggle = (n: string) =>
     update(categories.some((v) => sameName(v, n)) ? categories.filter((v) => !sameName(v, n)) : [...categories, n]);
 
+  const has = (n: string) => categories.some((v) => sameName(v, n));
+  // Packages switched off for this gym keep their services, so they can be copied from too.
+  const sources = draft.packages.filter((p) => p.tier !== tier && p.categories.length);
+
   const renameEverywhere = (from: string, to: string) =>
     onChange({
       ...draft,
@@ -253,6 +257,49 @@ export function CategoryEditor({
           <p className="text-[13px] text-[#64748b]">Hələ xidmət seçilməyib. Aşağıdakı siyahıdan seçin.</p>
         )}
       </section>
+      {sources.length ? (
+        <section aria-label="Digər paketlərin xidmətləri" className="flex flex-col gap-2">
+          <h3 className="text-[13px] font-semibold text-[#14234b]">Digər paketlərin xidmətləri</h3>
+          {sources.map((p) => {
+            const missing = p.categories.filter((n) => !has(n));
+            return (
+              <div key={p.tier} className="rounded-[6px] border border-[#e6ebf0] bg-white p-3">
+                <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
+                  <SubscriptionBadge type={tierName(p.tier)} />
+                  <span className="text-[13px] text-[#64748b]">
+                    {p.categories.length} xidmət{p.included ? "" : " · bu zalda aktiv deyil"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={disabled || !missing.length}
+                    onClick={() => update([...categories, ...missing])}
+                    className={cn(SECONDARY_BUTTON, "ml-auto disabled:cursor-not-allowed disabled:opacity-50")}
+                  >
+                    {missing.length ? `Hamısını ${tierName(tier)} paketinə köçür (${missing.length})` : "Hamısı əlavə olunub"}
+                  </button>
+                </div>
+                <ul className="flex flex-wrap gap-2">
+                  {p.categories.map((n) => (
+                    <li key={n} className="max-w-full">
+                      <button
+                        type="button"
+                        disabled={disabled || has(n)}
+                        onClick={() => toggle(n)}
+                        aria-label={has(n) ? `${n}: əlavə olunub` : `${n}: ${tierName(tier)} paketinə əlavə et`}
+                        className="inline-flex h-9 max-w-full cursor-pointer items-center gap-2 rounded-[4px] border border-[#e6ebf0] bg-white px-2.5 text-[13px] font-medium text-[#14234b] transition-colors hover:border-[#00b4cc] disabled:cursor-default disabled:border-transparent disabled:bg-[#f0f3f6] disabled:text-[#64748b]"
+                      >
+                        <ServiceIcon text={n} picked={byName.get(foldSearch(n))?.icon} size={18} className="rounded-[4px]" />
+                        <span className="max-w-[260px] truncate" title={n}>{n}</span>
+                        {has(n) ? <Check size={14} className="text-[#00b4cc]" /> : <Plus size={14} className="text-[#476c8c]" />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
+      ) : null}
       <div className="flex flex-col gap-3">
         <h3 className="text-[13px] font-semibold text-[#14234b]">Bütün xidmətlər</h3>
         <ListSearch value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder="Xidmət axtar" />
