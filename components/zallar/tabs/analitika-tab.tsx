@@ -60,6 +60,12 @@ const COLUMN_SORT: Record<string, [GymEntrySort, GymEntrySort]> = {
   amount: ['amount_desc', 'amount_asc'],
 }
 
+const PAYMENT_LABELS: Record<string, string> = {
+  SINGLE: 'Birdəfəlik',
+  HOME: 'Birdəfəlik (əsas zal)',
+  MONTHLY: 'Aylıq (əsas zal)',
+}
+
 // Codes the entrance flow stores in `reason`; anything else is already readable text.
 const REASON_LABELS: Record<string, string> = {
   ALREADY_SCANNED_TODAY: 'Bu gün artıq giriş edib',
@@ -201,7 +207,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         return
       }
       if (all.length >= EXPORT_LIMIT) toast.warning(`Yalnız ilk ${EXPORT_LIMIT} giriş ixrac edildi (cəmi ${total}).`)
-      const headers = ['ID', 'İstifadəçi ID', 'Ad Soyad', 'Telefon', 'Tarix', 'Kateqoriya', 'Məbləğ', 'Nəticə', 'Səbəb']
+      const headers = ['ID', 'İstifadəçi ID', 'Ad Soyad', 'Telefon', 'Tarix', 'Kateqoriya', 'Ödəniş növü', 'Məbləğ', 'Nəticə', 'Səbəb']
       const body = all.map((e) => [
         e.id,
         e.userId,
@@ -209,6 +215,7 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         e.phone ?? '',
         formatScanned(e.scannedAt),
         e.categoryName ?? '',
+        PAYMENT_LABELS[e.paymentType ?? ''] ?? '',
         e.amount,
         e.status === 'SUCCESSFUL' ? 'Uğurlu' : 'Uğursuz',
         reasonLabel(e.reason),
@@ -306,6 +313,14 @@ export function AnalitikaTab({ gymId }: AnalitikaTabProps) {
         minWidth: 100,
         maxWidth: 260,
         render: (e) => e.categoryName || <span className="text-[#94a3b8]">—</span>,
+      },
+      {
+        id: 'paymentType',
+        label: 'Ödəniş növü',
+        defaultWidth: 170,
+        minWidth: 110,
+        maxWidth: 260,
+        render: (e) => PAYMENT_LABELS[e.paymentType ?? ''] ?? <span className="text-[#94a3b8]">—</span>,
       },
       {
         id: 'amount',
