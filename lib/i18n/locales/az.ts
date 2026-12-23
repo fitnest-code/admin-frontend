@@ -308,6 +308,14 @@ const az = {
     iconTooLarge: "İkon 200 KB-dan böyük ola bilməz",
     iconBadSize: "İkonun ölçüsü 24–1024 piksel olmalıdır",
     savingNote: "{p}% endirim · {v} ₼ qənaət",
+    campaignSection: "Kampaniya qiyməti (Yeni il 2027)",
+    campaignPrice: "Kampaniya qiyməti",
+    discountStartAt: "Endirim başlanğıcı",
+    discountEndAt: "Endirim bitməsi",
+    campaignWindowHint: "1 aylıq planlar kampaniyadan xaricdir. Tarix və saat Bakı vaxtı ilə (+04:00) daxil edilir.",
+    campaignDiscountIncomplete: "Kampaniya qiyməti, başlama və bitmə tarixləri birlikdə doldurulmalıdır",
+    campaignPriceValidationError: "Kampaniya qiyməti 0-dan böyük və standart qiymətdən kiçik olmalıdır",
+    campaignDateValidationError: "Endirimin başlama tarixi bitmə tarixindən əvvəl olmalıdır",
   },
 
   faq: {
@@ -819,6 +827,7 @@ const az = {
       disabled: "Kampaniya söndürüldü.",
       saveFailed: "Saxlama uğursuz oldu.",
       actionFailed: "Əməliyyat uğursuz oldu.",
+      priceDerivedHint: "Bu kampaniya (yeni_il_2027) qiymət əsaslıdır: endirim faizləri paketlərin idarə panelindəki kampaniya qiymətindən hesablanır. Maksimum faiz və müddət endirimləri tətbiq olunmur.",
     },
     subTabs: {
       multipliers: "Əmsallar",

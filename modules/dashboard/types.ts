@@ -290,3 +290,12 @@ export interface DashboardSubscriptionSummary {
   /** The first tab is every plan together, without an id */
   tabs: Array<{ packageId?: number | null; packageName?: string | null; activeCount: number; newLast7Days: number }>
 }
+
+export interface CampaignReportResponse {
+  campaignCode: string
+  purchaseCount: number
+  totalDiscountAmount: number
+  totalPaidAmount: number
+  dateFrom?: string | null
+  dateTo?: string | null
+}

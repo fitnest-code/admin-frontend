@@ -11,6 +11,7 @@ import {
   type AdminPricingCampaignLandingLocale,
   type AdminPricingCampaignRequest,
   type AdminPricingCampaignResponse,
+  type PricingDiscount,
   usePricingCampaignLanding,
   usePricingCampaignMutations,
   usePricingCampaigns,
@@ -20,17 +21,38 @@ import { cn } from '@/lib/utils'
 
 const TIER_MONTHS = [3, 6, 12] as const
 const LANDING_LOCALES = ['az', 'en', 'ru'] as const
+const PRICE_DERIVED_CODE = 'yeni_il_2027'
+
+type CampaignDraft = Omit<AdminPricingCampaignRequest, 'maxPercent' | 'discounts'> & {
+  maxPercent: number
+  discounts: PricingDiscount[]
+}
+
+function isPriceDerivedCampaign(code: string): boolean {
+  return code.trim().toLowerCase() === PRICE_DERIVED_CODE
+}
+
+function toCampaignPayload(draft: CampaignDraft): AdminPricingCampaignRequest {
+  const payload: AdminPricingCampaignRequest = { ...draft }
+  if (isPriceDerivedCampaign(draft.code)) {
+    // Backend derives tiers/maxPercent from plan options for this campaign.
+    delete payload.maxPercent
+    delete payload.discounts
+  }
+  return payload
+}
 
 function emptyLocalized() {
   return { az: '', ru: '', en: '' }
 }
 
-function emptyRequest(): AdminPricingCampaignRequest {
+function emptyRequest(): CampaignDraft {
   const now = new Date()
   const end = new Date(now)
   end.setDate(end.getDate() + 7)
   return {
     code: 'hemreyilik_2026',
+    type: 'BLACK_FRIDAY',
     startsAt: now.toISOString(),
     endsAt: end.toISOString(),
     maxPercent: 30,
@@ -73,9 +95,10 @@ function fromDatetimeLocal(value: string): string {
   return new Date(value).toISOString()
 }
 
-function responseToRequest(c: AdminPricingCampaignResponse): AdminPricingCampaignRequest {
+function responseToRequest(c: AdminPricingCampaignResponse): CampaignDraft {
   return {
     code: c.code,
+    type: c.type,
     startsAt: c.startsAt,
     endsAt: c.endsAt,
     maxPercent: c.maxPercent,
@@ -94,7 +117,7 @@ function responseToRequest(c: AdminPricingCampaignResponse): AdminPricingCampaig
 
 function normalizeDiscounts(
   discounts: AdminPricingCampaignResponse['discounts'],
-): AdminPricingCampaignRequest['discounts'] {
+): PricingDiscount[] {
   const byMonth = new Map(
     discounts.map((d) => [d.months, typeof d.percent === 'number' ? d.percent : Number(d.percent)]),
   )
@@ -225,10 +248,9 @@ export function PricingCampaignPanel({
   } = usePricingCampaignMutations()
 
   const [selectedId, setSelectedId] = useState<string | 'new'>('new')
-  const [draft, setDraft] = useState<AdminPricingCampaignRequest>(emptyRequest)
+  const [draft, setDraft] = useState<CampaignDraft>(emptyRequest)
   const [landingDraft, setLandingDraft] = useState<AdminPricingCampaignLandingLocale[]>(emptyLandingLocales)
   const [landingLocale, setLandingLocale] = useState<(typeof LANDING_LOCALES)[number]>('az')
-  const [typeDisplay, setTypeDisplay] = useState('BLACK_FRIDAY')
   const [statusDisplay, setStatusDisplay] = useState<string | null>(null)
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
 
@@ -242,12 +264,10 @@ export function PricingCampaignPanel({
   const loadDraft = useCallback((c: AdminPricingCampaignResponse | undefined) => {
     if (!c) {
       setDraft(emptyRequest())
-      setTypeDisplay('BLACK_FRIDAY')
       setStatusDisplay(null)
       return
     }
     setDraft(responseToRequest(c))
-    setTypeDisplay(c.type)
     setStatusDisplay(c.status)
   }, [])
 
@@ -312,13 +332,14 @@ export function PricingCampaignPanel({
 
   async function handleSave() {
     try {
+      const payload = toCampaignPayload(draft)
       if (selectedId === 'new') {
-        const created = await createCampaign(draft)
+        const created = await createCampaign(payload)
         setSelectedId(created.id)
         loadDraft(created)
         onNotify(p.created, 'success')
       } else {
-        const updated = await updateCampaign({ id: selectedId, payload: draft })
+        const updated = await updateCampaign({ id: selectedId, payload })
         loadDraft(updated)
         onNotify(p.saved, 'success')
       }
@@ -365,6 +386,7 @@ export function PricingCampaignPanel({
   if (isLoading) return <CoinTabLoader />
 
   const isBusy = isCreating || isUpdating
+  const priceDerived = isPriceDerivedCampaign(draft.code)
   const statusUpper = statusDisplay?.toUpperCase()
   const activeLanding = landingDraft.find((row) => row.locale === landingLocale) ?? landingDraft[0]
 
@@ -402,27 +424,22 @@ export function PricingCampaignPanel({
         </Button>
       </div>
 
-      {(typeDisplay || statusDisplay) && (
+      {statusDisplay ? (
         <div className="flex flex-wrap gap-2">
-          <span className="rounded-lg bg-[#f4f4f5] px-3 py-1.5 text-[12px] font-medium text-[#344054]">
-            {p.type}: {typeDisplay}
+          <span
+            className={cn(
+              'rounded-lg px-3 py-1.5 text-[12px] font-semibold',
+              statusUpper === 'ACTIVE'
+                ? 'bg-[#ecfdf3] text-[#027a48]'
+                : statusUpper === 'DISABLED'
+                  ? 'bg-[#fef3f2] text-[#b42318]'
+                  : 'bg-[#f4f4f5] text-[#344054]',
+            )}
+          >
+            {p.status}: {statusDisplay}
           </span>
-          {statusDisplay ? (
-            <span
-              className={cn(
-                'rounded-lg px-3 py-1.5 text-[12px] font-semibold',
-                statusUpper === 'ACTIVE'
-                  ? 'bg-[#ecfdf3] text-[#027a48]'
-                  : statusUpper === 'DISABLED'
-                    ? 'bg-[#fef3f2] text-[#b42318]'
-                    : 'bg-[#f4f4f5] text-[#344054]',
-              )}
-            >
-              {p.status}: {statusDisplay}
-            </span>
-          ) : null}
         </div>
-      )}
+      ) : null}
 
       <CoinSection title={p.coreSection}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -431,6 +448,15 @@ export function PricingCampaignPanel({
             <Input
               value={draft.code}
               onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+              className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[13px] font-medium text-[#344054]">{p.type}</Label>
+            <Input
+              value={draft.type ?? ''}
+              onChange={(e) => setDraft({ ...draft, type: e.target.value })}
+              placeholder="BLACK_FRIDAY"
               className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
             />
           </div>
@@ -452,44 +478,53 @@ export function PricingCampaignPanel({
               className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-[13px] font-medium text-[#344054]">{p.maxPercent}</Label>
-            <Input
-              type="number"
-              min={1}
-              max={100}
-              value={draft.maxPercent}
-              onChange={(e) => setDraft({ ...draft, maxPercent: Number(e.target.value) })}
-              className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
-            />
-          </div>
-        </div>
-      </CoinSection>
-
-      <CoinSection title={p.discountsSection}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {draft.discounts.map((tier, index) => (
-            <div key={tier.months} className="space-y-1.5">
-              <Label className="text-[13px] font-medium text-[#344054]">
-                {p.monthsTier.replace('{months}', String(tier.months))}
-              </Label>
+          {!priceDerived ? (
+            <div className="space-y-1.5">
+              <Label className="text-[13px] font-medium text-[#344054]">{p.maxPercent}</Label>
               <Input
                 type="number"
-                min={0}
-                max={draft.maxPercent}
-                step="0.01"
-                value={tier.percent}
-                onChange={(e) => {
-                  const discounts = [...draft.discounts]
-                  discounts[index] = { ...tier, percent: Number(e.target.value) }
-                  setDraft({ ...draft, discounts })
-                }}
+                min={1}
+                max={100}
+                value={draft.maxPercent}
+                onChange={(e) => setDraft({ ...draft, maxPercent: Number(e.target.value) })}
                 className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
               />
             </div>
-          ))}
+          ) : null}
+          {priceDerived ? (
+            <p className="sm:col-span-2 rounded-xl border border-[#b2ddff] bg-[#eff8ff] px-3 py-2 text-[12px] text-[#175cd3]">
+              {p.priceDerivedHint}
+            </p>
+          ) : null}
         </div>
       </CoinSection>
+
+      {!priceDerived ? (
+        <CoinSection title={p.discountsSection}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {draft.discounts.map((tier, index) => (
+              <div key={tier.months} className="space-y-1.5">
+                <Label className="text-[13px] font-medium text-[#344054]">
+                  {p.monthsTier.replace('{months}', String(tier.months))}
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={draft.maxPercent}
+                  step="0.01"
+                  value={tier.percent}
+                  onChange={(e) => {
+                    const discounts = [...draft.discounts]
+                    discounts[index] = { ...tier, percent: Number(e.target.value) }
+                    setDraft({ ...draft, discounts })
+                  }}
+                  className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
+                />
+              </div>
+            ))}
+          </div>
+        </CoinSection>
+      ) : null}
 
       <CoinSection title={p.bannerSection}>
         <div className="flex flex-col gap-6">

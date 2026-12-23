@@ -299,6 +299,14 @@ const en: TranslationKeys = {
     iconTooLarge: "The icon must be at most 200 KB",
     iconBadSize: "The icon must be 24–1024 pixels on each side",
     savingNote: "{p}% off · saves {v} ₼",
+    campaignSection: "Campaign price (New Year 2027)",
+    campaignPrice: "Campaign price",
+    discountStartAt: "Discount starts",
+    discountEndAt: "Discount ends",
+    campaignWindowHint: "1-month plans are excluded from the campaign. Dates and times are entered in Baku time (+04:00).",
+    campaignDiscountIncomplete: "Campaign price, start and end dates must all be filled in",
+    campaignPriceValidationError: "Campaign price must be greater than 0 and less than the standard price",
+    campaignDateValidationError: "Discount start must be before discount end",
   },
 
   faq: {
@@ -802,6 +810,7 @@ const en: TranslationKeys = {
       disabled: "Campaign disabled.",
       saveFailed: "Save failed.",
       actionFailed: "Action failed.",
+      priceDerivedHint: "This campaign (yeni_il_2027) is price-derived: discount percentages are calculated from each plan's campaign price in the subscription admin. Max percent and duration discounts do not apply.",
     },
     subTabs: {
       multipliers: "Multipliers",

@@ -5,6 +5,12 @@ export interface PriceTier {
   duration: string
   price: number | string
   discountPrice: number | string
+  /** Price during a pricing campaign (Yeni il 2027). Percent is derived from price vs. priceStandard. */
+  campaignPriceDiscounted?: number | string
+  /** Campaign window start, ISO 8601 with Baku offset (+04:00). */
+  discountStartAt?: string
+  /** Campaign window end, ISO 8601 with Baku offset (+04:00). */
+  discountEndAt?: string
   entryLimit?: number
 }
 

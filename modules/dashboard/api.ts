@@ -1,5 +1,6 @@
 import { apiGet } from '@/lib/api/client'
 import type {
+  CampaignReportResponse,
   CustomerGrowthResponse,
   DashboardList,
   DashboardV2SummaryResponse,
@@ -49,6 +50,13 @@ export function fetchDashboardV2Summary({ dateFrom, dateTo }: LocalDateRangePara
 export function fetchNewRegistrations({ dateFrom, dateTo }: LocalDateRangeParams) {
   return apiGet<NewRegistrations>('/admin/dashboard/new-registrations', {
     params: { datePreset: 'CUSTOM', dateFrom, dateTo },
+  })
+}
+
+/** Pricing campaign report by campaign code: successful purchases, discount and paid totals. */
+export function fetchCampaignReport(campaignCode: string, { dateFrom, dateTo }: LocalDateRangeParams) {
+  return apiGet<CampaignReportResponse>('/api/v2/admin/pricing-campaigns/by-code/report', {
+    params: { campaignCode, dateFrom, dateTo },
   })
 }
 

@@ -53,6 +53,23 @@ function buildBenefitTranslationPayload(
 
 
 // ── Entry limit select ────────────────────────────────────────────────────────
+/** Baku is UTC+4 all year; datetime-local values are entered as Baku wall time. */
+const BAKU_OFFSET_MS = 4 * 60 * 60 * 1000
+
+function toBakuInput(iso?: string): string {
+  if (!iso) return ''
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) return ''
+  const d = new Date(ms + BAKU_OFFSET_MS)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
+function fromBakuInput(value: string): string {
+  if (!value) return ''
+  return `${value.length === 16 ? `${value}:00` : value}+04:00`
+}
+
 function EntryLimitSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -440,6 +457,38 @@ function PackageForm({
                     >
                       <X size={15} />
                     </button>
+                    <div className="col-span-full flex flex-wrap items-end gap-2 border-t border-dashed border-[#ececed] pt-1.5">
+                      <span className="w-full text-[11px] font-medium text-gray-500">{t.subscriptions.campaignSection}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={tier.campaignPriceDiscounted ?? ''}
+                        onChange={(e) => {
+                          const v = e.target.value
+                          if (v === '' || /^\d*\.?\d*$/.test(v)) updateTier(i, 'campaignPriceDiscounted', v)
+                        }}
+                        aria-label={t.subscriptions.campaignPrice}
+                        placeholder={t.subscriptions.campaignPrice}
+                        className="h-[34px] w-[130px] rounded-[8px] border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#00b4cc]"
+                      />
+                      <input
+                        type="datetime-local"
+                        value={toBakuInput(tier.discountStartAt)}
+                        onChange={(e) => updateTier(i, 'discountStartAt', fromBakuInput(e.target.value))}
+                        aria-label={t.subscriptions.discountStartAt}
+                        title={t.subscriptions.discountStartAt}
+                        className="h-[34px] flex-1 min-w-[170px] rounded-[8px] border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#00b4cc]"
+                      />
+                      <input
+                        type="datetime-local"
+                        value={toBakuInput(tier.discountEndAt)}
+                        onChange={(e) => updateTier(i, 'discountEndAt', fromBakuInput(e.target.value))}
+                        aria-label={t.subscriptions.discountEndAt}
+                        title={t.subscriptions.discountEndAt}
+                        className="h-[34px] flex-1 min-w-[170px] rounded-[8px] border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#00b4cc]"
+                      />
+                      <span className="w-full text-[11px] text-gray-400">{t.subscriptions.campaignWindowHint}</span>
+                    </div>
                   </div>
                 ))}
               </div>

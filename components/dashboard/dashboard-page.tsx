@@ -35,6 +35,7 @@ import { DateFilter } from './date-filter'
 import { COLOR, formatCount, formatManat } from './format'
 import { NetRemainder } from './net-remainder'
 import { ObligationSplit } from './obligation-split'
+import { CampaignReportCard } from './campaign-report'
 import { Trend } from './trend'
 import { PlanMark, planTier } from '@/components/subscriptions/plan-face'
 import { lastDays, presetRange, type DatePreset } from '@/modules/dashboard/period'
@@ -932,6 +933,7 @@ export function DashboardPage() {
             {obligationFailed ? null : (
               <ObligationSplit finance={finance} formatCount={formatCount} formatAmount={formatManat} />
             )}
+            <CampaignReportCard range={range} />
           </Section>
 
           <Section title="Müştərilər">

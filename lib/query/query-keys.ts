@@ -68,5 +68,7 @@ export const queryKeys = {
     newRegistrations: (dateFrom: string, dateTo: string) =>
       ['dashboard', 'new-registrations', dateFrom, dateTo] as const,
     list: (name: string, params: object) => ['dashboard', 'list', name, params] as const,
+    campaignReport: (campaignCode: string, dateFrom: string, dateTo: string) =>
+      ['dashboard', 'campaign-report', campaignCode, dateFrom, dateTo] as const,
   },
 } as const

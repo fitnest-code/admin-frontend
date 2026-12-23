@@ -8,8 +8,36 @@ export interface BackendPackageOption {
   duration_months?: number;
   price_standard?: number;
   price_discounted?: number;
+  campaign_price_discounted?: number | null;
+  discount_start_at?: string | null;
+  discount_end_at?: string | null;
   entry_limit?: number;
   is_active?: boolean;
+}
+
+/**
+ * Create/update option payload. Campaign fields are sent together (or all null) because the backend
+ * rejects a partial discount window and clears omitted fields.
+ */
+function toOptionPayload(t: PriceTier) {
+  const durationMonths = parseInt(t.duration) || 1;
+  const price = Number(t.price) || 0;
+  const discount = Number(t.discountPrice) || 0;
+  const campaignRaw = t.campaignPriceDiscounted;
+  const campaign =
+    campaignRaw === '' || campaignRaw == null || !Number.isFinite(Number(campaignRaw))
+      ? null
+      : Number(campaignRaw);
+  return {
+    durationMonths,
+    priceStandard: price,
+    priceDiscounted: discount ? discount : null,
+    campaignPriceDiscounted: campaign != null && campaign > 0 ? campaign : null,
+    discountStartAt: t.discountStartAt || null,
+    discountEndAt: t.discountEndAt || null,
+    entryLimit: Number(t.entryLimit) || 12,
+    isActive: true,
+  };
 }
 
 export interface BackendPackageResponse {
@@ -55,6 +83,10 @@ export const useSubscriptions = (lang?: string) => {
                 duration: opt.duration_months ? `${opt.duration_months} ay` : "1 ay",
                 price: Number(opt.price_standard) || 0,
                 discountPrice: Number(opt.price_discounted) || 0,
+                campaignPriceDiscounted:
+                  opt.campaign_price_discounted != null ? Number(opt.campaign_price_discounted) : '',
+                discountStartAt: opt.discount_start_at ?? '',
+                discountEndAt: opt.discount_end_at ?? '',
                 entryLimit: opt.entry_limit || 12,
               }))
             : [{ duration: "1 ay", price: 0, discountPrice: 0, entryLimit: 12 }]
@@ -89,18 +121,7 @@ export const useSubscriptions = (lang?: string) => {
         sortOrder: 1,
         entryLimit: input.entryLimit,
         benefits: input.services.map((s) => ({ description: s, icon: input.serviceIcons?.[s] ?? null })),
-        options: input.priceTiers.map((t) => {
-          const durationMonths = parseInt(t.duration) || 1;
-          const price = Number(t.price) || 0;
-          const discount = Number(t.discountPrice) || 0;
-          return {
-            durationMonths,
-            priceStandard: price,
-            priceDiscounted: discount ? discount : null,
-            entryLimit: Number(t.entryLimit) || 12,
-            isActive: true,
-          };
-        }),
+        options: input.priceTiers.map(toOptionPayload),
       };
 
       return apiRequest("/admin/subscription-packages", {
@@ -132,18 +153,7 @@ export const useSubscriptions = (lang?: string) => {
         sortOrder: 1,
         entryLimit: input.entryLimit,
         benefits: input.services.map((s) => ({ description: s, icon: input.serviceIcons?.[s] ?? null })),
-        options: input.priceTiers.map((t) => {
-          const durationMonths = parseInt(t.duration) || 1;
-          const price = Number(t.price) || 0;
-          const discount = Number(t.discountPrice) || 0;
-          return {
-            durationMonths,
-            priceStandard: price,
-            priceDiscounted: discount ? discount : null,
-            entryLimit: Number(t.entryLimit) || 12,
-            isActive: true,
-          };
-        }),
+        options: input.priceTiers.map(toOptionPayload),
       };
 
       return apiRequest(`/admin/subscription-packages/${input.id}`, {

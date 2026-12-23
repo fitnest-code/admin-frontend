@@ -16,10 +16,13 @@ export type PricingDiscount = {
 
 export type AdminPricingCampaignRequest = {
   code: string
+  /** Optional campaign type (e.g. BLACK_FRIDAY); kept so older apps still recognize the campaign. */
+  type?: string
   startsAt: string
   endsAt: string
-  maxPercent: number
-  discounts: PricingDiscount[]
+  /** Ignored for price-derived campaigns (yeni_il_2027); omitted from their payload. */
+  maxPercent?: number
+  discounts?: PricingDiscount[]
   name: PricingCampaignLocalized
   bannerTitle: PricingCampaignLocalized
   bannerImageUrl: string
@@ -31,10 +34,15 @@ export type AdminPricingCampaignRequest = {
   pushLast12hBody: PricingCampaignLocalized
 }
 
-export type AdminPricingCampaignResponse = AdminPricingCampaignRequest & {
+export type AdminPricingCampaignResponse = Omit<
+  AdminPricingCampaignRequest,
+  'type' | 'maxPercent' | 'discounts'
+> & {
   id: string
   type: string
   status: string
+  maxPercent: number
+  discounts: PricingDiscount[]
   createdAt: string
   updatedAt: string
 }
