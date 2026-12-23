@@ -103,6 +103,13 @@ function sniffContentType(buffer: Buffer, pathParts: string[]): string | null {
   return null
 }
 
+function copyHeaders(from: Headers, to: Headers, names: string[]) {
+  for (const name of names) {
+    const value = from.get(name)
+    if (value) to.set(name, value)
+  }
+}
+
 async function forward(request: NextRequest, context: RouteContext) {
   try {
     assertAuthEnv()
@@ -141,6 +148,11 @@ async function forward(request: NextRequest, context: RouteContext) {
     }
 
     const responseHeaders = new Headers()
+    // Uploaded files are shown on the panel's own origin: keep the rules that stop them from running as a page.
+    copyHeaders(backendResponse.headers, responseHeaders, ['content-security-policy', 'x-content-type-options'])
+    if (path[0] === 'media' && path[1] === 'stream') {
+      copyHeaders(backendResponse.headers, responseHeaders, ['cache-control'])
+    }
     const responseType = backendResponse.headers.get('content-type')
     if (responseType) {
       responseHeaders.set('content-type', responseType)
