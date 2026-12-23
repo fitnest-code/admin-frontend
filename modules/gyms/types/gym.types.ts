@@ -223,8 +223,6 @@ export interface GymEntryRow {
   reason: string | null
   amount: number
   categoryName: string | null
-  /** How the gym is paid: per entry, per entry at the primary gym, or one monthly price (13+ primary-gym entries). */
-  paymentType?: 'SINGLE' | 'HOME' | 'MONTHLY' | null
 }
 
 export interface GymEntriesResponse {
