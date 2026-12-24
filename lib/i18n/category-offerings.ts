@@ -7,6 +7,14 @@ const az = {
     "Bu zalda kateqoriya yoxdur. Əvvəlcə Zal məlumatlarında əlavə edin.",
   main: "Əsas",
   sub: "Alt",
+  allServices: "Bütün xidmətlər",
+  allServicesHint:
+    "Bir girişlə zalın bütün zonaları. Zala ödənilən ayrıca qiymətdir, limitdən 1 giriş çıxılır.",
+  allServicesPrice: "Qiymət",
+  allServicesPackages: "Hansı paketlərə görünür",
+  allServicesEmpty: "Boş saxlasanız, seçim müştəriyə göstərilmir.",
+  visible: "Müştəriyə görünür",
+  hidden: "Müştəriyə görünmür",
   hours: "İş saatları",
   hoursTitle: "Kateqoriya iş saatları",
   hoursSubtitle:
@@ -48,6 +56,14 @@ const en: typeof az = {
   emptyCategories: "This gym has no categories yet. Add them under Gym info.",
   main: "Main",
   sub: "Sub",
+  allServices: "All services",
+  allServicesHint:
+    "One entry to every zone of the gym. A separate price paid to the gym; it uses 1 visit.",
+  allServicesPrice: "Price",
+  allServicesPackages: "Packages that see it",
+  allServicesEmpty: "Leave empty to hide this choice from customers.",
+  visible: "Visible to customers",
+  hidden: "Hidden from customers",
   hours: "Work hours",
   hoursTitle: "Category work hours",
   hoursSubtitle:
@@ -89,6 +105,14 @@ const ru: typeof az = {
     "У зала пока нет категорий. Добавьте их во вкладке «Информация».",
   main: "Основная",
   sub: "Под",
+  allServices: "Все услуги",
+  allServicesHint:
+    "Все зоны зала за один вход. Отдельная цена для зала, списывается 1 вход.",
+  allServicesPrice: "Цена",
+  allServicesPackages: "Каким пакетам видно",
+  allServicesEmpty: "Если оставить пустым, клиент не увидит этот вариант.",
+  visible: "Видно клиенту",
+  hidden: "Не видно клиенту",
   hours: "Часы работы",
   hoursTitle: "Часы категорий",
   hoursSubtitle:

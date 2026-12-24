@@ -23,6 +23,25 @@ export function cleanMoney(raw: string): string {
 }
 export const categoryPriceKey = (categoryId: number, packageId: number) =>
   `${categoryId}:${packageId}`;
+/** Catalog's id for "all services": one entry to every zone (CategoryEntryPriceResolver.ALL_SERVICES_ID). */
+export const ALL_SERVICES_ID = 1_000_000;
+/** Edited category prices with one cell changed; a cell typed back to its saved value is no edit. */
+export function withCategoryPrice(
+  draft: PolicyDraft,
+  key: string,
+  price: string,
+  saved: string,
+): PolicyDraft {
+  const { [key]: _old, ...rest } = draft.categoryPrices ?? {};
+  const edited = price === saved ? rest : { ...rest, [key]: price };
+  return {
+    ...draft,
+    categoryPrices: Object.keys(edited).length ? edited : undefined,
+  };
+}
+/** The gym lets a package in when the package itself or a lower one has an entry price. */
+export const canEnter = (packages: PackageDraft[], tier: Tier) =>
+  packages.some((p) => p.included && tierAdmitted([p.tier], tier));
 /** A filled price is the switch: the gym is in the package only while its entry price is set. */
 export const withEntryPrice = (p: PackageDraft, entryPrice: string): PackageDraft => ({
   ...p,
@@ -574,7 +593,7 @@ export function validatePolicy(
     const own = draft.packages.find((p) => String(p.packageId) === key.split(":")[1]);
     if (!money(value)) issues.push({ code: "price", tier: own?.tier });
     // A category opens only for packages that can enter the gym itself.
-    if (own && !draft.packages.some((p) => p.included && tierAdmitted([p.tier], own.tier)))
+    if (own && !canEnter(draft.packages, own.tier))
       issues.push({ code: "mainPrice", tier: own.tier });
   }
   if (!draft.timeRulesEnabled) return issues;

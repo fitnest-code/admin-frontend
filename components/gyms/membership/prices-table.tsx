@@ -3,7 +3,7 @@ import { AdminDataTable, type AdminDataTableColumn } from "@/components/ui/admin
 import { PlanBadge } from "@/components/subscriptions/plan-face";
 import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
 import { useMembershipCopy } from "@/lib/i18n/membership";
-import { categoryPriceKey, cleanMoney, tierName, withEntryPrice, withMonthlyPrice } from "@/lib/membership/policy";
+import { categoryPriceKey, cleanMoney, tierName, withCategoryPrice, withEntryPrice, withMonthlyPrice } from "@/lib/membership/policy";
 import type { PackageDraft, PolicyDraft } from "@/lib/types/membership";
 import type { GymCategoryChip } from "@/lib/types/category-offerings";
 import offerings from "../category-offerings/category-offerings.module.css";
@@ -48,9 +48,7 @@ export function PricesTable({
     onChange((prev) => {
       if (row.categoryId != null) {
         const key = categoryPriceKey(row.categoryId, p.packageId);
-        const { [key]: _old, ...rest } = prev.categoryPrices ?? {};
-        const edited = next === savedCategoryPrice(row.categoryId, p.packageId) ? rest : { ...rest, [key]: next };
-        return { ...prev, categoryPrices: Object.keys(edited).length ? edited : undefined };
+        return withCategoryPrice(prev, key, next, savedCategoryPrice(row.categoryId, p.packageId));
       }
       const apply = row.monthly ? withMonthlyPrice : withEntryPrice;
       return { ...prev, packages: prev.packages.map((x) => (x.tier === p.tier ? apply(x, next) : x)) };

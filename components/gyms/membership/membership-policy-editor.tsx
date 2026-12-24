@@ -13,6 +13,7 @@ import {
   useSaveMembership,
 } from "@/lib/query/use-gym-membership";
 import {
+  ALL_SERVICES_ID,
   disabledPackageIds,
   fromDraft,
   importLegacy,
@@ -31,6 +32,7 @@ import { Busy, Notice, issueText, membershipError } from "./shared";
 import { TimeRulesEditor } from "./time-rules-editor";
 import { CategoryEditor } from "./category-editor";
 import { PricesTable } from "./prices-table";
+import { AllServicesCard } from "./all-services-card";
 import { useGymCategoryChips } from "../category-offerings/use-gym-category-chips";
 import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
 import {
@@ -62,12 +64,15 @@ export function MembershipPolicyEditor({
   const subIds = categories.chips
     .filter((chip) => chip.role === "SUB")
     .map((chip) => chip.categoryId);
-  const prices = useCategoryPricesMany(gymId, subIds);
+  // "All services" exists only where there is more than one zone to combine.
+  const hasZones = categories.chips.length > 1;
+  const pricedIds = hasZones ? [...subIds, ALL_SERVICES_ID] : subIds;
+  const prices = useCategoryPricesMany(gymId, pricedIds);
   const saveCategoryPrice = useSaveCategoryPrice(gymId);
   const busy = save.isPending || saveCategoryPrice.isPending;
   // Rows come newest first, so the first one of a package is its current price.
   const savedCategoryPrice = (categoryId: number, packageId: number) => {
-    const row = prices[subIds.indexOf(categoryId)]?.data?.find(
+    const row = prices[pricedIds.indexOf(categoryId)]?.data?.find(
       (p) => p.packageId === packageId,
     );
     return row?.singlePrice == null ? "" : String(row.singlePrice);
@@ -282,13 +287,23 @@ export function MembershipPolicyEditor({
         ) : categories.chips.length === 0 ? (
           <Notice tone="warning">{offeringsCopy.emptyCategories}</Notice>
         ) : (
-          <PricesTable
-            draft={draft}
-            chips={categories.chips}
-            savedCategoryPrice={savedCategoryPrice}
-            disabled={busy}
-            onChange={update}
-          />
+          <div className="flex flex-col gap-4">
+            <PricesTable
+              draft={draft}
+              chips={categories.chips}
+              savedCategoryPrice={savedCategoryPrice}
+              disabled={busy}
+              onChange={update}
+            />
+            {hasZones ? (
+              <AllServicesCard
+                draft={draft}
+                savedCategoryPrice={savedCategoryPrice}
+                disabled={busy}
+                onChange={update}
+              />
+            ) : null}
+          </div>
         )}
         <p className={styles.hint}>
           {c.inheritance} {c.settlement}
