@@ -51,6 +51,7 @@ export function issueText(
     hours: copy.errorHours,
     tier: copy.errorTier,
     category: copy.errorCategory,
+    mainPrice: copy.errorMainPrice,
   };
   return messages[code];
 }

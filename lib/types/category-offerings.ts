@@ -63,10 +63,3 @@ export const WORK_HOUR_PERIODS = [
 ] as const;
 
 export type WorkHourPeriod = (typeof WORK_HOUR_PERIODS)[number];
-
-/** First day of current month in local calendar (matches HomeGym / category price versioning). */
-export function monthStartIso(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}-01`;
-}

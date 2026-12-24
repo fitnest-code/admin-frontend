@@ -26,6 +26,5 @@ export function useGymCategoryChips(gymId: number) {
     chips,
     isLoading: details.isLoading,
     isError: details.isError,
-    hasSubs: chips.some((c) => c.role === "SUB"),
   };
 }

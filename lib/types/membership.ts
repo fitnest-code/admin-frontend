@@ -53,6 +53,8 @@ export interface PolicyDraft extends Omit<MembershipPolicy, "packages"> {
    * look like the new row vanished.
    */
   packageWindows?: Partial<Record<Tier, PackageAccessWindowDraft[]>>;
+  /** Edited subcategory prices only, keyed "categoryId:packageId"; saved apart from the policy. */
+  categoryPrices?: Record<string, string>;
 }
 export interface NotificationContent {
   title: string;

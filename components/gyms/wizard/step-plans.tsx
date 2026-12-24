@@ -21,8 +21,7 @@ import { CHOICE, CHOICE_ON, FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON, Section, St
 import { PlanBadge, SERVICE_ICONS, ServiceIcon, isCustomIcon, planSortRank, serviceIcon } from "@/components/subscriptions/plan-face";
 import { IconPicker } from "@/components/subscriptions/icon-picker";
 import { iconToPngFile } from "@/lib/icon-to-file";
-import { Switch } from "@/components/ui/switch";
-import { SWITCH_CLASS } from "@/components/ui/status-switch";
+import { cleanMoney } from "@/lib/membership/policy";
 
 const gradientsMap: Record<string, string> = {
   Bronze: "linear-gradient(111.92deg, rgba(216, 166, 115, 0.4), #b97a3c 99.99%)",
@@ -155,9 +154,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
       if (selectedCategoryIds.length > 0) {
         const firstCatId = selectedCategoryIds[0];
         setActiveCategoryId(firstCatId);
-        const firstPkg = allPackageNames[0].name;
-        setSelectedPackages(new Set([`${firstCatId}_${firstPkg}`]));
-        setActivePackage(firstPkg);
+        setActivePackage(allPackageNames[0].name);
       }
       setPrices({});
       setPackageServices({});
@@ -173,17 +170,6 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
     setPendingIcon(undefined);
     setPendingIconFile(null);
     setIsCreatingService(false);
-  };
-
-  const togglePackage = (pkg: string) => {
-    if (activeCategoryId === null) return;
-    const key = `${activeCategoryId}_${pkg}`;
-    setSelectedPackages((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   };
 
   const handleConfirmService = async () => {
@@ -310,7 +296,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
     });
 
     if (subscriptions.length === 0) {
-      toast.error("Ən azı bir abunəlik paketi seçilməlidir");
+      toast.error("Ən azı bir paketə qiymət yazılmalıdır");
       return;
     }
 
@@ -363,17 +349,21 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
   const activeIncluded = selectedPackages.has(activePriceKey);
   const activeServices = activePriceKey ? packageServices[activePriceKey] ?? [] : [];
 
-  // Money: digits with at most one dot and two decimals ("12.50").
   const setPrice = (key: string, raw: string) => {
-    const cleaned = raw.replace(",", ".").replace(/[^\d.]/g, "");
-    const [whole, ...rest] = cleaned.split(".");
-    const value = rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+    const value = cleanMoney(raw);
     setPrices((prev) => ({ ...prev, [key]: value }));
+    // A filled price puts the gym in the package; an empty one takes it out.
+    setSelectedPackages((prev) => {
+      const next = new Set(prev);
+      if (value) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   };
 
   return (
     <div className="flex w-full flex-col gap-6 animate-in fade-in duration-300">
-      <StepHeader title="Abunəlik və xidmətlər" hint="Zalın hansı paketlərdə olduğunu, bir giriş qiymətini və hər paketə daxil olan xidmətləri seçin." />
+      <StepHeader title="Abunəlik və xidmətlər" hint="Hər kateqoriya üçün paketlərin qiymətini yazın və paketə daxil olan xidmətləri seçin." />
 
       {selectedCategoryIds.length > 1 && (
         <div role="tablist" aria-label="Kateqoriya" className="flex flex-wrap gap-2">
@@ -398,7 +388,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
         </div>
       )}
 
-      <Section title="Paketlər" hint="Zalın daxil olduğu paketləri yandırın və bir giriş qiymətini yazın. Xidmətləri seçmək üçün paketə klikləyin.">
+      <Section title="Paketlər" hint="Qiymət yazılan paket avtomatik aktiv olur, boş qalan paketdə bu kateqoriya olmur. Xidmətləri seçmək üçün paketə klikləyin.">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {packageCards.map((pkg) => {
             const key = activeCategoryId !== null ? `${activeCategoryId}_${pkg.name}` : "";
@@ -415,44 +405,25 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
                   !included && "bg-[#fafbfc]",
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <PlanBadge id={pkg.id} name={pkg.name} muted={!included} />
-                  <span onClick={(e) => e.stopPropagation()}>
-                    <Switch
-                      checked={included}
-                      onCheckedChange={() => {
-                        togglePackage(pkg.name);
-                        setActivePackage(pkg.name);
-                      }}
-                      aria-label={`${pkg.name} bu zalda var`}
-                      className={SWITCH_CLASS}
+                <PlanBadge id={pkg.id} name={pkg.name} muted={!included} />
+                <label className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-[12px] font-medium text-[#64748b]">Qiymət</span>
+                  <span className="relative">
+                    <input
+                      inputMode="decimal"
+                      value={prices[key] ?? ""}
+                      onChange={(e) => setPrice(key, e.target.value)}
+                      onFocus={() => setActivePackage(pkg.name)}
+                      placeholder="—"
+                      aria-label={`${pkg.name} qiyməti`}
+                      className={cn(FIELD, "h-10 pr-12 tabular-nums")}
                     />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-semibold text-[#94a3b8]">AZN</span>
                   </span>
-                </div>
-                {included ? (
-                  <>
-                    <label className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>
-                      <span className="text-[12px] font-medium text-[#64748b]">Bir giriş qiyməti</span>
-                      <span className="relative">
-                        <input
-                          inputMode="decimal"
-                          value={prices[key] ?? ""}
-                          onChange={(e) => setPrice(key, e.target.value)}
-                          onFocus={() => setActivePackage(pkg.name)}
-                          placeholder="0.00"
-                          aria-label={`${pkg.name} bir giriş qiyməti`}
-                          className={cn(FIELD, "h-10 pr-12 tabular-nums")}
-                        />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-semibold text-[#94a3b8]">AZN</span>
-                      </span>
-                    </label>
-                    <span className={cn("text-[12.5px] font-medium", count ? "text-[#00808f]" : "text-[#94a3b8]")}>
-                      {count ? `${count} xidmət seçilib` : "Xidmət seçilməyib"}
-                    </span>
-                  </>
-                ) : (
-                  <span className="flex h-[86px] items-center text-[13px] text-[#94a3b8]">Bu zal paketdə deyil</span>
-                )}
+                </label>
+                <span className={cn("text-[12.5px] font-medium", included && count ? "text-[#00808f]" : "text-[#94a3b8]")}>
+                  {!included ? "Bu zal paketdə deyil" : count ? `${count} xidmət seçilib` : "Xidmət seçilməyib"}
+                </span>
               </div>
             );
           })}
@@ -466,7 +437,7 @@ export function StepPlans({ onNext }: { onNext: () => void }) {
         {!activeIncluded ? (
           <div className="flex items-center gap-3 rounded-[6px] border border-dashed border-[#dfe5eb] bg-[#fafbfc] px-4 py-5 text-[13px] text-[#64748b]">
             {activePackageInfo ? <PlanBadge id={activePackageInfo.id} name={activePackageInfo.name} muted /> : null}
-            Xidmətləri seçmək üçün əvvəlcə bu paketi yandırın.
+            Xidmətləri seçmək üçün əvvəlcə bu paketə qiymət yazın.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -2,8 +2,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { Switch } from "@/components/ui/switch";
-import { SubscriptionBadge } from "@/components/ui/subscription-badge";
 import { useMembershipCopy } from "@/lib/i18n/membership";
 import {
   useGymSubscriptionsAdmin,
@@ -26,19 +24,22 @@ import type {
   MembershipPolicy,
   PolicyDraft,
   NotificationTexts,
-  PackageDraft,
 } from "@/lib/types/membership";
 import { useMembershipEditorState } from "@/lib/membership/editor-state";
 import { ApiError } from "@/lib/api/client";
 import { Busy, Notice, issueText, membershipError } from "./shared";
 import { TimeRulesEditor } from "./time-rules-editor";
 import { CategoryEditor } from "./category-editor";
-import { CategoryPricesSection } from "../category-offerings/category-prices-section";
+import { PricesTable } from "./prices-table";
+import { useGymCategoryChips } from "../category-offerings/use-gym-category-chips";
+import { useCategoryOfferingsCopy } from "@/lib/i18n/category-offerings";
+import {
+  useCategoryPricesMany,
+  useSaveCategoryPrice,
+} from "@/lib/query/use-gym-category-offerings";
 import { DisablePrimaryDialog } from "./disable-primary-dialog";
 import styles from "./membership.module.css";
-import { AdminDataTable } from "@/components/ui/admin-data-table";
 import { StepFooter } from "@/components/gyms/wizard/wizard-ui";
-import { SWITCH_CLASS } from "@/components/ui/status-switch";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 export function MembershipPolicyEditor({
@@ -56,6 +57,21 @@ export function MembershipPolicyEditor({
   const directory = useSubscriptionPackages();
   const hours = useGymWorkHours(gymId);
   const save = useSaveMembership(gymId);
+  const offeringsCopy = useCategoryOfferingsCopy();
+  const categories = useGymCategoryChips(gymId);
+  const subIds = categories.chips
+    .filter((chip) => chip.role === "SUB")
+    .map((chip) => chip.categoryId);
+  const prices = useCategoryPricesMany(gymId, subIds);
+  const saveCategoryPrice = useSaveCategoryPrice(gymId);
+  const busy = save.isPending || saveCategoryPrice.isPending;
+  // Rows come newest first, so the first one of a package is its current price.
+  const savedCategoryPrice = (categoryId: number, packageId: number) => {
+    const row = prices[subIds.indexOf(categoryId)]?.data?.find(
+      (p) => p.packageId === packageId,
+    );
+    return row?.singlePrice == null ? "" : String(row.singlePrice);
+  };
   const [draft, setDraft] = useState<PolicyDraft | null>(null);
   const [baseline, setBaseline] = useState<MembershipPolicy | null>(null);
   const [initialSignature, setInitialSignature] = useState("");
@@ -143,15 +159,6 @@ export function MembershipPolicyEditor({
     });
     setServerError(null);
   };
-  const patch = (tier: PackageDraft["tier"], values: Partial<PackageDraft>) => {
-    if (draft)
-      update({
-        ...draft,
-        packages: draft.packages.map((p) =>
-          p.tier === tier ? { ...p, ...values } : p,
-        ),
-      });
-  };
   const persist = async (notify = false, texts?: NotificationTexts) => {
     if (!draft) return;
     setServerError(null);
@@ -162,9 +169,19 @@ export function MembershipPolicyEditor({
         ...(notify && texts ? { notification: texts } : {}),
       });
       const next = toDraft(data);
-      setDraft(next);
+      const { categoryPrices } = draft;
+      // Still "unsaved" until the category prices below are stored too.
+      setDraft({ ...next, categoryPrices });
       setBaseline(data);
       setInitialSignature(JSON.stringify(next));
+      for (const [key, price] of Object.entries(categoryPrices ?? {})) {
+        const [categoryId, packageId] = key.split(":").map(Number);
+        await saveCategoryPrice.mutateAsync({
+          categoryId,
+          body: { packageId, singlePrice: price === "" ? null : Number(price), unlimitedPrice: null },
+        });
+      }
+      setDraft(next);
       setAttempted(false);
       setReview(false);
       toast.success(c.saved);
@@ -258,128 +275,37 @@ export function MembershipPolicyEditor({
             {draft.packages.filter((p) => p.included).length} / 4
           </span>
         </div>
-        <AdminDataTable
-          fixed
-          storageKey="gym-package-prices-v1"
-          rows={draft.packages}
-          getRowId={(p) => p.tier}
-          columns={[
-            {
-              id: "package",
-              label: c.package,
-              defaultWidth: 150,
-              minWidth: 120,
-              maxWidth: 220,
-              render: (p) => <SubscriptionBadge type={tierName(p.tier)} />,
-            },
-            {
-              id: "included",
-              label: c.included,
-              defaultWidth: 130,
-              minWidth: 100,
-              maxWidth: 200,
-              render: (p) => (
-                <Switch
-                  className={SWITCH_CLASS}
-                  aria-label={`${tierName(p.tier)} ${c.included}`}
-                  checked={p.included}
-                  disabled={save.isPending}
-                  onCheckedChange={(value) =>
-                    patch(p.tier, { included: value, primaryEnabled: value && p.primaryEnabled })
-                  }
-                />
-              ),
-            },
-            {
-              id: "primary",
-              label: c.selectable,
-              defaultWidth: 220,
-              minWidth: 150,
-              maxWidth: 300,
-              render: (p) => (
-                <Switch
-                  className={SWITCH_CLASS}
-                  aria-label={`${tierName(p.tier)} ${c.primary}`}
-                  checked={p.primaryEnabled}
-                  disabled={!p.included || save.isPending}
-                  onCheckedChange={(value) => patch(p.tier, { primaryEnabled: value })}
-                />
-              ),
-            },
-            {
-              id: "entry",
-              label: `${c.entry} · AZN`,
-              defaultWidth: 220,
-              minWidth: 150,
-              maxWidth: 320,
-              render: (p) =>
-                p.included ? (
-                  <div className={styles.price}>
-                    <input
-                      aria-label={`${tierName(p.tier)} ${c.entry}`}
-                      inputMode="decimal"
-                      type="text"
-                      placeholder="0.00"
-                      disabled={save.isPending}
-                      value={p.entryPrice}
-                      onChange={(e) => patch(p.tier, { entryPrice: e.target.value })}
-                    />
-                    <span>AZN</span>
-                  </div>
-                ) : (
-                  <span className={styles.muted}>—</span>
-                ),
-            },
-            {
-              id: "monthly",
-              label: `${c.monthly} · AZN`,
-              defaultWidth: 220,
-              minWidth: 150,
-              maxWidth: 320,
-              render: (p) =>
-                p.included && p.primaryEnabled ? (
-                  <div className={styles.price}>
-                    <input
-                      aria-label={`${tierName(p.tier)} ${c.monthly}`}
-                      inputMode="decimal"
-                      type="text"
-                      placeholder="0.00"
-                      disabled={save.isPending}
-                      value={p.primaryMonthlyPrice}
-                      onChange={(e) => patch(p.tier, { primaryMonthlyPrice: e.target.value })}
-                    />
-                    <span>AZN</span>
-                  </div>
-                ) : (
-                  <span className={styles.muted}>—</span>
-                ),
-            },
-          ]}
-        />
+        {categories.isLoading || prices.some((q) => q.isLoading) ? (
+          <Busy text={c.loading} />
+        ) : categories.isError || prices.some((q) => q.isError) ? (
+          <Notice tone="error">{c.failed}</Notice>
+        ) : categories.chips.length === 0 ? (
+          <Notice tone="warning">{offeringsCopy.emptyCategories}</Notice>
+        ) : (
+          <PricesTable
+            draft={draft}
+            chips={categories.chips}
+            savedCategoryPrice={savedCategoryPrice}
+            disabled={busy}
+            onChange={update}
+          />
+        )}
         <p className={styles.hint}>
           {c.inheritance} {c.settlement}
         </p>
       </section>
-      {gymId > 0 ? (
-        <CategoryPricesSection
-          gymId={gymId}
-          includedPackages={draft.packages
-            .filter((p) => p.included)
-            .map((p) => ({ id: p.packageId, name: tierName(p.tier) }))}
-        />
-      ) : null}
       <TimeRulesEditor
         draft={draft}
         hours={hours.data ?? undefined}
         onChange={update}
         onWorkHours={onWorkHours}
-        disabled={save.isPending}
+        disabled={busy}
       />
       {draft.packages.some((p) => p.included) ? (
         <CategoryEditor
           draft={draft}
           onChange={update}
-          disabled={save.isPending}
+          disabled={busy}
         />
       ) : null}
       {attempted && issues.length > 0 && (
@@ -424,7 +350,7 @@ export function MembershipPolicyEditor({
       <StepFooter
         resetLabel={c.cancel}
         nextLabel={c.save}
-        busy={save.isPending}
+        busy={busy}
         idle={(!dirty && policy.data !== null) || conflict}
         resetIdle={!dirty}
         onNext={requestSave}
@@ -445,7 +371,7 @@ export function MembershipPolicyEditor({
           gymName={gymName}
           affectedIds={affected}
           open={review}
-          pending={save.isPending}
+          pending={busy}
           error={serverError ? membershipError(serverError, c) : null}
           onClose={() => {
             setReview(false);

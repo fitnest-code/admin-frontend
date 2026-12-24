@@ -3,6 +3,7 @@ import {
   TIERS,
   type Day,
   type Tier,
+  type PackageDraft,
   type PolicyDraft,
   type MembershipPolicy,
   type WorkingHours,
@@ -15,6 +16,27 @@ export const tierName = (tier: Tier) => tier[0] + tier.slice(1).toLowerCase();
 export function resolveTier(name: string): Tier | undefined {
   return planTier(name)?.toUpperCase() as Tier | undefined;
 }
+/** Digits with at most one dot and two decimals ("12.50"); a comma works as a dot. */
+export function cleanMoney(raw: string): string {
+  const [whole, ...rest] = raw.replace(",", ".").replace(/[^\d.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+}
+export const categoryPriceKey = (categoryId: number, packageId: number) =>
+  `${categoryId}:${packageId}`;
+/** A filled price is the switch: the gym is in the package only while its entry price is set. */
+export const withEntryPrice = (p: PackageDraft, entryPrice: string): PackageDraft => ({
+  ...p,
+  entryPrice,
+  included: entryPrice !== "",
+});
+export const withMonthlyPrice = (
+  p: PackageDraft,
+  primaryMonthlyPrice: string,
+): PackageDraft => ({
+  ...p,
+  primaryMonthlyPrice,
+  primaryEnabled: primaryMonthlyPrice !== "",
+});
 export function toDraft(policy: MembershipPolicy): PolicyDraft {
   const timeRules = (policy.timeRules ?? []).map((r) => ({
     ...r,
@@ -95,7 +117,7 @@ export function importLegacy(
       return {
         packageId: ids.get(tier)!,
         tier,
-        included: !!existing,
+        included: existing?.dailyPrice != null,
         primaryEnabled: false,
         entryPrice:
           existing?.dailyPrice == null ? "" : String(existing.dailyPrice),
@@ -517,7 +539,8 @@ export type PolicyIssue = {
     | "coverage"
     | "hours"
     | "tier"
-    | "category";
+    | "category"
+    | "mainPrice";
   tier?: Tier;
   index?: number;
 };
@@ -538,13 +561,21 @@ export function validatePolicy(
     )
       issues.push({ code: "monthly", tier: p.tier });
     if (p.primaryEnabled && !p.included)
-      issues.push({ code: "tier", tier: p.tier });
+      issues.push({ code: "mainPrice", tier: p.tier });
     if (
       p.categories.some((c) => !c.trim()) ||
       new Set(p.categories.map((c) => c.trim().toLocaleLowerCase())).size !==
         p.categories.length
     )
       issues.push({ code: "category", tier: p.tier });
+  }
+  for (const [key, value] of Object.entries(draft.categoryPrices ?? {})) {
+    if (value === "") continue;
+    const own = draft.packages.find((p) => String(p.packageId) === key.split(":")[1]);
+    if (!money(value)) issues.push({ code: "price", tier: own?.tier });
+    // A category opens only for packages that can enter the gym itself.
+    if (own && !draft.packages.some((p) => p.included && tierAdmitted([p.tier], own.tier)))
+      issues.push({ code: "mainPrice", tier: own.tier });
   }
   if (!draft.timeRulesEnabled) return issues;
   if (!hours || [...workMinutes(hours).values()].every((s) => s.size === 0))

@@ -37,6 +37,9 @@ const {
   normalizePackageWindows,
   compileTimeRules,
   setPackageWindows,
+  cleanMoney,
+  withEntryPrice,
+  withMonthlyPrice,
 } = require("../lib/membership/policy.ts");
 const { TIERS, DAYS } = require("../lib/types/membership.ts");
 const names = TIERS.map((name, i) => ({ name, id: (i + 1) * 10 }));
@@ -332,4 +335,25 @@ test("end 00:00 after a later start means end of day; higher tiers inherit windo
     { days: [...DAYS], start: "17:00", end: "00:00", allowedTiers: ["SILVER"], priceTier: "SILVER" },
   ];
   assert.deepEqual(validatePolicy(d, hours), []);
+});
+
+test("a typed price turns the package on and an emptied one turns it off", () => {
+  const gold = draft().packages[2];
+  assert.equal(withEntryPrice(gold, "7").included, true);
+  assert.equal(withEntryPrice(gold, "").included, false);
+  assert.equal(withMonthlyPrice(gold, "80").primaryEnabled, true);
+  assert.equal(withMonthlyPrice(gold, "").primaryEnabled, false);
+  assert.equal(cleanMoney("12,509x"), "12.50");
+});
+test("a monthly price needs an entry price in the same package", () => {
+  const d = draft();
+  d.packages[3] = withMonthlyPrice(withEntryPrice(d.packages[3], ""), "90");
+  assert.ok(validatePolicy(d, hours).some((i) => i.code === "mainPrice" && i.tier === "PLATINUM"));
+});
+test("a category price needs the gym in that package or a lower one", () => {
+  const d = draft();
+  d.packages[0] = withMonthlyPrice(withEntryPrice(d.packages[0], ""), "");
+  d.timeRulesEnabled = false;
+  assert.deepEqual(validatePolicy({ ...d, categoryPrices: { "6:40": "15", "6:10": "" } }, hours), []);
+  assert.ok(validatePolicy({ ...d, categoryPrices: { "6:10": "15" } }, hours).some((i) => i.code === "mainPrice"));
 });

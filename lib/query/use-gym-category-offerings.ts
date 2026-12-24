@@ -24,28 +24,6 @@ function base(gymId: number, categoryId: number) {
   return `/api/v1/admin/gyms/${gymId}/categories/${categoryId}`;
 }
 
-export function useCategoryPrices(gymId: number, categoryId: number) {
-  return useQuery({
-    queryKey: categoryPricesKey(gymId, categoryId),
-    enabled: gymId > 0 && categoryId > 0,
-    retry: false,
-    refetchOnWindowFocus: false,
-    queryFn: () =>
-      apiGet<GymCategoryPriceRow[]>(`${base(gymId, categoryId)}/prices`),
-  });
-}
-
-export function useSaveCategoryPrice(gymId: number, categoryId: number) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: GymCategoryPriceRequest) =>
-      apiPut<GymCategoryPriceRow>(`${base(gymId, categoryId)}/prices`, body),
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: categoryPricesKey(gymId, categoryId) });
-    },
-  });
-}
-
 /** Prices of several categories at once (one request per category), keyed by category id. */
 export function useCategoryPricesMany(gymId: number, categoryIds: number[]) {
   return useQueries({
@@ -60,14 +38,14 @@ export function useCategoryPricesMany(gymId: number, categoryIds: number[]) {
 }
 
 /** Saves one category/package price; categoryId travels with the body so one mutation serves a whole table. */
-export function useSaveCategoryPriceAny(gymId: number) {
+export function useSaveCategoryPrice(gymId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ categoryId, body }: { categoryId: number; body: GymCategoryPriceRequest }) =>
       apiPut<GymCategoryPriceRow>(`${base(gymId, categoryId)}/prices`, body),
-    onSuccess: (_, { categoryId }) => {
-      client.invalidateQueries({ queryKey: categoryPricesKey(gymId, categoryId) });
-    },
+    // Returned, so the caller's await ends with the fresh price on screen.
+    onSuccess: (_, { categoryId }) =>
+      client.invalidateQueries({ queryKey: categoryPricesKey(gymId, categoryId) }),
   });
 }
 
