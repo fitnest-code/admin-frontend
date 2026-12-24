@@ -952,7 +952,7 @@ export function DashboardPage() {
                 icon={BadgeCheck}
                 color={COLOR.teal}
                 href={ACTIVE_LIST}
-                info="Bu gün müddəti davam edən abunəliklər. Dondurulmuş olanlar daxil deyil."
+                info="Bu gün müddəti davam edən abunəliklər. Dondurulmuş olanlar da daxildir."
                 value={customersFailed ? null : formatCount(customers.activeSubscriptions)}
                 change={<Change value={customers?.activeDelta} />}
                 values={customers?.activeSparkline}
