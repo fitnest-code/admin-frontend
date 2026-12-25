@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
@@ -200,13 +200,13 @@ function ImageUrlField({
       <Input
         type="url"
         value={value}
-        placeholder="https://…"
+        placeholder="https://â€¦"
         onChange={(e) => onChange(e.target.value)}
         className="h-10 rounded-xl border-[#ececed] bg-[#fafafa] text-[13px]"
       />
       <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#00A6BC]">
         <ImagePlus size={16} />
-        {uploading ? '…' : uploadLabel}
+        {uploading ? 'â€¦' : uploadLabel}
         <input
           type="file"
           className="sr-only"
