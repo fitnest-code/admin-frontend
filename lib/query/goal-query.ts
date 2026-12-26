@@ -14,13 +14,15 @@ export const useGoals = (lang: string = "AZ", paging: { page: number; size: numb
   const { data: pageData, isLoading, refetch } = useQuery({
     queryKey: ["goals", lang, paging],
     queryFn: async () => {
-      const res = await apiRequest<{ data: { items: IGoal[]; total: number } }>("/goals", {
+      type Page = { items: IGoal[]; total: number };
+      const res = await apiRequest<Page | { data: Page }>("/goals", {
         headers: {
           "Accept-Language": lang,
         },
         params: { page: paging.page, size: paging.size, search: paging.search || undefined },
       });
-      return res.data;
+      // Older servers wrap the page in `data`
+      return "data" in res ? res.data : res;
     },
     placeholderData: keepPreviousData,
   });
