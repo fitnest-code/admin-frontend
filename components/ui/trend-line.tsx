@@ -58,7 +58,11 @@ export function TrendLine({ values = [], end }: { values?: number[]; end?: strin
       {point && end && hover != null && (
         <>
           <span className="fn-trend-dot" style={{ left: `${point[0]}%`, top: `${(point[1] / H) * 100}%` }} />
-          <span className="fn-trend-tip" style={{ left: `${Math.min(86, Math.max(14, point[0]))}%` }}>
+          {/* Slides by its own width, so a long value stays 6px inside a narrow card. */}
+          <span
+            className="fn-trend-tip"
+            style={{ left: `calc(6px + (100% - 12px) * ${point[0] / 100})`, transform: `translateX(-${point[0]}%)` }}
+          >
             <span>{dayMonth(end, hover - (values.length - 1))}</span>
             <strong>{values[hover].toLocaleString('az')}</strong>
           </span>

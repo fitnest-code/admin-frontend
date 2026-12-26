@@ -441,7 +441,7 @@
   background: var(--stat); box-shadow: 0 0 0 2px #fff; pointer-events: none;
 }
 .fn-trend-tip {
-  position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); display: inline-flex; gap: 6px; align-items: baseline;
+  position: absolute; bottom: calc(100% + 2px); display: inline-flex; gap: 6px; align-items: baseline;
   padding: 3px 7px; border-radius: 6px; background: #14234b; color: #fff; font-size: 11px; line-height: 1.4;
   white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
 }
